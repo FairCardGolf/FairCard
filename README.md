@@ -1,0 +1,175 @@
+# FairCard Marketing Site
+
+One-page marketing website for **FairCard** — golf league and tournament management for **course managers and league organizers**. Domain: [faircardgolf.com](https://faircardgolf.com).
+
+Visitors learn how FairCard works, see features and pricing (free for courses), and request more info through a contact form.
+
+## What you’ll need
+
+- A computer with [Node.js](https://nodejs.org/) 20+ installed (includes `npm`)
+- Free accounts (when you’re ready to go live):
+  - [Supabase](https://supabase.com) — stores form submissions
+  - [Resend](https://resend.com) — emails you when someone submits the form
+  - [Vercel](https://vercel.com) — hosts the website for free
+
+You can run the site locally **before** setting up Supabase or Resend. In development, the form still shows a thank-you message and logs the submission in your terminal.
+
+---
+
+## 1. Run the site on your computer
+
+1. Open a terminal in this project folder.
+2. Install dependencies:
+
+```bash
+npm install
+```
+
+3. Start the development server:
+
+```bash
+npm run dev
+```
+
+4. Open [http://localhost:3000](http://localhost:3000) in your browser.
+
+Optional: copy the example env file so you’re ready for the next steps:
+
+```bash
+cp .env.example .env.local
+```
+
+---
+
+## 2. Set up Supabase (save form submissions)
+
+1. Sign up at [supabase.com](https://supabase.com) and click **New project**.
+2. Choose a name, set a database password, and wait for the project to finish creating.
+3. In the left sidebar, open **SQL Editor** → **New query**.
+4. Open the file `supabase/setup.sql` in this repo, copy everything, paste it into the SQL Editor, and click **Run**.
+5. Open **Project Settings** (gear icon) → **API**.
+6. Copy:
+   - **Project URL** → paste into `.env.local` as `SUPABASE_URL`
+   - **service_role** key (under “Project API keys”; click Reveal) → paste as `SUPABASE_SERVICE_ROLE_KEY`
+
+> Important: the **service_role** key is a secret. It must only live in `.env.local` and in Vercel’s environment settings — never in front-end code or a public GitHub file.
+
+### Check that tables exist
+
+In Supabase, open **Table Editor**. You should see:
+
+- `info_requests` — each “Get more info” form submit
+- `analytics_events` — privacy-friendly page views and form submits
+
+---
+
+## 3. Set up Resend (email notifications)
+
+1. Sign up at [resend.com](https://resend.com).
+2. Go to **API Keys** → create a key → paste it into `.env.local` as `RESEND_API_KEY`.
+3. Set `NOTIFICATION_EMAIL` to the inbox where you want alerts (your email).
+4. **While testing**, leave `RESEND_FROM_EMAIL` as:
+
+   `FairCard <onboarding@resend.dev>`
+
+   Resend’s free onboarding address can only send **to the email you signed up with**. That’s fine for testing.
+5. **For production** with faircardgolf.com:
+   - In Resend, open **Domains** → add `faircardgolf.com`
+   - Add the DNS records Resend shows (usually MX/TXT/CNAME at your domain registrar)
+   - After the domain shows as verified, set:
+
+   `RESEND_FROM_EMAIL=FairCard <hello@faircardgolf.com>`
+
+   (Use any address on your verified domain.)
+
+Restart `npm run dev` after changing `.env.local`.
+
+---
+
+## 4. Analytics (no cookies, no ad trackers)
+
+The site records:
+
+- `page_view` when someone opens the page
+- `form_submit` when a request is saved successfully
+
+Events go into the Supabase `analytics_events` table. To see counts, run in the SQL Editor:
+
+```sql
+select count(*) as page_views
+from analytics_events
+where event_type = 'page_view';
+
+select count(*) as form_submits
+from analytics_events
+where event_type = 'form_submit';
+```
+
+---
+
+## 5. Deploy for free on Vercel
+
+1. Push this project to GitHub (or GitLab / Bitbucket).
+2. Go to [vercel.com](https://vercel.com), sign in, and click **Add New… → Project**.
+3. Import your repository.
+4. Before deploying, open **Environment Variables** and add the same values from `.env.local`:
+   - `SUPABASE_URL`
+   - `SUPABASE_SERVICE_ROLE_KEY`
+   - `RESEND_API_KEY`
+   - `NOTIFICATION_EMAIL`
+   - `RESEND_FROM_EMAIL`
+5. Click **Deploy**. Vercel will build and give you a temporary URL like `something.vercel.app`.
+
+Every time you push to your main branch, Vercel redeploys automatically.
+
+---
+
+## 6. Connect faircardgolf.com
+
+1. In Vercel, open your project → **Settings → Domains**.
+2. Add `faircardgolf.com` and `www.faircardgolf.com`.
+3. Vercel will show DNS records. At the place you bought the domain (GoDaddy, Namecheap, Google Domains, Cloudflare, etc.):
+   - For the root domain (`faircardgolf.com`), add the **A** record Vercel shows (or their ALIAS/ANAME if offered).
+   - For `www`, add the **CNAME** pointing to `cname.vercel-dns.com` (or whatever Vercel displays).
+4. Wait for DNS to update (often a few minutes, sometimes up to 48 hours).
+5. When Vercel shows the domain as valid, visit https://faircardgolf.com.
+
+Also finish Resend domain verification (step 3) so notification emails can come from your own address.
+
+---
+
+## Project structure (simple map)
+
+| Path | What it is |
+|------|------------|
+| `src/app/page.tsx` | The one marketing page |
+| `src/components/` | Header, hero, sections, form |
+| `src/app/api/info-request/` | Saves the form + sends email |
+| `src/app/api/analytics/` | Records page views |
+| `supabase/setup.sql` | Database tables |
+| `.env.example` | List of secret names to fill in |
+| `public/images/` | Golf photos (swap these files anytime; keep the same names) |
+
+---
+
+## Swapping images later
+
+Replace these files (keep the names):
+
+- `public/images/hero-golf.jpg` — full-bleed hero background
+- `public/images/course-fairway.jpg` — soft background in the pricing section
+
+---
+
+## Scripts
+
+```bash
+npm run dev    # local development
+npm run build  # production build
+npm run start  # run the production build locally
+npm run lint   # check for code issues
+```
+
+## Privacy note (footer)
+
+Form data is only used to contact course managers about FairCard. Analytics events do not use cookies or third-party ad trackers.
