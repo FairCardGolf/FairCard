@@ -28,23 +28,37 @@ export function Hero() {
   return (
     <section id="top" className="relative bg-white">
       <div className="relative overflow-hidden">
-        <div className="pointer-events-none absolute inset-y-0 right-0 w-full sm:w-[68%]">
+        <div className="pointer-events-none absolute inset-y-0 right-0 hidden w-[68%] sm:block">
           <Image
             src="/images/hero-golf.jpg"
             alt="Misty golf course fairway"
             fill
             priority
             className="object-cover object-[70%_center] opacity-90"
-            sizes="(max-width: 640px) 100vw, 70vw"
+            sizes="70vw"
           />
           <div className="hero-fade-mask absolute inset-0" />
-          <div className="absolute inset-0 bg-gradient-to-b from-white via-transparent to-white/80 sm:bg-gradient-to-b sm:from-white/40 sm:via-transparent sm:to-white/70" />
+          <div className="absolute inset-0 bg-gradient-to-b from-white/40 via-transparent to-white/70" />
+        </div>
+
+        {/* Mobile: softer course wash behind content, text stays readable */}
+        <div className="pointer-events-none absolute inset-0 sm:hidden">
+          <Image
+            src="/images/hero-golf.jpg"
+            alt=""
+            fill
+            priority
+            className="object-cover object-center opacity-25"
+            sizes="100vw"
+            aria-hidden
+          />
+          <div className="absolute inset-0 bg-gradient-to-b from-white via-white/92 to-white" />
         </div>
 
         <div className="hero-waves pointer-events-none absolute inset-0 opacity-70" />
 
         <div className="relative mx-auto flex min-h-[72vh] max-w-6xl items-center px-4 pb-16 pt-10 sm:min-h-[78vh] sm:px-6 sm:pb-20 sm:pt-14">
-          <div className="max-w-xl">
+          <div className="relative z-10 max-w-xl rounded-2xl bg-white/85 p-1 backdrop-blur-[2px] sm:bg-transparent sm:p-0 sm:backdrop-blur-0">
             <h1 className="animate-fade-up text-[2.35rem] font-bold leading-[1.08] tracking-tight sm:text-5xl lg:text-[3.4rem]">
               <span className="block text-fairway-dark">
                 Run better league nights.
