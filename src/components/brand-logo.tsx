@@ -15,7 +15,12 @@ export function BrandLogo({
       width={1357}
       height={368}
       priority={priority}
-      className={cn("h-8 w-auto sm:h-9", className)}
+      unoptimized
+      className={cn(
+        // Multiply knocks out remaining white backdrop on light surfaces
+        "h-8 w-auto mix-blend-multiply sm:h-9",
+        className
+      )}
     />
   );
 }
