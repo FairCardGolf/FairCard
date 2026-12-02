@@ -78,7 +78,7 @@ In Supabase, open **Table Editor**. You should see:
    - Add the DNS records Resend shows (usually MX/TXT/CNAME at your domain registrar)
    - After the domain shows as verified, set:
 
-   `RESEND_FROM_EMAIL=FairCard <hello@faircardgolf.com>`
+   `RESEND_FROM_EMAIL=FairCard <admin@faircardgolf.com>`
 
    (Use any address on your verified domain.)
 

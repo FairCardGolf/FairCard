@@ -12,10 +12,10 @@ export function SiteFooter() {
           <p>
             Contact:{" "}
             <a
-              href="mailto:hello@faircardgolf.com"
+              href="mailto:admin@faircardgolf.com"
               className="font-medium text-fairway-dark underline-offset-2 hover:underline"
             >
-              hello@faircardgolf.com
+              admin@faircardgolf.com
             </a>
           </p>
           <p className="max-w-md">
