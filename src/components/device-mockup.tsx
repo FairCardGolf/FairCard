@@ -8,15 +8,15 @@ const standings = [
 export function DeviceMockup() {
   return (
     <div className="relative mx-auto w-full max-w-[280px] sm:max-w-[300px]">
-      <div className="absolute -inset-6 rounded-[2.5rem] bg-fairway/20 blur-2xl" />
-      <div className="relative overflow-hidden rounded-[2rem] border border-white/30 bg-[#0f1f16] p-2.5 shadow-2xl shadow-black/30">
-        <div className="overflow-hidden rounded-[1.5rem] bg-[#f5fbf7]">
-          <div className="flex items-center justify-between bg-[#1f6b45] px-4 py-3 text-white">
+      <div className="absolute -inset-6 rounded-[2.5rem] bg-fairway/15 blur-2xl" />
+      <div className="relative overflow-hidden rounded-[2rem] border border-fairway-dark/10 bg-fairway-dark p-2.5 shadow-2xl shadow-fairway-dark/20">
+        <div className="overflow-hidden rounded-[1.5rem] bg-cream">
+          <div className="flex items-center justify-between bg-moss px-4 py-3 text-white">
             <div>
               <p className="text-[10px] font-medium uppercase tracking-wider text-white/75">
                 League night
               </p>
-              <p className="font-display text-sm font-semibold">Standings</p>
+              <p className="text-sm font-bold">Standings</p>
             </div>
             <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-medium">
               Live
@@ -27,26 +27,26 @@ export function DeviceMockup() {
             {standings.map((row) => (
               <div
                 key={row.place}
-                className="flex items-center gap-3 rounded-xl bg-white px-3 py-2.5 shadow-sm ring-1 ring-[#d5e4db]"
+                className="flex items-center gap-3 rounded-xl bg-white px-3 py-2.5 shadow-sm ring-1 ring-border"
               >
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#e6f1ea] text-xs font-semibold text-[#1f6b45]">
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-fairway-soft text-xs font-semibold text-fairway-dark">
                   {row.place}
                 </span>
-                <span className="flex-1 text-sm font-medium text-[#14241a]">
+                <span className="flex-1 text-sm font-medium text-fairway-dark">
                   {row.name}
                 </span>
-                <span className="text-sm font-semibold text-[#1f6b45]">
+                <span className="text-sm font-semibold text-fairway">
                   {row.pts}
                 </span>
               </div>
             ))}
           </div>
 
-          <div className="border-t border-[#d5e4db] bg-white px-4 py-3">
-            <div className="h-2 w-full overflow-hidden rounded-full bg-[#e6f1ea]">
-              <div className="h-full w-2/3 rounded-full bg-[#2f8a5a]" />
+          <div className="border-t border-border bg-white px-4 py-3">
+            <div className="h-2 w-full overflow-hidden rounded-full bg-fairway-soft">
+              <div className="h-full w-2/3 rounded-full bg-fairway" />
             </div>
-            <p className="mt-2 text-center text-[10px] text-[#4d6557]">
+            <p className="mt-2 text-center text-[10px] text-muted-foreground">
               Week 6 of 10 complete
             </p>
           </div>

@@ -98,7 +98,7 @@ export function ContactForm() {
   if (status === "success") {
     return (
       <div className="animate-fade-in rounded-2xl border border-fairway/30 bg-fairway-soft p-8 text-center sm:p-10">
-        <h3 className="font-display text-2xl font-semibold text-fairway-dark">
+        <h3 className="text-2xl font-bold text-fairway-dark">
           Thanks — we got your request.
         </h3>
         <p className="mt-3 text-base leading-relaxed text-muted-foreground">
@@ -212,7 +212,7 @@ export function ContactForm() {
         type="submit"
         disabled={status === "submitting"}
         className={cn(
-          "h-12 w-full rounded-xl bg-primary text-base font-semibold text-primary-foreground hover:bg-fairway-dark sm:w-auto sm:px-8"
+          "cta-pill h-12 w-full rounded-full border-0 text-base font-semibold text-white hover:brightness-105 sm:w-auto sm:px-8"
         )}
       >
         {status === "submitting" ? "Sending…" : "Get more info"}

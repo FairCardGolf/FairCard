@@ -50,11 +50,11 @@ export function Features() {
   return (
     <section
       id="features"
-      className="scroll-mt-20 border-b border-border bg-mist py-20 sm:py-24"
+      className="scroll-mt-20 border-b border-border bg-cream py-20 sm:py-24"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="max-w-2xl">
-          <h2 className="font-display text-3xl font-semibold tracking-tight text-fairway-dark sm:text-4xl">
+          <h2 className="text-3xl font-bold tracking-tight text-fairway-dark sm:text-4xl">
             Built for course managers
           </h2>
           <p className="mt-3 text-base text-muted-foreground sm:text-lg">
@@ -69,12 +69,12 @@ export function Features() {
             return (
               <article
                 key={feature.title}
-                className="rounded-2xl border border-border bg-white p-6 shadow-sm shadow-fairway-dark/5 transition hover:-translate-y-0.5 hover:shadow-md"
+                className="rounded-2xl border border-border/80 bg-white p-6 transition hover:-translate-y-0.5 hover:shadow-md hover:shadow-fairway-dark/5"
               >
-                <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-fairway-soft text-primary">
-                  <Icon className="h-5 w-5" aria-hidden />
+                <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-fairway-soft text-fairway">
+                  <Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden />
                 </div>
-                <h3 className="font-display text-lg font-semibold text-foreground">
+                <h3 className="text-lg font-bold text-fairway-dark">
                   {feature.title}
                 </h3>
                 <p className="mt-2 text-sm leading-relaxed text-muted-foreground">

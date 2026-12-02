@@ -1,16 +1,10 @@
 import type { Metadata } from "next";
-import { Fraunces, Plus_Jakarta_Sans } from "next/font/google";
+import { Plus_Jakarta_Sans } from "next/font/google";
 import { AnalyticsBeacon } from "@/components/analytics-beacon";
 import "./globals.css";
 
 const plusJakarta = Plus_Jakarta_Sans({
   variable: "--font-sans",
-  subsets: ["latin"],
-  display: "swap",
-});
-
-const fraunces = Fraunces({
-  variable: "--font-display",
   subsets: ["latin"],
   display: "swap",
 });
@@ -45,7 +39,7 @@ export const metadata: Metadata = {
       {
         url: "/images/hero-golf.jpg",
         width: 1800,
-        height: 1201,
+        height: 1200,
         alt: "Golf course fairway at golden hour",
       },
     ],
@@ -61,15 +55,15 @@ export const metadata: Metadata = {
     index: true,
     follow: true,
   },
+  icons: {
+    icon: "/images/faircard-logo.png",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html
-      lang="en"
-      className={`${plusJakarta.variable} ${fraunces.variable} h-full`}
-    >
-      <body className="min-h-full flex flex-col font-sans">
+    <html lang="en" className={`${plusJakarta.variable} h-full`}>
+      <body className="flex min-h-full flex-col font-sans">
         {children}
         <AnalyticsBeacon />
       </body>

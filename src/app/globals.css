@@ -9,8 +9,7 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-geist-mono);
-  --font-display: var(--font-display);
-  --font-heading: var(--font-display);
+  --font-heading: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -43,6 +42,8 @@
   --color-fairway: var(--fairway);
   --color-fairway-dark: var(--fairway-dark);
   --color-fairway-soft: var(--fairway-soft);
+  --color-moss: var(--moss);
+  --color-cream: var(--cream);
   --color-mist: var(--mist);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
@@ -54,43 +55,45 @@
 }
 
 :root {
-  /* Soft green + white SaaS palette */
-  --background: #f7faf7;
-  --foreground: #14241a;
+  /* Soft green + white — closer to FairCard brand comps */
+  --background: #ffffff;
+  --foreground: #1a3c34;
   --card: #ffffff;
-  --card-foreground: #14241a;
+  --card-foreground: #1a3c34;
   --popover: #ffffff;
-  --popover-foreground: #14241a;
-  --primary: #1f6b45;
-  --primary-foreground: #f5fbf7;
-  --secondary: #e6f1ea;
-  --secondary-foreground: #1a3d2a;
-  --muted: #ebf3ee;
-  --muted-foreground: #4d6557;
-  --accent: #d8ebe0;
-  --accent-foreground: #164530;
+  --popover-foreground: #1a3c34;
+  --primary: #5f9b5c;
+  --primary-foreground: #ffffff;
+  --secondary: #eef5ee;
+  --secondary-foreground: #1a3c34;
+  --muted: #f4f6f2;
+  --muted-foreground: #5b6b64;
+  --accent: #e7f0e6;
+  --accent-foreground: #1a3c34;
   --destructive: #b42318;
-  --border: #d5e4db;
-  --input: #d5e4db;
-  --ring: #2f8a5a;
-  --fairway: #2f8a5a;
-  --fairway-dark: #164530;
-  --fairway-soft: #e8f4ed;
-  --mist: #f0f7f3;
-  --chart-1: #1f6b45;
-  --chart-2: #2f8a5a;
-  --chart-3: #6aa882;
-  --chart-4: #a5cbb5;
-  --chart-5: #d8ebe0;
+  --border: #dde6de;
+  --input: #dde6de;
+  --ring: #6da367;
+  --fairway: #6da367;
+  --fairway-dark: #1a3c34;
+  --fairway-soft: #eaf3e9;
+  --moss: #74a572;
+  --cream: #f7f6f0;
+  --mist: #f4f6f2;
+  --chart-1: #1a3c34;
+  --chart-2: #6da367;
+  --chart-3: #74a572;
+  --chart-4: #a8c9a5;
+  --chart-5: #eaf3e9;
   --radius: 0.75rem;
-  --sidebar: #f5fbf7;
-  --sidebar-foreground: #14241a;
-  --sidebar-primary: #1f6b45;
-  --sidebar-primary-foreground: #f5fbf7;
-  --sidebar-accent: #e6f1ea;
-  --sidebar-accent-foreground: #1a3d2a;
-  --sidebar-border: #d5e4db;
-  --sidebar-ring: #2f8a5a;
+  --sidebar: #f7f6f0;
+  --sidebar-foreground: #1a3c34;
+  --sidebar-primary: #5f9b5c;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #eef5ee;
+  --sidebar-accent-foreground: #1a3c34;
+  --sidebar-border: #dde6de;
+  --sidebar-ring: #6da367;
 }
 
 @layer base {
@@ -157,13 +160,26 @@
   animation: fade-in 0.5s ease-out both;
 }
 
-.hero-overlay {
-  background:
-    linear-gradient(
-      105deg,
-      rgba(20, 36, 26, 0.78) 0%,
-      rgba(20, 36, 26, 0.55) 42%,
-      rgba(31, 107, 69, 0.35) 100%
-    ),
-    linear-gradient(to top, rgba(20, 36, 26, 0.45), transparent 45%);
+.hero-fade-mask {
+  background: linear-gradient(
+    90deg,
+    #ffffff 0%,
+    #ffffff 28%,
+    rgba(255, 255, 255, 0.92) 42%,
+    rgba(255, 255, 255, 0.45) 62%,
+    rgba(255, 255, 255, 0.08) 78%,
+    transparent 100%
+  );
+}
+
+.hero-waves {
+  background-image: url("data:image/svg+xml,%3Csvg width='1200' height='600' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 180 Q 200 140 400 180 T 800 180 T 1200 180' fill='none' stroke='%23d5e0d6' stroke-width='1.2' opacity='0.55'/%3E%3Cpath d='M0 260 Q 220 220 440 260 T 880 260 T 1200 260' fill='none' stroke='%23d5e0d6' stroke-width='1.2' opacity='0.4'/%3E%3Cpath d='M0 340 Q 180 300 360 340 T 720 340 T 1200 340' fill='none' stroke='%23d5e0d6' stroke-width='1.2' opacity='0.3'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-position: center left;
+}
+
+.cta-pill {
+  background: linear-gradient(180deg, #7db57a 0%, #5f9b5c 100%);
+  box-shadow: 0 10px 24px rgba(95, 155, 92, 0.28);
 }
