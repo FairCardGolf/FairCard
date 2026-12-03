@@ -102,8 +102,8 @@ export function ContactForm() {
           Thanks — we got your request.
         </h3>
         <p className="mt-3 text-base leading-relaxed text-muted-foreground">
-          We’ll follow up with details on how FairCard can help your course run
-          smoother league nights.
+          We emailed you a confirmation and will follow up with details on how
+          FairCard can help your course run smoother league nights.
         </p>
       </div>
     );
