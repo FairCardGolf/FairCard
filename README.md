@@ -65,24 +65,24 @@ In Supabase, open **Table Editor**. You should see:
 
 ## 3. Set up Resend (email notifications)
 
+Each form submit sends:
+- an alert to **admin@faircardgolf.com** with all submitted fields
+- a confirmation email to the person who filled out the form
+
 1. Sign up at [resend.com](https://resend.com).
-2. Go to **API Keys** → create a key → paste it into `.env.local` as `RESEND_API_KEY`.
-3. Set `NOTIFICATION_EMAIL` to the inbox where you want alerts (your email).
-4. **While testing**, leave `RESEND_FROM_EMAIL` as:
+2. Create an API key and set `RESEND_API_KEY` in Vercel and `.env.local`. Never put this in frontend code or GitHub.
+3. Verify **faircardgolf.com** under Resend → **Domains**.
+4. Set:
 
-   `FairCard <onboarding@resend.dev>`
+```bash
+RESEND_API_KEY=re_xxxxxxxx
+NOTIFICATION_EMAIL=admin@faircardgolf.com
+RESEND_FROM_EMAIL=FairCard Golf <notifications@faircardgolf.com>
+```
 
-   Resend’s free onboarding address can only send **to the email you signed up with**. That’s fine for testing.
-5. **For production** with faircardgolf.com:
-   - In Resend, open **Domains** → add `faircardgolf.com`
-   - Add the DNS records Resend shows (usually MX/TXT/CNAME at your domain registrar)
-   - After the domain shows as verified, set:
+5. On Vercel: **Settings → Environment Variables** (Production) → add the same values → **Redeploy**.
 
-   `RESEND_FROM_EMAIL=FairCard <admin@faircardgolf.com>`
-
-   (Use any address on your verified domain.)
-
-Restart `npm run dev` after changing `.env.local`.
+If email sending fails, the form shows an error instead of a fake success message.
 
 ---
 
