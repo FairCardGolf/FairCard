@@ -17,7 +17,7 @@ const steps = [
   {
     title: "Run better league nights",
     description:
-      "Enter scores as groups finish, watch standings update, and share results without chasing spreadsheets.",
+      "Golfers enter scores out on the course and updates show in real time—no chasing paper cards or spreadsheets.",
     icon: Sparkles,
   },
 ];
