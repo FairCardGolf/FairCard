@@ -1,5 +1,3 @@
-# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
-
 # dependencies
 /node_modules
 /.pnp
@@ -19,24 +17,42 @@
 
 # production
 /build
+/dist
 
 # misc
 .DS_Store
+Thumbs.db
 *.pem
+*.p12
+*.key
+*.cert
 
-# debug
+# debug / logs
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
+*.log
 
-# env files (can opt-in for committing if needed)
-.env*
+# env & secrets — keep .env.example only
+.env
+.env.*
 !.env.example
 
-# vercel
+# local overrides / editor
 .vercel
+.idea
+.vscode/*
+!.vscode/extensions.json
+*.swp
+*.swo
 
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# OS / tooling
+.turbo
+.cache
+tmp/
+temp/
