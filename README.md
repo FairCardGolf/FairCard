@@ -12,7 +12,7 @@ Visitors learn how FairCard works, see features and pricing (free for courses), 
   - [Resend](https://resend.com) — emails you when someone submits the form
   - [Vercel](https://vercel.com) — hosts the website for free
 
-You can run the site locally **before** setting up Supabase or Resend. In development, the form still shows a thank-you message and logs the submission in your terminal.
+In **production** (Vercel), both Supabase and Resend must be configured — the form will show an error instead of a fake success if either is missing or fails.
 
 ---
 

@@ -16,6 +16,8 @@ type InfoRequestBody = {
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_TEXT = 500;
 const MAX_HEADACHE = 2000;
+/** Treat same email + course within this window as a duplicate submit */
+const DUPLICATE_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 function badRequest(message: string, fieldErrors?: Record<string, string>) {
   return NextResponse.json(
@@ -55,7 +57,6 @@ export async function POST(request: Request) {
 
   // Honeypot: bots fill this; humans never see it
   if (body.website && body.website.trim().length > 0) {
-    // Pretend success to bots without sending email or saving
     return NextResponse.json({ ok: true });
   }
 
@@ -79,8 +80,7 @@ export async function POST(request: Request) {
   if (!email) fieldErrors.email = "Email is required.";
   else if (!EMAIL_RE.test(email))
     fieldErrors.email = "Enter a valid email address.";
-  else if (email.length > MAX_TEXT)
-    fieldErrors.email = "Email is too long.";
+  else if (email.length > MAX_TEXT) fieldErrors.email = "Email is too long.";
 
   if (!courseName) fieldErrors.course_name = "Course name is required.";
   else if (courseName.length > MAX_TEXT)
@@ -111,6 +111,24 @@ export async function POST(request: Request) {
     );
   }
 
+  if (!isSupabaseConfigured()) {
+    if (process.env.NODE_ENV === "development") {
+      console.info(
+        "[info_requests] Supabase not configured in development; emails only"
+      );
+    } else {
+      console.error("Supabase is not configured in production");
+      return NextResponse.json(
+        {
+          ok: false,
+          message:
+            "Form storage is not configured yet. Please try again later.",
+        },
+        { status: 503 }
+      );
+    }
+  }
+
   const payload = {
     full_name: fullName,
     email,
@@ -118,6 +136,8 @@ export async function POST(request: Request) {
     league_size: leagueSize,
     biggest_headache: headache,
   };
+
+  let isDuplicate = false;
 
   if (isSupabaseConfigured()) {
     const supabase = getSupabaseAdmin();
@@ -128,9 +148,17 @@ export async function POST(request: Request) {
       );
     }
 
-    const { error } = await supabase.from("info_requests").insert(payload);
-    if (error) {
-      console.error("Supabase insert error:", error);
+    const since = new Date(Date.now() - DUPLICATE_WINDOW_MS).toISOString();
+    const { data: existing, error: lookupError } = await supabase
+      .from("info_requests")
+      .select("id")
+      .eq("email", email)
+      .eq("course_name", courseName)
+      .gte("created_at", since)
+      .limit(1);
+
+    if (lookupError) {
+      console.error("Supabase duplicate lookup error:", lookupError);
       return NextResponse.json(
         {
           ok: false,
@@ -139,34 +167,49 @@ export async function POST(request: Request) {
         { status: 500 }
       );
     }
-  } else if (process.env.NODE_ENV === "development") {
-    console.info("[info_requests] Supabase not configured; skipping save");
-  } else {
-    console.error("Supabase is not configured in production");
-    return NextResponse.json(
-      {
-        ok: false,
-        message:
-          "Form storage is not configured yet. Please try again later.",
-      },
-      { status: 503 }
-    );
+
+    if (existing && existing.length > 0) {
+      isDuplicate = true;
+    } else {
+      const { error: insertError } = await supabase
+        .from("info_requests")
+        .insert(payload);
+
+      if (insertError) {
+        // Unique-index race: treat as duplicate instead of a hard failure
+        if (insertError.code === "23505") {
+          isDuplicate = true;
+        } else {
+          console.error("Supabase insert error:", insertError);
+          return NextResponse.json(
+            {
+              ok: false,
+              message: "We couldn't save your request. Please try again.",
+            },
+            { status: 500 }
+          );
+        }
+      }
+    }
   }
 
-  const emailResult = await sendInfoRequestEmails(payload);
-  if (!emailResult.sent) {
-    console.error("Email send failed:", emailResult.reason);
-    return NextResponse.json(
-      {
-        ok: false,
-        message:
-          "We saved your details but couldn't send confirmation emails. Please try again in a moment, or email admin@faircardgolf.com.",
-      },
-      { status: 502 }
-    );
+  // Skip re-sending emails for recent duplicates (double-click / refresh)
+  if (!isDuplicate) {
+    const emailResult = await sendInfoRequestEmails(payload);
+    if (!emailResult.sent) {
+      console.error("Email send failed:", emailResult.reason);
+      return NextResponse.json(
+        {
+          ok: false,
+          message:
+            "We couldn't send confirmation emails. Please try again in a moment, or email admin@faircardgolf.com.",
+        },
+        { status: 502 }
+      );
+    }
+
+    await recordAnalyticsEvent("form_submit", "/");
   }
 
-  await recordAnalyticsEvent("form_submit", "/");
-
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, duplicate: isDuplicate });
 }
