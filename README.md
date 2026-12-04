@@ -74,6 +74,10 @@ SESSION_SECRET=your_long_random_string
 
 Generate one with: `openssl rand -base64 32`
 
+### Manager Hub
+
+After login, managers land on `/dashboard` (Manager Hub) with sidebar navigation for Leagues, Tournaments, Players, Scoring, Standings, Results, and Settings. The main dashboard currently uses clearly labeled sample demonstration data until live league/player tables are connected. Manager Hub access is free for authorized course managers — there is no paywall.
+
 ---
 
 ## 3. Set up Resend (email notifications)
