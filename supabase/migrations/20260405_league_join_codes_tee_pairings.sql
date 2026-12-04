@@ -127,7 +127,7 @@ begin
     words := regexp_split_to_array(trim(r.course_name), '\s+');
     built := '';
     foreach word in array words loop
-      if word ~* '^(the|and|of|at|golf|club|country|gc)$' then
+      if word ~* '^(the|and|of|at|a|an)$' then
         continue;
       end if;
       built := built || upper(substr(regexp_replace(word, '[^A-Za-z]', '', 'g'), 1, 1));
