@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDown, LogOut, Settings } from "lucide-react";
-import { initialsFromName } from "@/lib/manager-demo-data";
+import { initialsFromName } from "@/lib/manager-display";
 
 export function ProfileMenu({
   displayName,

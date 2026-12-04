@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
 import { DashboardHome } from "@/components/manager-hub/dashboard-home";
 import { getSession } from "@/lib/auth";
-import { displayManagerName } from "@/lib/manager-demo-data";
+import { getDashboardBundle } from "@/lib/clubhouse/dashboard";
+import { displayManagerName } from "@/lib/manager-display";
 
 export const instant = false;
 
@@ -16,10 +17,13 @@ export default async function DashboardPage() {
     redirect("/login");
   }
 
+  const data = await getDashboardBundle(session);
+
   return (
     <DashboardHome
       displayName={displayManagerName(session.username)}
       courseName={session.course_name}
+      data={data}
     />
   );
 }

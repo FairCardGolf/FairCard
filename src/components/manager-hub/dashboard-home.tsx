@@ -1,33 +1,75 @@
+"use client";
+
 import Link from "next/link";
 import {
-  ArrowDownRight,
+  AlertTriangle,
   ArrowRight,
-  ArrowUpRight,
   Calendar,
-  ClipboardList,
   Flag,
   Minus,
   Trophy,
   Users,
-  FileBarChart,
-  Shuffle,
 } from "lucide-react";
 import { StatusBadge } from "@/components/manager-hub/status-badge";
-import {
-  DEMO_EVENTS,
-  DEMO_LEAGUES,
-  DEMO_PLAYERS,
-  DEMO_STANDINGS,
-  DEMO_TOURNAMENTS,
-  initialsFromName,
-} from "@/lib/manager-demo-data";
+import { JoinCodeBadge } from "@/components/manager-hub/leagues/join-code-badge";
+import { HandicapReviewSection } from "@/components/manager-hub/handicap-review-section";
+import type { DashboardBundle } from "@/lib/clubhouse/types";
+
+function formatDate(iso: string | null) {
+  if (!iso) return "—";
+  const d = new Date(`${iso}T12:00:00`);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString(undefined, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
+}
+
+function statusLabel(status: string) {
+  switch (status) {
+    case "active":
+      return "Active";
+    case "upcoming":
+      return "Upcoming";
+    case "completed":
+      return "Completed";
+    case "draft":
+      return "Draft";
+    case "archived":
+      return "Archived";
+    case "scheduled":
+      return "Scheduled";
+    case "postponed":
+      return "Postponed";
+    case "cancelled":
+      return "Cancelled";
+    default:
+      return status;
+  }
+}
+
+function relativeTime(iso: string) {
+  const date = new Date(iso);
+  const diffMs = Date.now() - date.getTime();
+  if (Number.isNaN(diffMs)) return "";
+  const mins = Math.floor(diffMs / 60_000);
+  if (mins < 1) return "Just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  return `${days}d ago`;
+}
 
 export function DashboardHome({
   displayName,
   courseName,
+  data,
 }: {
   displayName: string;
   courseName: string;
+  data: DashboardBundle;
 }) {
   const updatedAt = new Date().toLocaleString(undefined, {
     month: "short",
@@ -35,10 +77,29 @@ export function DashboardHome({
     hour: "numeric",
     minute: "2-digit",
   });
-  const previewPlayers = DEMO_PLAYERS.filter((p) => p.status === "Active").slice(
-    0,
-    5
-  );
+
+  const summaryCards = [
+    {
+      label: "Active Leagues",
+      value: data.summary.activeLeagues,
+      icon: Flag,
+    },
+    {
+      label: "Clubhouse Golfers",
+      value: data.summary.clubhouseGolfers,
+      icon: Users,
+    },
+    {
+      label: "Active Tournaments",
+      value: data.summary.activeTournaments,
+      icon: Trophy,
+    },
+    {
+      label: "Total Rounds Played",
+      value: data.summary.totalRoundsPlayed,
+      icon: Calendar,
+    },
+  ];
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
@@ -55,13 +116,29 @@ export function DashboardHome({
         <p className="text-sm text-slate-500">Last updated {updatedAt}</p>
       </div>
 
-      <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-        Sample demonstration data is shown below until live league, tournament,
-        and clubhouse player records are connected for this course.
+      {/* Row 1 — summary cards */}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {summaryCards.map((card) => {
+          const Icon = card.icon;
+          return (
+            <div
+              key={card.label}
+              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-sm font-medium text-slate-500">{card.label}</p>
+                <Icon className="h-4 w-4 text-fairway" />
+              </div>
+              <p className="mt-3 text-3xl font-bold tracking-tight text-slate-900">
+                {card.value}
+              </p>
+            </div>
+          );
+        })}
       </div>
 
+      {/* Row 2 — Active Leagues + Active Tournaments */}
       <div className="grid gap-6 xl:grid-cols-2">
-        {/* Active Leagues */}
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="mb-4 flex items-center justify-between gap-3">
             <h2 className="text-lg font-bold text-slate-900">Active Leagues</h2>
@@ -72,49 +149,78 @@ export function DashboardHome({
               View All Leagues
             </Link>
           </div>
-          <ul className="space-y-3">
-            {DEMO_LEAGUES.map((league) => (
-              <li key={league.id}>
-                <Link
-                  href={`/dashboard/leagues/${league.id}`}
-                  className="block rounded-xl border border-slate-200 p-4 transition hover:border-fairway/40 hover:bg-fairway-soft/40"
+          {data.leagues.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center">
+              <p className="text-sm text-slate-600">
+                No active or upcoming leagues for this clubhouse yet.
+              </p>
+              <Link
+                href="/dashboard/leagues/new"
+                className="mt-4 inline-flex items-center gap-2 rounded-xl bg-fairway px-4 py-2.5 text-sm font-semibold text-white hover:bg-fairway-dark"
+              >
+                Create League
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+          ) : (
+            <ul className="space-y-3">
+              {data.leagues.map((league) => (
+                <li
+                  key={league.id}
+                  className="rounded-xl border border-slate-200 p-4 transition hover:border-fairway/40 hover:bg-fairway-soft/40"
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="font-semibold text-slate-900">{league.name}</p>
-                      <p className="mt-0.5 text-sm text-slate-500">
-                        {league.description}
+                  <Link
+                    href={`/dashboard/leagues/${league.id}`}
+                    className="block"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <p className="font-semibold text-slate-900">
+                        {league.name}
                       </p>
+                      <StatusBadge status={statusLabel(league.status)} />
                     </div>
-                    <StatusBadge status={league.status} />
-                  </div>
-                  <dl className="mt-3 grid grid-cols-2 gap-2 text-sm text-slate-600 sm:grid-cols-4">
-                    <div>
-                      <dt className="text-xs text-slate-400">Week</dt>
-                      <dd className="font-medium">
-                        {league.week} / {league.totalRounds}
-                      </dd>
+                    <dl className="mt-3 grid grid-cols-2 gap-2 text-sm text-slate-600 sm:grid-cols-3">
+                      <div>
+                        <dt className="text-xs text-slate-400">Week</dt>
+                        <dd className="font-medium">
+                          {league.currentWeek} / {league.totalWeeks}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-slate-400">Next date</dt>
+                        <dd className="font-medium">
+                          {formatDate(league.nextEventDate)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-slate-400">First tee</dt>
+                        <dd className="font-medium">
+                          {league.firstTeeTime || "—"}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-slate-400">Holes</dt>
+                        <dd className="font-medium">{league.holes}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-slate-400">Golfers</dt>
+                        <dd className="font-medium">
+                          {league.registeredGolfers}
+                        </dd>
+                      </div>
+                    </dl>
+                  </Link>
+                  {league.joinCode ? (
+                    <div className="mt-3">
+                      <JoinCodeBadge code={league.joinCode} size="sm" />
                     </div>
-                    <div>
-                      <dt className="text-xs text-slate-400">Start</dt>
-                      <dd className="font-medium">{league.startTime}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-slate-400">Holes</dt>
-                      <dd className="font-medium">{league.holes}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-slate-400">Rounds</dt>
-                      <dd className="font-medium">{league.totalRounds}</dd>
-                    </div>
-                  </dl>
-                </Link>
-              </li>
-            ))}
-          </ul>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
 
-        {/* Active Tournaments */}
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="mb-4 flex items-center justify-between gap-3">
             <h2 className="text-lg font-bold text-slate-900">
@@ -127,39 +233,23 @@ export function DashboardHome({
               View All Tournaments
             </Link>
           </div>
-          <ul className="space-y-3">
-            {DEMO_TOURNAMENTS.map((event) => (
-              <li key={event.id}>
-                <Link
-                  href={`/dashboard/tournaments/${event.id}`}
-                  className="block rounded-xl border border-slate-200 p-4 transition hover:border-fairway/40 hover:bg-fairway-soft/40"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="font-semibold text-slate-900">{event.name}</p>
-                      <p className="mt-0.5 text-sm text-slate-500">
-                        {event.format}
-                      </p>
-                    </div>
-                    <StatusBadge status={event.status} />
-                  </div>
-                  <dl className="mt-3 grid grid-cols-2 gap-2 text-sm text-slate-600">
-                    <div>
-                      <dt className="text-xs text-slate-400">Golfers</dt>
-                      <dd className="font-medium">{event.golfers}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-slate-400">Round</dt>
-                      <dd className="font-medium">{event.round}</dd>
-                    </div>
-                  </dl>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center">
+            <Trophy className="mx-auto h-8 w-8 text-slate-300" />
+            <p className="mt-3 text-sm font-medium text-slate-700">
+              Tournament management is coming soon
+            </p>
+            <p className="mt-1 text-sm text-slate-500">
+              No tournament records are available for this clubhouse yet.
+            </p>
+          </div>
         </section>
+      </div>
 
-        {/* Live Standings Preview */}
+      {/* Row 3 — Handicap review */}
+      <HandicapReviewSection pendingReviews={data.pendingReviews} />
+
+      {/* Row 4 — Standings + Upcoming Events */}
+      <div className="grid gap-6 xl:grid-cols-2">
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <h2 className="text-lg font-bold text-slate-900">
@@ -172,10 +262,18 @@ export function DashboardHome({
               <select
                 id="standings-league"
                 className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm text-slate-700"
-                defaultValue="Tuesday Night League"
+                defaultValue={data.standings.leagues[0]?.id ?? ""}
+                disabled={data.standings.leagues.length === 0}
               >
-                <option>Tuesday Night League</option>
-                <option>Twilight Scramble</option>
+                {data.standings.leagues.length === 0 ? (
+                  <option value="">No leagues</option>
+                ) : (
+                  data.standings.leagues.map((league) => (
+                    <option key={league.id} value={league.id}>
+                      {league.name}
+                    </option>
+                  ))
+                )}
               </select>
               <Link
                 href="/dashboard/standings"
@@ -185,45 +283,48 @@ export function DashboardHome({
               </Link>
             </div>
           </div>
-          <div className="overflow-x-auto">
-            <table className="min-w-full text-left text-sm">
-              <thead className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
-                <tr>
-                  <th className="px-2 py-2 font-semibold">Rank</th>
-                  <th className="px-2 py-2 font-semibold">Player</th>
-                  <th className="px-2 py-2 font-semibold">Events</th>
-                  <th className="px-2 py-2 font-semibold">Points</th>
-                  <th className="px-2 py-2 font-semibold">Move</th>
-                </tr>
-              </thead>
-              <tbody>
-                {DEMO_STANDINGS.map((row) => (
-                  <tr key={row.rank} className="border-b border-slate-100 last:border-0">
-                    <td className="px-2 py-3 font-semibold text-slate-900">
-                      {row.rank}
-                    </td>
-                    <td className="px-2 py-3 text-slate-800">{row.name}</td>
-                    <td className="px-2 py-3 text-slate-600">{row.events}</td>
-                    <td className="px-2 py-3 font-semibold text-fairway-dark">
-                      {row.points}
-                    </td>
-                    <td className="px-2 py-3">
-                      {row.movement === "up" ? (
-                        <ArrowUpRight className="h-4 w-4 text-emerald-600" />
-                      ) : row.movement === "down" ? (
-                        <ArrowDownRight className="h-4 w-4 text-rose-500" />
-                      ) : (
-                        <Minus className="h-4 w-4 text-slate-400" />
-                      )}
-                    </td>
+          {!data.standings.available || data.standings.rows.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center text-sm text-slate-600">
+              Standings will appear here once scoring data is available for this
+              clubhouse.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="min-w-full text-left text-sm">
+                <thead className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
+                  <tr>
+                    <th className="px-2 py-2 font-semibold">Rank</th>
+                    <th className="px-2 py-2 font-semibold">Player</th>
+                    <th className="px-2 py-2 font-semibold">Events</th>
+                    <th className="px-2 py-2 font-semibold">Points</th>
+                    <th className="px-2 py-2 font-semibold">Move</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {data.standings.rows.map((row) => (
+                    <tr
+                      key={row.rank}
+                      className="border-b border-slate-100 last:border-0"
+                    >
+                      <td className="px-2 py-3 font-semibold text-slate-900">
+                        {row.rank}
+                      </td>
+                      <td className="px-2 py-3 text-slate-800">{row.name}</td>
+                      <td className="px-2 py-3 text-slate-600">{row.events}</td>
+                      <td className="px-2 py-3 font-semibold text-fairway-dark">
+                        {row.points}
+                      </td>
+                      <td className="px-2 py-3">
+                        <Minus className="h-4 w-4 text-slate-400" />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </section>
 
-        {/* Upcoming Events */}
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="mb-4 flex items-center justify-between gap-3">
             <h2 className="text-lg font-bold text-slate-900">Upcoming Events</h2>
@@ -235,127 +336,111 @@ export function DashboardHome({
               View Calendar
             </Link>
           </div>
-          <ul className="space-y-3">
-            {DEMO_EVENTS.map((event) => (
-              <li
-                key={event.id}
-                className="rounded-xl border border-slate-200 p-4"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    {event.date}
-                  </p>
-                  <StatusBadge status={event.type} />
-                </div>
-                <p className="mt-1 font-semibold text-slate-900">{event.name}</p>
-                <p className="mt-1 text-sm text-slate-600">
-                  {event.time} · {event.holes} holes · {event.course}
-                </p>
-              </li>
-            ))}
-          </ul>
+          {data.upcomingEvents.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center text-sm text-slate-600">
+              No upcoming league nights or tournaments scheduled.
+            </div>
+          ) : (
+            <ul className="space-y-3">
+              {data.upcomingEvents.map((event) => (
+                <li key={event.id}>
+                  <Link
+                    href={event.href}
+                    className="block rounded-xl border border-slate-200 p-4 transition hover:border-fairway/40 hover:bg-fairway-soft/40"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                        {formatDate(event.date)}
+                      </p>
+                      <StatusBadge status={event.eventType} />
+                    </div>
+                    <p className="mt-1 font-semibold text-slate-900">
+                      {event.name}
+                    </p>
+                    <p className="mt-1 text-sm text-slate-600">
+                      Tee {event.startTeeTime} · {event.registeredGolfers}{" "}
+                      golfers · {statusLabel(event.status)}
+                    </p>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
-        {/* Clubhouse Players */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <div>
-              <h2 className="text-lg font-bold text-slate-900">
-                Clubhouse Players
-              </h2>
-              <p className="text-sm text-slate-500">
-                {DEMO_PLAYERS.length} golfers joined this course through FairCard
-              </p>
+      {/* Row 5 — Needs Attention + Recent Activity */}
+      <div className="grid gap-6 xl:grid-cols-2">
+        <section
+          id="needs-attention"
+          className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+        >
+          <h2 className="mb-4 text-lg font-bold text-slate-900">
+            Needs Attention
+          </h2>
+          {data.needsAttention.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center text-sm text-slate-600">
+              Nothing needs attention right now.
             </div>
-            <Link
-              href="/dashboard/players"
-              className="text-sm font-semibold text-fairway hover:underline"
-            >
-              View All Players
-            </Link>
-          </div>
-          <ul className="divide-y divide-slate-100">
-            {previewPlayers.map((player) => {
-              const fullName = `${player.firstName} ${player.lastName}`;
-              return (
-                <li
-                  key={player.id}
-                  className="flex items-center justify-between gap-3 py-3"
-                >
-                  <div className="flex items-center gap-3">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-fairway-soft text-sm font-bold text-fairway-dark">
-                      {initialsFromName(fullName)}
-                    </span>
+          ) : (
+            <ul className="space-y-3">
+              {data.needsAttention.map((item) => (
+                <li key={item.id}>
+                  <Link
+                    href={item.href}
+                    className="flex items-start gap-3 rounded-xl border border-amber-100 bg-amber-50/60 p-4 transition hover:border-amber-200"
+                  >
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
                     <div>
-                      <p className="font-semibold text-slate-900">{fullName}</p>
-                      <p className="text-xs text-slate-500">
-                        Code {player.playerCode}
+                      <p className="font-semibold text-slate-900">
+                        {item.title}
+                      </p>
+                      <p className="mt-0.5 text-sm text-slate-600">
+                        {item.detail}
                       </p>
                     </div>
-                  </div>
-                  <p className="text-sm font-medium text-slate-700">
-                    HCP {player.handicap.toFixed(1)}
-                  </p>
+                  </Link>
                 </li>
-              );
-            })}
-          </ul>
+              ))}
+            </ul>
+          )}
         </section>
 
-        {/* Quick Actions */}
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="mb-4 text-lg font-bold text-slate-900">Quick Actions</h2>
-          <div className="grid grid-cols-2 gap-3">
-            {[
-              {
-                href: "/dashboard/leagues",
-                label: "Create League",
-                icon: Flag,
-              },
-              {
-                href: "/dashboard/tournaments",
-                label: "Create Tournament",
-                icon: Trophy,
-              },
-              {
-                href: "/dashboard/players",
-                label: "Manage Players",
-                icon: Users,
-              },
-              {
-                href: "/dashboard/scoring",
-                label: "Create Pairings",
-                icon: Shuffle,
-              },
-              {
-                href: "/dashboard/scoring",
-                label: "Enter Scores",
-                icon: ClipboardList,
-              },
-              {
-                href: "/dashboard/results",
-                label: "View Reports",
-                icon: FileBarChart,
-              },
-            ].map((action) => {
-              const Icon = action.icon;
-              return (
-                <Link
-                  key={action.label}
-                  href={action.href}
-                  className="group flex min-h-24 flex-col justify-between rounded-2xl border border-slate-200 bg-slate-50 p-4 transition hover:border-fairway/40 hover:bg-fairway-soft/50"
-                >
-                  <Icon className="h-5 w-5 text-fairway" />
-                  <span className="flex items-center justify-between gap-2 text-sm font-semibold text-slate-900">
-                    {action.label}
-                    <ArrowRight className="h-4 w-4 text-slate-400 transition group-hover:text-fairway" />
-                  </span>
-                </Link>
-              );
-            })}
-          </div>
+          <h2 className="mb-4 text-lg font-bold text-slate-900">
+            Recent Activity
+          </h2>
+          {data.recentActivity.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center text-sm text-slate-600">
+              Clubhouse activity will show here as leagues, golfers, and
+              handicaps are updated.
+            </div>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {data.recentActivity.map((item) => (
+                <li key={item.id}>
+                  <Link
+                    href={item.href}
+                    className="flex items-start justify-between gap-3 py-3 transition hover:bg-slate-50"
+                  >
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">
+                        {item.title}
+                      </p>
+                      {item.summary ? (
+                        <p className="mt-0.5 text-xs text-slate-500">
+                          {item.summary}
+                        </p>
+                      ) : null}
+                    </div>
+                    <span className="shrink-0 text-[11px] text-slate-400">
+                      {relativeTime(item.createdAt)}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       </div>
     </div>

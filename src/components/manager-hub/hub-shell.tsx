@@ -2,18 +2,24 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Bell, Menu } from "lucide-react";
+import { Menu } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 import { HubSidebar } from "@/components/manager-hub/hub-sidebar";
 import { ProfileMenu } from "@/components/manager-hub/profile-menu";
+import { NotificationBell } from "@/components/manager-hub/notification-bell";
+import type { ManagerNotification } from "@/lib/clubhouse/types";
 
 export function HubShell({
   displayName,
   courseName,
+  notifications,
+  unreadCount,
   children,
 }: {
   displayName: string;
   courseName: string;
+  notifications: ManagerNotification[];
+  unreadCount: number;
   children: React.ReactNode;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -49,16 +55,10 @@ export function HubShell({
             </div>
 
             <div className="flex items-center gap-2 sm:gap-3">
-              <button
-                type="button"
-                className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-600 transition hover:bg-slate-50"
-                aria-label="Notifications"
-              >
-                <Bell className="h-4 w-4" />
-                <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-fairway px-1 text-[10px] font-bold text-white">
-                  3
-                </span>
-              </button>
+              <NotificationBell
+                notifications={notifications}
+                unreadCount={unreadCount}
+              />
               <ProfileMenu displayName={displayName} courseName={courseName} />
             </div>
           </div>

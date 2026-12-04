@@ -98,14 +98,52 @@ export async function POST(request: Request) {
   }
 
   const passwordHash = await hashPassword(password);
+
+  // Ensure a stable clubhouse ID when the clubhouses migration is present
+  const normalized = courseName.trim().toLowerCase();
+  let clubhouseId: string | null = null;
+  const { data: existingClubhouse, error: clubhouseLookupError } =
+    await supabase
+      .from("clubhouses")
+      .select("id")
+      .eq("name_normalized", normalized)
+      .maybeSingle();
+
+  if (!clubhouseLookupError && existingClubhouse?.id) {
+    clubhouseId = String(existingClubhouse.id);
+  } else if (!clubhouseLookupError) {
+    const { data: createdClubhouse, error: clubhouseError } = await supabase
+      .from("clubhouses")
+      .insert({
+        name: courseName,
+        name_normalized: normalized,
+      })
+      .select("id")
+      .maybeSingle();
+
+    if (clubhouseError) {
+      const { data: raced } = await supabase
+        .from("clubhouses")
+        .select("id")
+        .eq("name_normalized", normalized)
+        .maybeSingle();
+      clubhouseId = raced?.id ? String(raced.id) : null;
+    } else if (createdClubhouse?.id) {
+      clubhouseId = String(createdClubhouse.id);
+    }
+  }
+
+  const insertPayload: Record<string, unknown> = {
+    username,
+    email,
+    course_name: courseName,
+    password_hash: passwordHash,
+  };
+  if (clubhouseId) insertPayload.clubhouse_id = clubhouseId;
+
   const { data, error } = await supabase
     .from("managers")
-    .insert({
-      username,
-      email,
-      course_name: courseName,
-      password_hash: passwordHash,
-    })
+    .insert(insertPayload)
     .select("id, username, email, course_name")
     .single();
 

@@ -395,6 +395,31 @@ export async function setPairingsPublishState(
         : "Could not save pairings as draft."
     );
   }
+
+  if (publish) {
+    try {
+      const { resolveClubhouseForManager } = await import(
+        "@/lib/clubhouse/resolve"
+      );
+      const { recordClubhouseActivity } = await import(
+        "@/lib/clubhouse/activity"
+      );
+      const clubhouse = await resolveClubhouseForManager(session);
+      if (clubhouse) {
+        await recordClubhouseActivity(clubhouse.id, {
+          activityType: "pairings_updated",
+          title: "Pairings published",
+          summary: "League night pairings are ready for golfers",
+          href: `/dashboard/leagues/${leagueId}/events/${eventId}/pairings`,
+          leagueId,
+          relatedEventId: eventId,
+          managerId: session.id,
+        });
+      }
+    } catch (activityError) {
+      console.error("setPairingsPublishState activity:", activityError);
+    }
+  }
 }
 
 /**

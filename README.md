@@ -76,7 +76,7 @@ Generate one with: `openssl rand -base64 32`
 
 ### Manager Hub
 
-After login, managers land on `/dashboard` (Manager Hub) with sidebar navigation for Leagues, Tournaments, Players, Scoring, Standings, Results, and Settings. The main dashboard currently uses clearly labeled sample demonstration data until live league/player tables are connected. Manager Hub access is free for authorized course managers — there is no paywall.
+After login, managers land on `/dashboard` (Manager Hub) with sidebar navigation for Leagues, Tournaments, Players, Scoring, Standings, Results, and Settings. The dashboard shows live clubhouse statistics, leagues, handicap review, upcoming events, needs-attention items, recent activity, and notifications. Manager Hub access is free for authorized course managers — there is no paywall.
 
 ### Leagues + API rate-limit tables
 
@@ -85,14 +85,15 @@ After `setup.sql`, run these migrations in Supabase **SQL Editor** (same FairCar
 1. `supabase/migrations/20260404_manager_leagues.sql`
 2. `supabase/migrations/20260404_rate_limit_buckets.sql`
 3. `supabase/migrations/20260405_league_join_codes_tee_pairings.sql` — join codes, tee settings, pairing enhancements + `service_role` grants
+4. `supabase/migrations/20260406_clubhouse_golfers_handicaps.sql` — stable clubhouse IDs, golfers, memberships, FairCard Handicap history, notifications, activity, rounds stub
 
 Copy each file → paste into SQL Editor → **Run**.
 
-Leagues tables store clubhouse-scoped league data with RLS (service role / server only). Managers only read/write leagues for their own `course_name` through authenticated Next.js routes. `rate_limit_buckets` backs shared API rate limiting across serverless instances.
+Leagues tables store clubhouse-scoped league data with RLS (service role / server only). Managers only read/write leagues for their own clubhouse through authenticated Next.js routes. `rate_limit_buckets` backs shared API rate limiting across serverless instances.
 
 `SESSION_SECRET` is required in every hosted environment (Production and Preview). There is no hardcoded session fallback.
 
-**Dependencies for golfer mobile join (not built yet):** permanent FairCard golfer accounts, clubhouse memberships, and golfer auth. Join codes and `/api/leagues/join` lookup are prepared; enrollment requires an authenticated golfer `player_id`.
+**Golfer accounts:** one FairCard golfer can belong to many clubhouses/leagues. Join codes identify a league only — they are not authentication. `/api/leagues/join` remains rate-limited and requires an authenticated golfer `player_id` for enrollment. Manager-approved handicaps are labeled **FairCard Handicap** (not USGA Official Handicap Indexes).
 
 ---
 

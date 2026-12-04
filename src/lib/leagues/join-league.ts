@@ -1,17 +1,14 @@
 /**
  * Future mobile / golfer join path.
  *
- * Dependencies not yet in production:
- * - Permanent FairCard golfer accounts table (player_id UUID)
- * - Clubhouse memberships separate from league enrollment
- * - Golfer authentication (not manager sessions)
- *
- * When those exist, call joinLeagueByCode() from an authenticated golfer API.
- * Join codes never grant manager access or unrestricted DB access.
+ * Join codes identify a league only. They are not authentication.
+ * Enrollment requires an authenticated FairCard golfer (playerId).
  */
 
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase";
 import { normalizeJoinCode, isValidJoinCode } from "@/lib/leagues/join-codes";
+import { ensureClubhouseMembership } from "@/lib/clubhouse/golfers";
+import { recordClubhouseActivity } from "@/lib/clubhouse/activity";
 
 export type GolferJoinIdentity = {
   playerId: string;
@@ -33,7 +30,7 @@ export async function findLeagueByJoinCode(rawCode: string) {
 
   const { data, error } = await supabase
     .from("leagues")
-    .select("id, name, course_name, status, join_code")
+    .select("id, name, course_name, clubhouse_id, status, join_code")
     .ilike("join_code", code)
     .maybeSingle();
 
@@ -51,12 +48,12 @@ export async function findLeagueByJoinCode(rawCode: string) {
 /**
  * Enroll an authenticated golfer into a league via join code.
  * Requires a real golfer playerId — do not invent accounts here.
- * Enforces unique membership via league_memberships unique constraint.
+ * Ensures clubhouse membership without duplicating golfer accounts.
  */
 export async function joinLeagueByCode(
   rawCode: string,
   golfer: GolferJoinIdentity
-): Promise<{ leagueId: string; courseName: string }> {
+): Promise<{ leagueId: string; courseName: string; clubhouseId: string | null }> {
   if (!golfer.playerId) {
     throw new Error("A registered FairCard golfer account is required.");
   }
@@ -67,6 +64,25 @@ export async function joinLeagueByCode(
   const league = await findLeagueByJoinCode(rawCode);
   const supabase = getSupabaseAdmin();
   if (!supabase) throw new Error("Unable to connect to the database.");
+
+  let clubhouseId = league.clubhouse_id ? String(league.clubhouse_id) : null;
+  if (!clubhouseId && league.course_name) {
+    const { data: clubhouse } = await supabase
+      .from("clubhouses")
+      .select("id")
+      .eq("name_normalized", String(league.course_name).trim().toLowerCase())
+      .maybeSingle();
+    clubhouseId = clubhouse?.id ? String(clubhouse.id) : null;
+  }
+
+  if (clubhouseId) {
+    await ensureClubhouseMembership({
+      clubhouseId,
+      golferId: golfer.playerId,
+      leagueName: String(league.name),
+      leagueId: String(league.id),
+    });
+  }
 
   const { error } = await supabase.from("league_memberships").insert({
     league_id: league.id,
@@ -82,8 +98,20 @@ export async function joinLeagueByCode(
     throw new Error("Could not join the league.");
   }
 
+  if (clubhouseId) {
+    await recordClubhouseActivity(clubhouseId, {
+      activityType: "golfer_joined_league",
+      title: `Golfer joined ${league.name}`,
+      summary: "League enrollment via join code",
+      href: `/dashboard/leagues/${league.id}`,
+      golferId: golfer.playerId,
+      leagueId: String(league.id),
+    });
+  }
+
   return {
     leagueId: String(league.id),
     courseName: String(league.course_name),
+    clubhouseId,
   };
 }

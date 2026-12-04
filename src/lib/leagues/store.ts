@@ -443,42 +443,47 @@ export async function createLeagueForManager(
       input.scheduled_weeks
     );
   const prefix = await getManagerCourseCodePrefix(session);
+  const { resolveClubhouseForManager } = await import("@/lib/clubhouse/resolve");
+  const clubhouse = await resolveClubhouseForManager(session);
 
   let leagueRow: Record<string, unknown> | null = null;
   let lastError: unknown = null;
   for (let attempt = 0; attempt < 40; attempt += 1) {
     const join_code = await allocateUniqueJoinCode(prefix);
+    const insertRow: Record<string, unknown> = {
+      manager_id: session.id,
+      course_name: session.course_name,
+      name: input.name,
+      description: input.description,
+      season_year: input.season_year,
+      status,
+      start_date: input.start_date,
+      end_date,
+      scheduled_weeks: input.scheduled_weeks,
+      recurring_day: input.recurring_day,
+      default_start_time: input.default_start_time,
+      holes: input.holes,
+      course_side: input.course_side,
+      tee_selection: input.tee_selection,
+      competition_type: input.competition_type,
+      scoring_format: input.scoring_format,
+      scoring_basis: input.scoring_basis,
+      handicap_allowance_pct: input.handicap_allowance_pct,
+      skins_enabled: input.skins_enabled,
+      start_style: input.start_style,
+      pairing_mode: input.pairing_mode,
+      default_group_size: input.default_group_size,
+      join_code,
+      tee_interval_minutes: input.tee_interval_minutes,
+      players_per_team: input.players_per_team,
+      groups_count_override: input.groups_count_override,
+      starting_hole: input.starting_hole,
+    };
+    if (clubhouse?.id) insertRow.clubhouse_id = clubhouse.id;
+
     const { data, error } = await supabase
       .from("leagues")
-      .insert({
-        manager_id: session.id,
-        course_name: session.course_name,
-        name: input.name,
-        description: input.description,
-        season_year: input.season_year,
-        status,
-        start_date: input.start_date,
-        end_date,
-        scheduled_weeks: input.scheduled_weeks,
-        recurring_day: input.recurring_day,
-        default_start_time: input.default_start_time,
-        holes: input.holes,
-        course_side: input.course_side,
-        tee_selection: input.tee_selection,
-        competition_type: input.competition_type,
-        scoring_format: input.scoring_format,
-        scoring_basis: input.scoring_basis,
-        handicap_allowance_pct: input.handicap_allowance_pct,
-        skins_enabled: input.skins_enabled,
-        start_style: input.start_style,
-        pairing_mode: input.pairing_mode,
-        default_group_size: input.default_group_size,
-        join_code,
-        tee_interval_minutes: input.tee_interval_minutes,
-        players_per_team: input.players_per_team,
-        groups_count_override: input.groups_count_override,
-        starting_hole: input.starting_hole,
-      })
+      .insert(insertRow)
       .select("*")
       .single();
 
@@ -522,6 +527,20 @@ export async function createLeagueForManager(
       .eq("id", leagueRow.id)
       .eq("course_name", session.course_name);
     throw new Error("Could not create the league schedule.");
+  }
+
+  if (clubhouse) {
+    const { recordClubhouseActivity } = await import(
+      "@/lib/clubhouse/activity"
+    );
+    await recordClubhouseActivity(clubhouse.id, {
+      activityType: "league_created",
+      title: `League created: ${input.name}`,
+      summary: `${input.scheduled_weeks}-week ${input.competition_type} league`,
+      href: `/dashboard/leagues/${leagueRow.id}`,
+      leagueId: String(leagueRow.id),
+      managerId: session.id,
+    });
   }
 
   return {
