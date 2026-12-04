@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { recordAnalyticsEvent } from "@/lib/analytics";
 import { isResendConfigured, sendInfoRequestEmails } from "@/lib/email";
-import { checkRateLimit } from "@/lib/rate-limit";
+import {
+  assertBodyWithinLimit,
+  checkRateLimit,
+  clientIpKey,
+} from "@/lib/rate-limit";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase";
 
 type InfoRequestBody = {
@@ -26,14 +30,15 @@ function badRequest(message: string, fieldErrors?: Record<string, string>) {
   );
 }
 
-function clientKey(request: Request) {
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0]?.trim() || "unknown";
-  return request.headers.get("x-real-ip") || "unknown";
-}
-
 export async function POST(request: Request) {
-  const rate = checkRateLimit(`info-request:${clientKey(request)}`);
+  const tooLarge = assertBodyWithinLimit(request, 32_768);
+  if (tooLarge) return tooLarge;
+
+  const rate = await checkRateLimit(
+    `info-request:${clientIpKey(request)}`,
+    5,
+    60_000
+  );
   if (!rate.ok) {
     return NextResponse.json(
       {

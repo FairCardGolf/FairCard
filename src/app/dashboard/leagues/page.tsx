@@ -3,7 +3,7 @@ import { LeaguesList } from "@/components/manager-hub/leagues/leagues-list";
 import { getSession } from "@/lib/auth";
 import {
   getLeagueStatsForManager,
-  isUsingLocalLeagueStore,
+  isLeagueDatabaseConfigured,
   listLeaguesForManager,
 } from "@/lib/leagues/store";
 
@@ -25,7 +25,7 @@ export default async function LeaguesPage() {
       leagues={leagues}
       stats={stats}
       courseName={session.course_name}
-      usingLocalStore={isUsingLocalLeagueStore()}
+      databaseConfigured={isLeagueDatabaseConfigured()}
     />
   );
 }

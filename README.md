@@ -78,14 +78,18 @@ Generate one with: `openssl rand -base64 32`
 
 After login, managers land on `/dashboard` (Manager Hub) with sidebar navigation for Leagues, Tournaments, Players, Scoring, Standings, Results, and Settings. The main dashboard currently uses clearly labeled sample demonstration data until live league/player tables are connected. Manager Hub access is free for authorized course managers — there is no paywall.
 
-### Leagues tables (required for production league save/load)
+### Leagues + API rate-limit tables
 
-After `setup.sql`, run the leagues migration in Supabase **SQL Editor**:
+After `setup.sql`, run these migrations in Supabase **SQL Editor** (same FairCard project — do not create a new project):
 
-1. Open `supabase/migrations/20260404_manager_leagues.sql`
-2. Copy everything → paste into SQL Editor → **Run**
+1. `supabase/migrations/20260404_manager_leagues.sql`
+2. `supabase/migrations/20260404_rate_limit_buckets.sql`
 
-This creates `leagues`, `league_events`, `league_memberships`, and stub pairing tables with RLS enabled (server/service role only). Managers only see leagues for their own `course_name` through the Next.js server.
+Copy each file → paste into SQL Editor → **Run**.
+
+Leagues tables store clubhouse-scoped league data with RLS (service role / server only). Managers only read/write leagues for their own `course_name` through authenticated Next.js routes. `rate_limit_buckets` backs shared API rate limiting across serverless instances.
+
+`SESSION_SECRET` is required in every hosted environment (Production and Preview). There is no hardcoded session fallback.
 
 ---
 

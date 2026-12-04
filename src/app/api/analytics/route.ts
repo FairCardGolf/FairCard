@@ -1,7 +1,30 @@
 import { NextResponse } from "next/server";
 import { recordAnalyticsEvent } from "@/lib/analytics";
+import {
+  assertBodyWithinLimit,
+  checkRateLimit,
+  clientIpKey,
+} from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
+  const tooLarge = assertBodyWithinLimit(request, 4_096);
+  if (tooLarge) return tooLarge;
+
+  const rate = await checkRateLimit(
+    `analytics:${clientIpKey(request)}`,
+    30,
+    60_000
+  );
+  if (!rate.ok) {
+    return NextResponse.json(
+      { ok: false },
+      {
+        status: 429,
+        headers: { "Retry-After": String(rate.retryAfterSec) },
+      }
+    );
+  }
+
   let eventType = "page_view";
   let path = "/";
 
@@ -14,7 +37,8 @@ export async function POST(request: Request) {
       eventType = body.event_type;
     }
     if (typeof body.path === "string" && body.path.length < 200) {
-      path = body.path;
+      // Only allow relative app paths — never absolute URLs.
+      path = body.path.startsWith("/") ? body.path : `/${body.path}`;
     }
   } catch {
     // beacon may send empty body; default to page_view
@@ -24,10 +48,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false }, { status: 400 });
   }
 
-  await recordAnalyticsEvent(
-    eventType as "page_view" | "form_submit",
-    path
-  );
+  await recordAnalyticsEvent(eventType as "page_view" | "form_submit", path);
 
   return NextResponse.json({ ok: true });
 }

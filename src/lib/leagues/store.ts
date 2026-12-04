@@ -1,6 +1,4 @@
 import { randomUUID } from "crypto";
-import { promises as fs } from "fs";
-import path from "path";
 import type { ManagerSession } from "@/lib/session";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase";
 import {
@@ -18,29 +16,13 @@ import type {
   LeagueStatus,
 } from "@/lib/leagues/types";
 
-const LOCAL_DIR = path.join(process.cwd(), ".data");
-const LOCAL_FILE = path.join(LOCAL_DIR, "leagues.json");
-
-type StoredLeague = Omit<League, "registered_players" | "events">;
-
-type LocalDb = {
-  leagues: StoredLeague[];
-  events: LeagueEvent[];
-  memberships: Array<{
-    id: string;
-    league_id: string;
-    player_id: string;
-    enrolled_at: string;
-    eligibility_status: string;
-  }>;
-};
-
 function normalizeCourse(name: string) {
   return name.trim().toLowerCase();
 }
 
+/** Clubhouse isolation: managers only see leagues for their own course. */
 function canAccessLeague(
-  league: { course_name: string; manager_id: string },
+  league: { course_name: string },
   session: ManagerSession
 ) {
   return (
@@ -48,22 +30,17 @@ function canAccessLeague(
   );
 }
 
-async function readLocal(): Promise<LocalDb> {
-  try {
-    const raw = await fs.readFile(LOCAL_FILE, "utf8");
-    return JSON.parse(raw) as LocalDb;
-  } catch {
-    return { leagues: [], events: [], memberships: [] };
+function requireSupabase() {
+  if (!isSupabaseConfigured()) {
+    throw new Error(
+      "Supabase is not configured. League data stays in your FairCard Supabase project."
+    );
   }
-}
-
-async function writeLocal(db: LocalDb) {
-  await fs.mkdir(LOCAL_DIR, { recursive: true });
-  await fs.writeFile(LOCAL_FILE, JSON.stringify(db, null, 2), "utf8");
-}
-
-function useLocalStore() {
-  return !isSupabaseConfigured();
+  const supabase = getSupabaseAdmin();
+  if (!supabase) {
+    throw new Error("Unable to connect to the database.");
+  }
+  return supabase;
 }
 
 function mapLeagueRow(
@@ -167,58 +144,17 @@ function resolveStatus(input: LeagueInput): LeagueStatus {
   });
 }
 
-function filterLeagues(
-  leagues: StoredLeague[],
-  filters?: LeagueListFilters
-) {
-  let list = leagues;
-  if (filters?.status && filters.status !== "all") {
-    list = list.filter((l) => l.status === filters.status);
-  }
-  if (filters?.season && filters.season !== "all") {
-    list = list.filter((l) => l.season_year === filters.season);
-  }
-  if (filters?.query?.trim()) {
-    const q = filters.query.trim().toLowerCase();
-    list = list.filter(
-      (l) =>
-        l.name.toLowerCase().includes(q) ||
-        l.description.toLowerCase().includes(q)
-    );
-  }
-  return list.sort(
-    (a, b) =>
-      b.season_year - a.season_year ||
-      a.name.localeCompare(b.name) ||
-      b.updated_at.localeCompare(a.updated_at)
-  );
-}
-
-export function isUsingLocalLeagueStore() {
-  return useLocalStore();
+export function isLeagueDatabaseConfigured() {
+  return isSupabaseConfigured();
 }
 
 export async function listLeaguesForManager(
   session: ManagerSession,
   filters?: LeagueListFilters
 ): Promise<League[]> {
-  if (useLocalStore()) {
-    const db = await readLocal();
-    const mine = db.leagues.filter((l) => canAccessLeague(l, session));
-    const filtered = filterLeagues(mine, filters);
-    return filtered.map((league) => {
-      const registered_players = db.memberships.filter(
-        (m) => m.league_id === league.id
-      ).length;
-      const events = db.events
-        .filter((e) => e.league_id === league.id)
-        .sort((a, b) => a.week_number - b.week_number);
-      return { ...league, registered_players, events };
-    });
-  }
+  if (!isSupabaseConfigured()) return [];
 
-  const supabase = getSupabaseAdmin();
-  if (!supabase) return [];
+  const supabase = requireSupabase();
 
   let query = supabase
     .from("leagues")
@@ -241,7 +177,7 @@ export async function listLeaguesForManager(
   }
 
   const rows = (data ?? []).filter((row) =>
-    canAccessLeague(row as { course_name: string; manager_id: string }, session)
+    canAccessLeague(row as { course_name: string }, session)
   );
 
   const ids = rows.map((r) => r.id as string);
@@ -274,7 +210,10 @@ export async function listLeaguesForManager(
   let leagues = rows.map((row) => {
     const id = String(row.id);
     return {
-      ...mapLeagueRow(row as Record<string, unknown>, membershipCounts.get(id) ?? 0),
+      ...mapLeagueRow(
+        row as Record<string, unknown>,
+        membershipCounts.get(id) ?? 0
+      ),
       events: eventsByLeague.get(id) ?? [],
     };
   });
@@ -296,24 +235,14 @@ export async function getLeagueStatsForManager(
 ): Promise<LeagueStats> {
   const leagues = await listLeaguesForManager(session);
   const uniquePlayers = new Set<string>();
-
-  if (useLocalStore()) {
-    const db = await readLocal();
-    for (const m of db.memberships) {
-      if (leagues.some((l) => l.id === m.league_id)) {
-        uniquePlayers.add(m.player_id);
-      }
-    }
-  } else {
-    const supabase = getSupabaseAdmin();
-    const ids = leagues.map((l) => l.id);
-    if (supabase && ids.length > 0) {
-      const { data } = await supabase
-        .from("league_memberships")
-        .select("player_id, league_id")
-        .in("league_id", ids);
-      for (const m of data ?? []) uniquePlayers.add(String(m.player_id));
-    }
+  const supabase = isSupabaseConfigured() ? getSupabaseAdmin() : null;
+  const ids = leagues.map((l) => l.id);
+  if (supabase && ids.length > 0) {
+    const { data } = await supabase
+      .from("league_memberships")
+      .select("player_id, league_id")
+      .in("league_id", ids);
+    for (const m of data ?? []) uniquePlayers.add(String(m.player_id));
   }
 
   return {
@@ -328,14 +257,45 @@ export async function getLeagueForManager(
   session: ManagerSession,
   leagueId: string
 ): Promise<League | null> {
-  const leagues = await listLeaguesForManager(session);
-  return leagues.find((l) => l.id === leagueId) ?? null;
+  if (!isSupabaseConfigured()) return null;
+
+  const supabase = requireSupabase();
+  const { data, error } = await supabase
+    .from("leagues")
+    .select("*")
+    .eq("id", leagueId)
+    .eq("course_name", session.course_name)
+    .maybeSingle();
+
+  if (error) {
+    console.error("getLeagueForManager:", error);
+    throw new Error("Could not load the league.");
+  }
+  if (!data || !canAccessLeague(data as { course_name: string }, session)) {
+    return null;
+  }
+
+  const { data: memberships } = await supabase
+    .from("league_memberships")
+    .select("id")
+    .eq("league_id", leagueId);
+  const { data: events } = await supabase
+    .from("league_events")
+    .select("*")
+    .eq("league_id", leagueId)
+    .order("week_number", { ascending: true });
+
+  return {
+    ...mapLeagueRow(data as Record<string, unknown>, memberships?.length ?? 0),
+    events: (events ?? []).map((e) => mapEventRow(e as Record<string, unknown>)),
+  };
 }
 
 export async function createLeagueForManager(
   session: ManagerSession,
   input: LeagueInput
 ): Promise<League> {
+  const supabase = requireSupabase();
   const now = new Date().toISOString();
   const status = resolveStatus(input);
   const end_date =
@@ -345,47 +305,6 @@ export async function createLeagueForManager(
       input.recurring_day,
       input.scheduled_weeks
     );
-
-  if (useLocalStore()) {
-    const db = await readLocal();
-    const id = randomUUID();
-    const league = {
-      id,
-      created_at: now,
-      updated_at: now,
-      manager_id: session.id,
-      course_name: session.course_name,
-      name: input.name,
-      description: input.description,
-      season_year: input.season_year,
-      status,
-      start_date: input.start_date,
-      end_date,
-      scheduled_weeks: input.scheduled_weeks,
-      recurring_day: input.recurring_day,
-      default_start_time: input.default_start_time,
-      holes: input.holes,
-      course_side: input.course_side,
-      tee_selection: input.tee_selection,
-      competition_type: input.competition_type,
-      scoring_format: input.scoring_format,
-      scoring_basis: input.scoring_basis,
-      handicap_allowance_pct: input.handicap_allowance_pct,
-      skins_enabled: input.skins_enabled,
-      start_style: input.start_style,
-      pairing_mode: input.pairing_mode,
-      default_group_size: input.default_group_size,
-      archived_at: null as string | null,
-    };
-    const events = buildEventsFromInput(id, input, now);
-    db.leagues.push(league);
-    db.events.push(...events);
-    await writeLocal(db);
-    return { ...league, registered_players: 0, events };
-  }
-
-  const supabase = getSupabaseAdmin();
-  if (!supabase) throw new Error("Database is not configured.");
 
   const { data: leagueRow, error } = await supabase
     .from("leagues")
@@ -438,7 +357,11 @@ export async function createLeagueForManager(
 
   if (eventError) {
     console.error("createLeague events:", eventError);
-    await supabase.from("leagues").delete().eq("id", leagueRow.id);
+    await supabase
+      .from("leagues")
+      .delete()
+      .eq("id", leagueRow.id)
+      .eq("course_name", session.course_name);
     throw new Error("Could not create the league schedule.");
   }
 
@@ -456,14 +379,15 @@ export async function updateLeagueForManager(
   const existing = await getLeagueForManager(session, leagueId);
   if (!existing) throw new Error("League not found.");
   if (existing.status === "archived") {
-    throw new Error("Archived leagues cannot be edited. Duplicate to reuse settings.");
+    throw new Error(
+      "Archived leagues cannot be edited. Duplicate to reuse settings."
+    );
   }
 
+  const supabase = requireSupabase();
   const now = new Date().toISOString();
   const status =
-    existing.status === "completed"
-      ? "completed"
-      : resolveStatus(input);
+    existing.status === "completed" ? "completed" : resolveStatus(input);
   const end_date =
     input.end_date ??
     computeEndDateFromWeeks(
@@ -471,65 +395,6 @@ export async function updateLeagueForManager(
       input.recurring_day,
       input.scheduled_weeks
     );
-
-  if (useLocalStore()) {
-    const db = await readLocal();
-    const idx = db.leagues.findIndex((l) => l.id === leagueId);
-    if (idx < 0 || !canAccessLeague(db.leagues[idx], session)) {
-      throw new Error("League not found.");
-    }
-    db.leagues[idx] = {
-      ...db.leagues[idx],
-      name: input.name,
-      description: input.description,
-      season_year: input.season_year,
-      status,
-      start_date: input.start_date,
-      end_date,
-      scheduled_weeks: input.scheduled_weeks,
-      recurring_day: input.recurring_day,
-      default_start_time: input.default_start_time,
-      holes: input.holes,
-      course_side: input.course_side,
-      tee_selection: input.tee_selection,
-      competition_type: input.competition_type,
-      scoring_format: input.scoring_format,
-      scoring_basis: input.scoring_basis,
-      handicap_allowance_pct: input.handicap_allowance_pct,
-      skins_enabled: input.skins_enabled,
-      start_style: input.start_style,
-      pairing_mode: input.pairing_mode,
-      default_group_size: input.default_group_size,
-      updated_at: now,
-    };
-
-    // Preserve completed/cancelled history; rebuild only open future weeks.
-    const preserved = db.events.filter(
-      (e) =>
-        e.league_id === leagueId &&
-        (e.status === "completed" || e.status === "cancelled")
-    );
-    const preservedIds = new Set(preserved.map((e) => e.id));
-    const maxPreservedWeek = preserved.reduce(
-      (max, e) => Math.max(max, e.week_number),
-      0
-    );
-    db.events = db.events.filter(
-      (e) => e.league_id !== leagueId || preservedIds.has(e.id)
-    );
-
-    const fresh = buildEventsFromInput(leagueId, input, now).filter(
-      (e) => e.week_number > maxPreservedWeek
-    );
-    db.events.push(...fresh);
-    await writeLocal(db);
-    const league = await getLeagueForManager(session, leagueId);
-    if (!league) throw new Error("League not found after update.");
-    return league;
-  }
-
-  const supabase = getSupabaseAdmin();
-  if (!supabase) throw new Error("Database is not configured.");
 
   const { error } = await supabase
     .from("leagues")
@@ -650,26 +515,8 @@ export async function archiveLeagueForManager(
 ): Promise<void> {
   const existing = await getLeagueForManager(session, leagueId);
   if (!existing) throw new Error("League not found.");
+  const supabase = requireSupabase();
   const now = new Date().toISOString();
-
-  if (useLocalStore()) {
-    const db = await readLocal();
-    const idx = db.leagues.findIndex((l) => l.id === leagueId);
-    if (idx < 0 || !canAccessLeague(db.leagues[idx], session)) {
-      throw new Error("League not found.");
-    }
-    db.leagues[idx] = {
-      ...db.leagues[idx],
-      status: "archived",
-      archived_at: now,
-      updated_at: now,
-    };
-    await writeLocal(db);
-    return;
-  }
-
-  const supabase = getSupabaseAdmin();
-  if (!supabase) throw new Error("Database is not configured.");
 
   const { error } = await supabase
     .from("leagues")
@@ -700,7 +547,7 @@ export async function updateLeagueEventForManager(
   const event = league.events?.find((e) => e.id === eventId);
   if (!event) throw new Error("Schedule event not found.");
 
-  // Do not wipe completed history via cancel of unrelated fields — allow status changes.
+  const supabase = requireSupabase();
   const now = new Date().toISOString();
   const next: LeagueEvent = {
     ...event,
@@ -711,18 +558,6 @@ export async function updateLeagueEventForManager(
     notes: patch.notes ?? event.notes,
     updated_at: now,
   };
-
-  if (useLocalStore()) {
-    const db = await readLocal();
-    const idx = db.events.findIndex((e) => e.id === eventId);
-    if (idx < 0) throw new Error("Schedule event not found.");
-    db.events[idx] = next;
-    await writeLocal(db);
-    return next;
-  }
-
-  const supabase = getSupabaseAdmin();
-  if (!supabase) throw new Error("Database is not configured.");
 
   const { data, error } = await supabase
     .from("league_events")

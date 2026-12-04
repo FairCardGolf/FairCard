@@ -10,13 +10,26 @@ export type ManagerSession = {
   course_name: string;
 };
 
+/**
+ * Session cookies are signed with SESSION_SECRET only.
+ * There is no hardcoded fallback — missing config fails closed.
+ */
+export function isSessionSecretConfigured() {
+  const secret = process.env.SESSION_SECRET?.trim();
+  return Boolean(secret && secret.length >= 32);
+}
+
 function getSecretKey() {
   const secret = process.env.SESSION_SECRET?.trim();
   if (!secret) {
-    if (process.env.NODE_ENV === "production") {
-      throw new Error("SESSION_SECRET is not configured");
-    }
-    return new TextEncoder().encode("faircard-dev-session-secret-change-me");
+    throw new Error(
+      "SESSION_SECRET is not configured. Set a long random value in the server environment."
+    );
+  }
+  if (secret.length < 32) {
+    throw new Error(
+      "SESSION_SECRET must be at least 32 characters. Generate one with: openssl rand -base64 32"
+    );
   }
   return new TextEncoder().encode(secret);
 }

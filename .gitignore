@@ -27,8 +27,6 @@ Thumbs.db
 *.key
 *.cert
 
-# local Manager Hub data fallback (used only when Supabase is unset)
-.data/
 
 # debug / logs
 npm-debug.log*

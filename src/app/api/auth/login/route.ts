@@ -5,19 +5,33 @@ import {
   setSessionCookie,
   verifyPassword,
 } from "@/lib/auth";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { assertBodyWithinLimit, checkRateLimit, clientIpKey } from "@/lib/rate-limit";
+import { isSessionSecretConfigured } from "@/lib/session";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase";
 
 export async function POST(request: Request) {
-  const rate = checkRateLimit(
-    `auth-login:${request.headers.get("x-forwarded-for") || "unknown"}`,
+  const tooLarge = assertBodyWithinLimit(request, 8_192);
+  if (tooLarge) return tooLarge;
+
+  const rate = await checkRateLimit(
+    `auth-login:${clientIpKey(request)}`,
     8,
     60_000
   );
   if (!rate.ok) {
     return NextResponse.json(
       { ok: false, message: "Too many attempts. Please wait a minute." },
-      { status: 429 }
+      {
+        status: 429,
+        headers: { "Retry-After": String(rate.retryAfterSec) },
+      }
+    );
+  }
+
+  if (!isSessionSecretConfigured()) {
+    return NextResponse.json(
+      { ok: false, message: "Login sessions are not configured yet." },
+      { status: 503 }
     );
   }
 
