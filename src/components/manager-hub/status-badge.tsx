@@ -6,9 +6,14 @@ const styles = {
   "In Progress": "bg-amber-50 text-amber-700 ring-amber-200",
   Completed: "bg-slate-100 text-slate-600 ring-slate-200",
   Active: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  Draft: "bg-amber-50 text-amber-800 ring-amber-200",
+  Archived: "bg-slate-100 text-slate-500 ring-slate-200",
   Inactive: "bg-slate-100 text-slate-600 ring-slate-200",
   League: "bg-fairway-soft text-fairway-dark ring-fairway/20",
   Tournament: "bg-violet-50 text-violet-700 ring-violet-200",
+  Scheduled: "bg-sky-50 text-sky-700 ring-sky-200",
+  Postponed: "bg-amber-50 text-amber-700 ring-amber-200",
+  Cancelled: "bg-rose-50 text-rose-700 ring-rose-200",
 } as const;
 
 export function StatusBadge({

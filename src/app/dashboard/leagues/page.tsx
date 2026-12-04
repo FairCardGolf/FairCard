@@ -1,17 +1,31 @@
-import { PlaceholderPage } from "@/components/manager-hub/placeholder-page";
+import { redirect } from "next/navigation";
+import { LeaguesList } from "@/components/manager-hub/leagues/leagues-list";
+import { getSession } from "@/lib/auth";
+import {
+  getLeagueStatsForManager,
+  isUsingLocalLeagueStore,
+  listLeaguesForManager,
+} from "@/lib/leagues/store";
+
+export const instant = false;
 
 export const metadata = { title: "Leagues | FairCard Manager Hub" };
 
-export default function LeaguesPage() {
+export default async function LeaguesPage() {
+  const session = await getSession();
+  if (!session) redirect("/login");
+
+  const [leagues, stats] = await Promise.all([
+    listLeaguesForManager(session),
+    getLeagueStatsForManager(session),
+  ]);
+
   return (
-    <PlaceholderPage
-      title="Leagues"
-      description="Create and manage weekly leagues for your course."
-      nextSteps={[
-        "Create and edit league formats",
-        "Schedule weekly rounds",
-        "Open a league detail page from the dashboard cards",
-      ]}
+    <LeaguesList
+      leagues={leagues}
+      stats={stats}
+      courseName={session.course_name}
+      usingLocalStore={isUsingLocalLeagueStore()}
     />
   );
 }

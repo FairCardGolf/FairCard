@@ -1,0 +1,737 @@
+"use client";
+
+import { useMemo, useState, useTransition } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  createLeagueAction,
+  updateLeagueAction,
+} from "@/app/dashboard/leagues/actions";
+import {
+  generateWeeklySchedule,
+  formatDisplayDate,
+  formatDisplayTime,
+} from "@/lib/leagues/schedule";
+import type {
+  League,
+  LeagueInput,
+  Weekday,
+} from "@/lib/leagues/types";
+import {
+  COMPETITION_TYPES,
+  COURSE_SIDES,
+  COURSE_SIDE_LABELS,
+  NON_OPERATIONAL_COMPETITION_NOTES,
+  PAIRING_MODES,
+  SCORING_BASES,
+  SCORING_FORMATS,
+  SCORING_FORMAT_LABELS,
+  START_STYLES,
+  TEE_OPTIONS,
+  WEEKDAYS,
+  WEEKDAY_LABELS,
+} from "@/lib/leagues/types";
+
+type FormState = {
+  name: string;
+  description: string;
+  season_year: number;
+  start_date: string;
+  end_date: string;
+  scheduled_weeks: number;
+  recurring_day: Weekday;
+  default_start_time: string;
+  holes: 9 | 18;
+  course_side: LeagueInput["course_side"];
+  tee_selection: LeagueInput["tee_selection"];
+  competition_type: LeagueInput["competition_type"];
+  scoring_format: LeagueInput["scoring_format"];
+  scoring_basis: LeagueInput["scoring_basis"];
+  handicap_allowance_pct: number;
+  skins_enabled: boolean;
+  start_style: LeagueInput["start_style"];
+  pairing_mode: LeagueInput["pairing_mode"];
+  default_group_size: number;
+};
+
+type Override = {
+  week_number: number;
+  event_date: string;
+  start_time: string;
+  holes: number;
+  notes: string;
+};
+
+function defaults(courseYear: number): FormState {
+  const today = new Date();
+  const iso = today.toISOString().slice(0, 10);
+  return {
+    name: "",
+    description: "",
+    season_year: courseYear,
+    start_date: iso,
+    end_date: "",
+    scheduled_weeks: 12,
+    recurring_day: "tuesday",
+    default_start_time: "17:30",
+    holes: 18,
+    course_side: "full_course",
+    tee_selection: "white",
+    competition_type: "individual",
+    scoring_format: "stroke_play",
+    scoring_basis: "net",
+    handicap_allowance_pct: 100,
+    skins_enabled: false,
+    start_style: "tee_times",
+    pairing_mode: "manual",
+    default_group_size: 4,
+  };
+}
+
+function fromLeague(league: League): FormState {
+  return {
+    name: league.name,
+    description: league.description,
+    season_year: league.season_year,
+    start_date: league.start_date,
+    end_date: league.end_date ?? "",
+    scheduled_weeks: league.scheduled_weeks,
+    recurring_day: league.recurring_day,
+    default_start_time: league.default_start_time,
+    holes: league.holes as 9 | 18,
+    course_side: league.course_side,
+    tee_selection: league.tee_selection,
+    competition_type: league.competition_type,
+    scoring_format: league.scoring_format,
+    scoring_basis: league.scoring_basis,
+    handicap_allowance_pct: league.handicap_allowance_pct,
+    skins_enabled: league.skins_enabled,
+    start_style: league.start_style,
+    pairing_mode: league.pairing_mode,
+    default_group_size: league.default_group_size,
+  };
+}
+
+const fieldClass =
+  "mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none ring-fairway/30 focus:ring-2";
+const labelClass = "block text-sm font-medium text-slate-700";
+
+export function LeagueForm({
+  mode,
+  courseName,
+  league,
+}: {
+  mode: "create" | "edit";
+  courseName: string;
+  league?: League;
+}) {
+  const router = useRouter();
+  const [form, setForm] = useState<FormState>(() =>
+    league ? fromLeague(league) : defaults(new Date().getFullYear())
+  );
+  const [overrides, setOverrides] = useState<Override[]>(() =>
+    (league?.events ?? []).map((e) => ({
+      week_number: e.week_number,
+      event_date: e.event_date,
+      start_time: e.start_time,
+      holes: e.holes,
+      notes: e.notes,
+    }))
+  );
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  const proposed = useMemo(() => {
+    if (!form.start_date || !form.scheduled_weeks) return [];
+    const base = generateWeeklySchedule({
+      startDate: form.start_date,
+      recurringDay: form.recurring_day,
+      startTime: form.default_start_time,
+      holes: form.holes,
+      weekCount: form.scheduled_weeks,
+      endDate: form.end_date || null,
+    });
+    const map = new Map(overrides.map((o) => [o.week_number, o]));
+    return base.map((event) => {
+      const o = map.get(event.week_number);
+      return o
+        ? {
+            ...event,
+            event_date: o.event_date,
+            start_time: o.start_time,
+            holes: o.holes,
+            notes: o.notes,
+          }
+        : { ...event, notes: "" };
+    });
+  }, [form, overrides]);
+
+  function update<K extends keyof FormState>(key: K, value: FormState[K]) {
+    setForm((prev) => ({ ...prev, [key]: value }));
+  }
+
+  function patchOverride(week: number, patch: Partial<Override>) {
+    setOverrides((prev) => {
+      const existing = prev.find((o) => o.week_number === week);
+      const base = proposed.find((p) => p.week_number === week);
+      if (!base) return prev;
+      const next: Override = {
+        week_number: week,
+        event_date: existing?.event_date ?? base.event_date,
+        start_time: existing?.start_time ?? base.start_time,
+        holes: existing?.holes ?? base.holes,
+        notes: existing?.notes ?? "",
+        ...patch,
+      };
+      return [...prev.filter((o) => o.week_number !== week), next];
+    });
+  }
+
+  function buildPayload(status: LeagueInput["status"]): Partial<LeagueInput> {
+    return {
+      ...form,
+      end_date: form.end_date || null,
+      status,
+      schedule_overrides: proposed.map((p) => ({
+        week_number: p.week_number,
+        event_date: p.event_date,
+        start_time: p.start_time,
+        holes: p.holes,
+        notes: "notes" in p ? String(p.notes ?? "") : "",
+      })),
+    };
+  }
+
+  function submit(status: LeagueInput["status"]) {
+    setFormError(null);
+    setFieldErrors({});
+    startTransition(async () => {
+      const payload = buildPayload(status);
+      const result =
+        mode === "edit" && league
+          ? await updateLeagueAction(league.id, payload)
+          : await createLeagueAction(payload);
+      if (!result.ok) {
+        setFormError(result.message);
+        setFieldErrors(result.fieldErrors ?? {});
+        return;
+      }
+      router.push(
+        result.id ? `/dashboard/leagues/${result.id}` : "/dashboard/leagues"
+      );
+      router.refresh();
+    });
+  }
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-sm font-medium text-fairway">
+            <Link href="/dashboard/leagues" className="hover:underline">
+              Leagues
+            </Link>
+            <span className="text-slate-400"> / </span>
+            {mode === "create" ? "Create" : "Edit"}
+          </p>
+          <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900">
+            {mode === "create" ? "Create League" : "Edit League"}
+          </h1>
+          <p className="mt-1 text-slate-600">
+            Simple setup for {courseName}. Save as draft anytime.
+          </p>
+        </div>
+      </div>
+
+      <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <p className="font-semibold">Competition settings note</p>
+        <ul className="mt-1 list-disc space-y-0.5 pl-5">
+          {NON_OPERATIONAL_COMPETITION_NOTES.map((note) => (
+            <li key={note}>{note}</li>
+          ))}
+        </ul>
+      </div>
+
+      {formError ? (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+          {formError}
+        </div>
+      ) : null}
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 className="text-lg font-bold text-slate-900">General information</h2>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <label className={labelClass} htmlFor="name">
+              League name *
+            </label>
+            <input
+              id="name"
+              className={fieldClass}
+              value={form.name}
+              onChange={(e) => update("name", e.target.value)}
+            />
+            {fieldErrors.name ? (
+              <p className="mt-1 text-xs text-rose-600">{fieldErrors.name}</p>
+            ) : null}
+          </div>
+          <div className="sm:col-span-2">
+            <label className={labelClass} htmlFor="description">
+              League description
+            </label>
+            <textarea
+              id="description"
+              rows={3}
+              className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none ring-fairway/30 focus:ring-2"
+              value={form.description}
+              onChange={(e) => update("description", e.target.value)}
+            />
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="season_year">
+              Season / year *
+            </label>
+            <input
+              id="season_year"
+              type="number"
+              className={fieldClass}
+              value={form.season_year}
+              onChange={(e) => update("season_year", Number(e.target.value))}
+            />
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="course">
+              Golf course
+            </label>
+            <input
+              id="course"
+              className={fieldClass}
+              value={courseName}
+              readOnly
+            />
+            <p className="mt-1 text-xs text-slate-500">
+              Automatically set from your clubhouse.
+            </p>
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="start_date">
+              Start date *
+            </label>
+            <input
+              id="start_date"
+              type="date"
+              className={fieldClass}
+              value={form.start_date}
+              onChange={(e) => update("start_date", e.target.value)}
+            />
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="end_date">
+              End date (optional)
+            </label>
+            <input
+              id="end_date"
+              type="date"
+              className={fieldClass}
+              value={form.end_date}
+              onChange={(e) => update("end_date", e.target.value)}
+            />
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="scheduled_weeks">
+              Scheduled weeks *
+            </label>
+            <input
+              id="scheduled_weeks"
+              type="number"
+              min={1}
+              max={52}
+              className={fieldClass}
+              value={form.scheduled_weeks}
+              onChange={(e) =>
+                update("scheduled_weeks", Number(e.target.value))
+              }
+            />
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="recurring_day">
+              Recurring day *
+            </label>
+            <select
+              id="recurring_day"
+              className={fieldClass}
+              value={form.recurring_day}
+              onChange={(e) =>
+                update("recurring_day", e.target.value as Weekday)
+              }
+            >
+              {WEEKDAYS.map((day) => (
+                <option key={day} value={day}>
+                  {WEEKDAY_LABELS[day]}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="default_start_time">
+              Default starting time *
+            </label>
+            <input
+              id="default_start_time"
+              type="time"
+              className={fieldClass}
+              value={form.default_start_time}
+              onChange={(e) => update("default_start_time", e.target.value)}
+            />
+          </div>
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 className="text-lg font-bold text-slate-900">Course configuration</h2>
+        <div className="mt-4 grid gap-4 sm:grid-cols-3">
+          <div>
+            <label className={labelClass} htmlFor="holes">
+              Holes *
+            </label>
+            <select
+              id="holes"
+              className={fieldClass}
+              value={form.holes}
+              onChange={(e) =>
+                update("holes", Number(e.target.value) as 9 | 18)
+              }
+            >
+              <option value={9}>9 holes</option>
+              <option value={18}>18 holes</option>
+            </select>
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="course_side">
+              Course side *
+            </label>
+            <select
+              id="course_side"
+              className={fieldClass}
+              value={form.course_side}
+              onChange={(e) =>
+                update(
+                  "course_side",
+                  e.target.value as LeagueInput["course_side"]
+                )
+              }
+            >
+              {COURSE_SIDES.map((side) => (
+                <option key={side} value={side}>
+                  {COURSE_SIDE_LABELS[side]}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="tee_selection">
+              Tee selection *
+            </label>
+            <select
+              id="tee_selection"
+              className={fieldClass}
+              value={form.tee_selection}
+              onChange={(e) =>
+                update(
+                  "tee_selection",
+                  e.target.value as LeagueInput["tee_selection"]
+                )
+              }
+            >
+              {TEE_OPTIONS.map((tee) => (
+                <option key={tee} value={tee}>
+                  {tee.charAt(0).toUpperCase() + tee.slice(1)} tees
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 className="text-lg font-bold text-slate-900">Competition settings</h2>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className={labelClass} htmlFor="competition_type">
+              League type *
+            </label>
+            <select
+              id="competition_type"
+              className={fieldClass}
+              value={form.competition_type}
+              onChange={(e) =>
+                update(
+                  "competition_type",
+                  e.target.value as LeagueInput["competition_type"]
+                )
+              }
+            >
+              {COMPETITION_TYPES.map((type) => (
+                <option key={type} value={type}>
+                  {type === "individual" ? "Individual" : "Team"}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="scoring_format">
+              Scoring format *
+            </label>
+            <select
+              id="scoring_format"
+              className={fieldClass}
+              value={form.scoring_format}
+              onChange={(e) =>
+                update(
+                  "scoring_format",
+                  e.target.value as LeagueInput["scoring_format"]
+                )
+              }
+            >
+              {SCORING_FORMATS.map((format) => (
+                <option key={format} value={format}>
+                  {SCORING_FORMAT_LABELS[format]}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="scoring_basis">
+              Gross or net *
+            </label>
+            <select
+              id="scoring_basis"
+              className={fieldClass}
+              value={form.scoring_basis}
+              onChange={(e) =>
+                update(
+                  "scoring_basis",
+                  e.target.value as LeagueInput["scoring_basis"]
+                )
+              }
+            >
+              {SCORING_BASES.map((basis) => (
+                <option key={basis} value={basis}>
+                  {basis === "gross" ? "Gross" : "Net"}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="handicap_allowance_pct">
+              Handicap allowance %
+            </label>
+            <input
+              id="handicap_allowance_pct"
+              type="number"
+              min={0}
+              max={100}
+              className={fieldClass}
+              value={form.handicap_allowance_pct}
+              onChange={(e) =>
+                update("handicap_allowance_pct", Number(e.target.value))
+              }
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <label className="inline-flex items-center gap-2 text-sm text-slate-700">
+              <input
+                type="checkbox"
+                checked={form.skins_enabled}
+                onChange={(e) => update("skins_enabled", e.target.checked)}
+                className="h-4 w-4 rounded border-slate-300 text-fairway"
+              />
+              Enable skins competition (setting only — not calculated yet)
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 className="text-lg font-bold text-slate-900">Scheduling settings</h2>
+        <div className="mt-4 grid gap-4 sm:grid-cols-3">
+          <div>
+            <label className={labelClass} htmlFor="start_style">
+              Start style *
+            </label>
+            <select
+              id="start_style"
+              className={fieldClass}
+              value={form.start_style}
+              onChange={(e) =>
+                update("start_style", e.target.value as LeagueInput["start_style"])
+              }
+            >
+              {START_STYLES.map((style) => (
+                <option key={style} value={style}>
+                  {style === "tee_times" ? "Tee times" : "Shotgun start"}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="pairing_mode">
+              Pairings *
+            </label>
+            <select
+              id="pairing_mode"
+              className={fieldClass}
+              value={form.pairing_mode}
+              onChange={(e) =>
+                update(
+                  "pairing_mode",
+                  e.target.value as LeagueInput["pairing_mode"]
+                )
+              }
+            >
+              {PAIRING_MODES.map((modeOption) => (
+                <option key={modeOption} value={modeOption}>
+                  {modeOption === "manual" ? "Manual" : "Automatic"}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="default_group_size">
+              Default group size *
+            </label>
+            <input
+              id="default_group_size"
+              type="number"
+              min={1}
+              max={6}
+              className={fieldClass}
+              value={form.default_group_size}
+              onChange={(e) =>
+                update("default_group_size", Number(e.target.value))
+              }
+            />
+          </div>
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 className="text-lg font-bold text-slate-900">Proposed weekly schedule</h2>
+        <p className="mt-1 text-sm text-slate-600">
+          Generated from your dates and recurring day. Edit individual nights
+          for holidays, rainouts, or changes.
+        </p>
+        <div className="mt-4 overflow-x-auto">
+          <table className="min-w-full text-left text-sm">
+            <thead className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
+              <tr>
+                <th className="px-2 py-2">Week</th>
+                <th className="px-2 py-2">Date</th>
+                <th className="px-2 py-2">Time</th>
+                <th className="px-2 py-2">Holes</th>
+                <th className="px-2 py-2">Notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              {proposed.map((event) => (
+                <tr
+                  key={event.week_number}
+                  className="border-b border-slate-100 last:border-0"
+                >
+                  <td className="px-2 py-2 font-semibold text-slate-800">
+                    {event.week_number}
+                  </td>
+                  <td className="px-2 py-2">
+                    <input
+                      type="date"
+                      className="h-9 rounded-lg border border-slate-200 px-2"
+                      value={event.event_date}
+                      onChange={(e) =>
+                        patchOverride(event.week_number, {
+                          event_date: e.target.value,
+                        })
+                      }
+                      aria-label={`Week ${event.week_number} date`}
+                    />
+                    <p className="mt-0.5 text-xs text-slate-400">
+                      {formatDisplayDate(event.event_date)}
+                    </p>
+                  </td>
+                  <td className="px-2 py-2">
+                    <input
+                      type="time"
+                      className="h-9 rounded-lg border border-slate-200 px-2"
+                      value={event.start_time}
+                      onChange={(e) =>
+                        patchOverride(event.week_number, {
+                          start_time: e.target.value,
+                        })
+                      }
+                      aria-label={`Week ${event.week_number} time`}
+                    />
+                    <p className="mt-0.5 text-xs text-slate-400">
+                      {formatDisplayTime(event.start_time)}
+                    </p>
+                  </td>
+                  <td className="px-2 py-2">
+                    <select
+                      className="h-9 rounded-lg border border-slate-200 px-2"
+                      value={event.holes}
+                      onChange={(e) =>
+                        patchOverride(event.week_number, {
+                          holes: Number(e.target.value),
+                        })
+                      }
+                    >
+                      <option value={9}>9</option>
+                      <option value={18}>18</option>
+                    </select>
+                  </td>
+                  <td className="px-2 py-2">
+                    <input
+                      type="text"
+                      placeholder="Holiday / rainout note"
+                      className="h-9 w-full min-w-[10rem] rounded-lg border border-slate-200 px-2"
+                      value={"notes" in event ? String(event.notes ?? "") : ""}
+                      onChange={(e) =>
+                        patchOverride(event.week_number, {
+                          notes: e.target.value,
+                        })
+                      }
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        <Link
+          href="/dashboard/leagues"
+          className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700"
+        >
+          Cancel
+        </Link>
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => submit("draft")}
+          className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-800 disabled:opacity-50"
+        >
+          Save as draft
+        </button>
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => submit("upcoming")}
+          className="inline-flex h-11 items-center justify-center rounded-xl bg-fairway px-4 text-sm font-semibold text-white hover:brightness-105 disabled:opacity-50"
+        >
+          {mode === "create" ? "Create league" : "Save changes"}
+        </button>
+      </div>
+    </div>
+  );
+}

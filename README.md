@@ -78,6 +78,15 @@ Generate one with: `openssl rand -base64 32`
 
 After login, managers land on `/dashboard` (Manager Hub) with sidebar navigation for Leagues, Tournaments, Players, Scoring, Standings, Results, and Settings. The main dashboard currently uses clearly labeled sample demonstration data until live league/player tables are connected. Manager Hub access is free for authorized course managers — there is no paywall.
 
+### Leagues tables (required for production league save/load)
+
+After `setup.sql`, run the leagues migration in Supabase **SQL Editor**:
+
+1. Open `supabase/migrations/20260404_manager_leagues.sql`
+2. Copy everything → paste into SQL Editor → **Run**
+
+This creates `leagues`, `league_events`, `league_memberships`, and stub pairing tables with RLS enabled (server/service role only). Managers only see leagues for their own `course_name` through the Next.js server.
+
 ---
 
 ## 3. Set up Resend (email notifications)
