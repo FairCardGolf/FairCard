@@ -1,6 +1,7 @@
 -- FairCard Manager Hub — leagues schema
--- Run in Supabase SQL Editor after setup.sql.
--- Safe to re-run: uses IF NOT EXISTS / additive policies.
+-- Run in Supabase SQL Editor after setup.sql (same FairCard project).
+-- Safe to re-run: additive only. Does not modify managers or existing lead/analytics data.
+-- Avoids DROP TRIGGER and does not replace any shared database functions.
 
 -- ---------------------------------------------------------------------------
 -- Leagues (belong to a clubhouse via course_name; owned by creating manager)
@@ -149,23 +150,53 @@ alter table public.league_memberships enable row level security;
 alter table public.league_pairings enable row level security;
 alter table public.league_pairing_players enable row level security;
 
--- updated_at helper
-create or replace function public.set_updated_at()
-returns trigger
-language plpgsql
-as $$
+-- ---------------------------------------------------------------------------
+-- Dedicated league timestamp helper (does not touch shared set_updated_at)
+-- Created only if missing — safe to re-run, no CREATE OR REPLACE.
+-- ---------------------------------------------------------------------------
+do $$
 begin
-  new.updated_at = now();
-  return new;
-end;
+  if to_regprocedure('public.faircard_leagues_set_updated_at()') is null then
+    execute $fn$
+      create function public.faircard_leagues_set_updated_at()
+      returns trigger
+      language plpgsql
+      as $body$
+      begin
+        new.updated_at = now();
+        return new;
+      end;
+      $body$
+    $fn$;
+  end if;
+end
 $$;
 
-drop trigger if exists leagues_set_updated_at on public.leagues;
-create trigger leagues_set_updated_at
-  before update on public.leagues
-  for each row execute function public.set_updated_at();
+-- Attach triggers only when they do not already exist (no DROP TRIGGER).
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_trigger
+    where tgname = 'leagues_set_updated_at'
+      and tgrelid = 'public.leagues'::regclass
+  ) then
+    create trigger leagues_set_updated_at
+      before update on public.leagues
+      for each row
+      execute function public.faircard_leagues_set_updated_at();
+  end if;
 
-drop trigger if exists league_events_set_updated_at on public.league_events;
-create trigger league_events_set_updated_at
-  before update on public.league_events
-  for each row execute function public.set_updated_at();
+  if not exists (
+    select 1
+    from pg_trigger
+    where tgname = 'league_events_set_updated_at'
+      and tgrelid = 'public.league_events'::regclass
+  ) then
+    create trigger league_events_set_updated_at
+      before update on public.league_events
+      for each row
+      execute function public.faircard_leagues_set_updated_at();
+  end if;
+end
+$$;
