@@ -60,6 +60,19 @@ In Supabase, open **Table Editor**. You should see:
 
 - `info_requests` — each “Get more info” form submit
 - `analytics_events` — privacy-friendly page views and form submits
+- `managers` — course manager accounts (username login)
+
+If you already ran an older setup script, run the `managers` table section from `supabase/setup.sql` again so Manager Login works.
+
+### Manager login sessions
+
+Add a long random secret used to sign login cookies (Vercel → Environment Variables):
+
+```bash
+SESSION_SECRET=your_long_random_string
+```
+
+Generate one with: `openssl rand -base64 32`
 
 ---
 
@@ -118,6 +131,7 @@ where event_type = 'form_submit';
    - `RESEND_API_KEY`
    - `NOTIFICATION_EMAIL`
    - `RESEND_FROM_EMAIL`
+   - `SESSION_SECRET`
 5. Click **Deploy**. Vercel will build and give you a temporary URL like `something.vercel.app`.
 
 Every time you push to your main branch, Vercel redeploys automatically.

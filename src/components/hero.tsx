@@ -1,5 +1,13 @@
 import Image from "next/image";
-import { ArrowRight, BarChart3, Eye, ShieldCheck, Trophy, Users } from "lucide-react";
+import {
+  ArrowRight,
+  BarChart3,
+  Eye,
+  LogIn,
+  ShieldCheck,
+  Trophy,
+  Users,
+} from "lucide-react";
 
 const highlights = [
   {
@@ -78,13 +86,22 @@ export function Hero() {
             </p>
 
             <div className="animate-fade-up-delay-2 mt-8">
-              <a
-                href="#contact"
-                className="cta-pill inline-flex h-12 items-center gap-2 rounded-full px-7 text-base font-semibold text-white transition hover:brightness-105"
-              >
-                Get more info
-                <ArrowRight className="h-4 w-4" aria-hidden />
-              </a>
+              <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+                <a
+                  href="#contact"
+                  className="cta-pill inline-flex h-12 items-center justify-center gap-2 rounded-full px-7 text-base font-semibold text-white transition hover:brightness-105"
+                >
+                  Get more info
+                  <ArrowRight className="h-4 w-4" aria-hidden />
+                </a>
+                <a
+                  href="/login"
+                  className="inline-flex h-12 items-center justify-center gap-2 rounded-full border border-fairway/35 bg-white px-7 text-base font-semibold text-fairway-dark shadow-sm transition hover:border-fairway hover:bg-fairway-soft"
+                >
+                  <LogIn className="h-4 w-4 text-fairway" aria-hidden />
+                  Manager Login
+                </a>
+              </div>
               <a
                 href="#how-it-works"
                 className="mt-4 flex items-center gap-2 text-sm text-muted-foreground transition hover:text-fairway-dark"

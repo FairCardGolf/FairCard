@@ -12,6 +12,25 @@ create table if not exists public.info_requests (
   biggest_headache text
 );
 
+-- Course manager accounts (username login; email can change later)
+create table if not exists public.managers (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  username text not null,
+  email text not null,
+  course_name text not null,
+  password_hash text not null,
+  constraint managers_username_format check (username ~ '^[a-z0-9_]{3,32}$')
+);
+
+create unique index if not exists managers_username_uidx
+  on public.managers (username);
+
+create unique index if not exists managers_email_uidx
+  on public.managers (lower(email));
+
+alter table public.managers enable row level security;
+
 -- Privacy-friendly first-party analytics (page views + form submits)
 create table if not exists public.analytics_events (
   id uuid primary key default gen_random_uuid(),
