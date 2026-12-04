@@ -70,8 +70,36 @@ export type LeagueEvent = {
   status: EventStatus;
   participating_golfers: number;
   notes: string;
+  first_tee_time: string | null;
+  tee_interval_minutes: number | null;
+  groups_count_override: number | null;
   created_at: string;
   updated_at: string;
+};
+
+export type PairingStatus = "draft" | "published";
+
+export type LeaguePairingPlayer = {
+  id: string;
+  pairing_id: string;
+  league_event_id: string;
+  player_id: string | null;
+  team_slot: number | null;
+  display_name: string | null;
+};
+
+export type LeaguePairing = {
+  id: string;
+  league_event_id: string;
+  group_number: number;
+  starting_hole: number | null;
+  tee_time: string | null;
+  published_at: string | null;
+  status: PairingStatus;
+  label: string | null;
+  updated_at: string;
+  created_at: string;
+  players: LeaguePairingPlayer[];
 };
 
 export type League = {
@@ -100,6 +128,11 @@ export type League = {
   start_style: StartStyle;
   pairing_mode: PairingMode;
   default_group_size: number;
+  join_code: string;
+  tee_interval_minutes: number;
+  players_per_team: number;
+  groups_count_override: number | null;
+  starting_hole: number;
   archived_at: string | null;
   registered_players: number;
   events?: LeagueEvent[];
@@ -126,6 +159,10 @@ export type LeagueInput = {
   start_style: StartStyle;
   pairing_mode: PairingMode;
   default_group_size: number;
+  tee_interval_minutes: number;
+  players_per_team: number;
+  groups_count_override: number | null;
+  starting_hole: number;
   /** Optional per-event overrides keyed by week number when creating/updating */
   schedule_overrides?: Array<{
     week_number: number;

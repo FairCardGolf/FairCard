@@ -2,6 +2,10 @@ import { randomUUID } from "crypto";
 import type { ManagerSession } from "@/lib/session";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase";
 import {
+  buildJoinCodeCandidate,
+  suggestCourseCodePrefix,
+} from "@/lib/leagues/join-codes";
+import {
   computeEndDateFromWeeks,
   generateWeeklySchedule,
   inferLeagueLifecycleStatus,
@@ -73,6 +77,15 @@ function mapLeagueRow(
     start_style: row.start_style as League["start_style"],
     pairing_mode: row.pairing_mode as League["pairing_mode"],
     default_group_size: Number(row.default_group_size),
+    join_code: String(row.join_code ?? ""),
+    tee_interval_minutes: Number(row.tee_interval_minutes ?? 7),
+    players_per_team: Number(row.players_per_team ?? 2),
+    groups_count_override:
+      row.groups_count_override === null ||
+      row.groups_count_override === undefined
+        ? null
+        : Number(row.groups_count_override),
+    starting_hole: Number(row.starting_hole ?? 1),
     archived_at: row.archived_at ? String(row.archived_at) : null,
     registered_players,
   };
@@ -89,9 +102,129 @@ function mapEventRow(row: Record<string, unknown>): LeagueEvent {
     status: row.status as EventStatus,
     participating_golfers: Number(row.participating_golfers ?? 0),
     notes: String(row.notes ?? ""),
+    first_tee_time: row.first_tee_time ? String(row.first_tee_time) : null,
+    tee_interval_minutes:
+      row.tee_interval_minutes === null ||
+      row.tee_interval_minutes === undefined
+        ? null
+        : Number(row.tee_interval_minutes),
+    groups_count_override:
+      row.groups_count_override === null ||
+      row.groups_count_override === undefined
+        ? null
+        : Number(row.groups_count_override),
     created_at: String(row.created_at),
     updated_at: String(row.updated_at),
   };
+}
+
+export async function getManagerCourseCodePrefix(
+  session: ManagerSession
+): Promise<string> {
+  const supabase = requireSupabase();
+  const { data } = await supabase
+    .from("managers")
+    .select("course_code_prefix, course_name")
+    .eq("id", session.id)
+    .maybeSingle();
+
+  const saved = data?.course_code_prefix
+    ? String(data.course_code_prefix).toUpperCase()
+    : "";
+  if (/^[A-Z]{3}$/.test(saved)) return saved;
+  return suggestCourseCodePrefix(
+    String(data?.course_name ?? session.course_name)
+  );
+}
+
+export async function updateManagerCourseCodePrefix(
+  session: ManagerSession,
+  prefix: string
+): Promise<string> {
+  const normalized = prefix.replace(/[^A-Za-z]/g, "").toUpperCase().slice(0, 3);
+  if (!/^[A-Z]{3}$/.test(normalized)) {
+    throw new Error("Clubhouse code prefix must be exactly three letters.");
+  }
+  const supabase = requireSupabase();
+  const { error } = await supabase
+    .from("managers")
+    .update({ course_code_prefix: normalized })
+    .eq("id", session.id);
+  if (error) {
+    console.error("updateManagerCourseCodePrefix:", error);
+    throw new Error("Could not save clubhouse code prefix.");
+  }
+  return normalized;
+}
+
+async function allocateUniqueJoinCode(
+  prefix: string,
+  excludeLeagueId?: string
+): Promise<string> {
+  const supabase = requireSupabase();
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const candidate = buildJoinCodeCandidate(prefix);
+    let query = supabase
+      .from("leagues")
+      .select("id")
+      .ilike("join_code", candidate)
+      .limit(1);
+    if (excludeLeagueId) {
+      query = query.neq("id", excludeLeagueId);
+    }
+    const { data, error } = await query;
+    if (error) {
+      console.error("allocateUniqueJoinCode lookup:", error);
+      throw new Error("Could not verify join code uniqueness.");
+    }
+    if (!data || data.length === 0) return candidate;
+  }
+  throw new Error("Could not generate a unique league join code. Try again.");
+}
+
+/** Backfill missing join codes without changing other league fields. */
+export async function ensureLeagueJoinCodesForManager(
+  session: ManagerSession
+): Promise<void> {
+  if (!isSupabaseConfigured()) return;
+  const supabase = requireSupabase();
+  const prefix = await getManagerCourseCodePrefix(session);
+  const { data } = await supabase
+    .from("leagues")
+    .select("id, join_code")
+    .eq("course_name", session.course_name);
+
+  for (const row of data ?? []) {
+    if (row.join_code) continue;
+    const code = await allocateUniqueJoinCode(prefix, String(row.id));
+    await supabase
+      .from("leagues")
+      .update({ join_code: code })
+      .eq("id", row.id)
+      .eq("course_name", session.course_name)
+      .is("join_code", null);
+  }
+}
+
+export async function regenerateLeagueJoinCode(
+  session: ManagerSession,
+  leagueId: string
+): Promise<string> {
+  const league = await getLeagueForManager(session, leagueId);
+  if (!league) throw new Error("League not found.");
+  const prefix = await getManagerCourseCodePrefix(session);
+  const code = await allocateUniqueJoinCode(prefix, leagueId);
+  const supabase = requireSupabase();
+  const { error } = await supabase
+    .from("leagues")
+    .update({ join_code: code, updated_at: new Date().toISOString() })
+    .eq("id", leagueId)
+    .eq("course_name", session.course_name);
+  if (error) {
+    console.error("regenerateLeagueJoinCode:", error);
+    throw new Error("Could not regenerate the join code.");
+  }
+  return code;
 }
 
 function buildEventsFromInput(
@@ -124,6 +257,9 @@ function buildEventsFromInput(
       status: (o?.status ?? "scheduled") as EventStatus,
       participating_golfers: 0,
       notes: o?.notes ?? "",
+      first_tee_time: o?.start_time ?? p.start_time,
+      tee_interval_minutes: null,
+      groups_count_override: null,
       created_at: now,
       updated_at: now,
     };
@@ -154,6 +290,7 @@ export async function listLeaguesForManager(
 ): Promise<League[]> {
   if (!isSupabaseConfigured()) return [];
 
+  await ensureLeagueJoinCodesForManager(session);
   const supabase = requireSupabase();
 
   let query = supabase
@@ -305,38 +442,57 @@ export async function createLeagueForManager(
       input.recurring_day,
       input.scheduled_weeks
     );
+  const prefix = await getManagerCourseCodePrefix(session);
 
-  const { data: leagueRow, error } = await supabase
-    .from("leagues")
-    .insert({
-      manager_id: session.id,
-      course_name: session.course_name,
-      name: input.name,
-      description: input.description,
-      season_year: input.season_year,
-      status,
-      start_date: input.start_date,
-      end_date,
-      scheduled_weeks: input.scheduled_weeks,
-      recurring_day: input.recurring_day,
-      default_start_time: input.default_start_time,
-      holes: input.holes,
-      course_side: input.course_side,
-      tee_selection: input.tee_selection,
-      competition_type: input.competition_type,
-      scoring_format: input.scoring_format,
-      scoring_basis: input.scoring_basis,
-      handicap_allowance_pct: input.handicap_allowance_pct,
-      skins_enabled: input.skins_enabled,
-      start_style: input.start_style,
-      pairing_mode: input.pairing_mode,
-      default_group_size: input.default_group_size,
-    })
-    .select("*")
-    .single();
+  let leagueRow: Record<string, unknown> | null = null;
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const join_code = await allocateUniqueJoinCode(prefix);
+    const { data, error } = await supabase
+      .from("leagues")
+      .insert({
+        manager_id: session.id,
+        course_name: session.course_name,
+        name: input.name,
+        description: input.description,
+        season_year: input.season_year,
+        status,
+        start_date: input.start_date,
+        end_date,
+        scheduled_weeks: input.scheduled_weeks,
+        recurring_day: input.recurring_day,
+        default_start_time: input.default_start_time,
+        holes: input.holes,
+        course_side: input.course_side,
+        tee_selection: input.tee_selection,
+        competition_type: input.competition_type,
+        scoring_format: input.scoring_format,
+        scoring_basis: input.scoring_basis,
+        handicap_allowance_pct: input.handicap_allowance_pct,
+        skins_enabled: input.skins_enabled,
+        start_style: input.start_style,
+        pairing_mode: input.pairing_mode,
+        default_group_size: input.default_group_size,
+        join_code,
+        tee_interval_minutes: input.tee_interval_minutes,
+        players_per_team: input.players_per_team,
+        groups_count_override: input.groups_count_override,
+        starting_hole: input.starting_hole,
+      })
+      .select("*")
+      .single();
 
-  if (error || !leagueRow) {
-    console.error("createLeague:", error);
+    if (!error && data) {
+      leagueRow = data as Record<string, unknown>;
+      break;
+    }
+    lastError = error;
+    // Retry only on unique join_code collisions
+    if (error?.code !== "23505") break;
+  }
+
+  if (!leagueRow) {
+    console.error("createLeague:", lastError);
     throw new Error("Could not create the league.");
   }
 
@@ -352,6 +508,9 @@ export async function createLeagueForManager(
       status: e.status,
       participating_golfers: 0,
       notes: e.notes,
+      first_tee_time: input.default_start_time,
+      tee_interval_minutes: input.tee_interval_minutes,
+      groups_count_override: input.groups_count_override,
     }))
   );
 
@@ -366,7 +525,7 @@ export async function createLeagueForManager(
   }
 
   return {
-    ...mapLeagueRow(leagueRow as Record<string, unknown>, 0),
+    ...mapLeagueRow(leagueRow, 0),
     events,
   };
 }
@@ -419,6 +578,10 @@ export async function updateLeagueForManager(
       start_style: input.start_style,
       pairing_mode: input.pairing_mode,
       default_group_size: input.default_group_size,
+      tee_interval_minutes: input.tee_interval_minutes,
+      players_per_team: input.players_per_team,
+      groups_count_override: input.groups_count_override,
+      starting_hole: input.starting_hole,
       updated_at: now,
     })
     .eq("id", leagueId)
@@ -504,6 +667,10 @@ export async function duplicateLeagueForManager(
     start_style: source.start_style,
     pairing_mode: source.pairing_mode,
     default_group_size: source.default_group_size,
+    tee_interval_minutes: source.tee_interval_minutes,
+    players_per_team: source.players_per_team,
+    groups_count_override: source.groups_count_override,
+    starting_hole: source.starting_hole,
   };
 
   return createLeagueForManager(session, input);
@@ -540,6 +707,9 @@ export async function updateLeagueEventForManager(
     holes: number;
     status: EventStatus;
     notes: string;
+    first_tee_time: string | null;
+    tee_interval_minutes: number | null;
+    groups_count_override: number | null;
   }>
 ): Promise<LeagueEvent> {
   const league = await getLeagueForManager(session, leagueId);
@@ -556,6 +726,18 @@ export async function updateLeagueEventForManager(
     holes: patch.holes ?? event.holes,
     status: patch.status ?? event.status,
     notes: patch.notes ?? event.notes,
+    first_tee_time:
+      patch.first_tee_time !== undefined
+        ? patch.first_tee_time
+        : event.first_tee_time,
+    tee_interval_minutes:
+      patch.tee_interval_minutes !== undefined
+        ? patch.tee_interval_minutes
+        : event.tee_interval_minutes,
+    groups_count_override:
+      patch.groups_count_override !== undefined
+        ? patch.groups_count_override
+        : event.groups_count_override,
     updated_at: now,
   };
 
@@ -567,6 +749,9 @@ export async function updateLeagueEventForManager(
       holes: next.holes,
       status: next.status,
       notes: next.notes,
+      first_tee_time: next.first_tee_time,
+      tee_interval_minutes: next.tee_interval_minutes,
+      groups_count_override: next.groups_count_override,
       updated_at: now,
     })
     .eq("id", eventId)

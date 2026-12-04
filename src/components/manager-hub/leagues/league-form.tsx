@@ -12,6 +12,10 @@ import {
   formatDisplayDate,
   formatDisplayTime,
 } from "@/lib/leagues/schedule";
+import {
+  buildTeeTimeSchedule,
+  calculateGroupCount,
+} from "@/lib/leagues/tee-times";
 import type {
   League,
   LeagueInput,
@@ -52,6 +56,10 @@ type FormState = {
   start_style: LeagueInput["start_style"];
   pairing_mode: LeagueInput["pairing_mode"];
   default_group_size: number;
+  tee_interval_minutes: number;
+  players_per_team: number;
+  groups_count_override: string;
+  starting_hole: number;
 };
 
 type Override = {
@@ -85,6 +93,10 @@ function defaults(courseYear: number): FormState {
     start_style: "tee_times",
     pairing_mode: "manual",
     default_group_size: 4,
+    tee_interval_minutes: 7,
+    players_per_team: 2,
+    groups_count_override: "",
+    starting_hole: 1,
   };
 }
 
@@ -109,6 +121,13 @@ function fromLeague(league: League): FormState {
     start_style: league.start_style,
     pairing_mode: league.pairing_mode,
     default_group_size: league.default_group_size,
+    tee_interval_minutes: league.tee_interval_minutes,
+    players_per_team: league.players_per_team,
+    groups_count_override:
+      league.groups_count_override === null
+        ? ""
+        : String(league.groups_count_override),
+    starting_hole: league.starting_hole,
   };
 }
 
@@ -167,6 +186,29 @@ export function LeagueForm({
     });
   }, [form, overrides]);
 
+  const teePreview = useMemo(() => {
+    const override = form.groups_count_override.trim()
+      ? Number(form.groups_count_override)
+      : null;
+    const groupCount = calculateGroupCount({
+      participatingGolfers: league?.registered_players ?? 0,
+      competitionType: form.competition_type,
+      defaultGroupSize: form.default_group_size,
+      playersPerTeam: form.players_per_team,
+      groupsOverride: override,
+    });
+    return buildTeeTimeSchedule({
+      firstTeeTime: form.default_start_time,
+      intervalMinutes: form.tee_interval_minutes,
+      groupCount: Math.min(groupCount, 8),
+      competitionType: form.competition_type,
+      playersPerTeam: form.players_per_team,
+      defaultGroupSize: form.default_group_size,
+      startStyle: form.start_style,
+      startingHole: form.starting_hole,
+    });
+  }, [form, league?.registered_players]);
+
   function update<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((prev) => ({ ...prev, [key]: value }));
   }
@@ -192,6 +234,9 @@ export function LeagueForm({
     return {
       ...form,
       end_date: form.end_date || null,
+      groups_count_override: form.groups_count_override.trim()
+        ? Number(form.groups_count_override)
+        : null,
       status,
       schedule_overrides: proposed.map((p) => ({
         week_number: p.week_number,
@@ -217,8 +262,11 @@ export function LeagueForm({
         setFieldErrors(result.fieldErrors ?? {});
         return;
       }
+      const createdQuery = mode === "create" ? "?created=1" : "";
       router.push(
-        result.id ? `/dashboard/leagues/${result.id}` : "/dashboard/leagues"
+        result.id
+          ? `/dashboard/leagues/${result.id}${createdQuery}`
+          : "/dashboard/leagues"
       );
       router.refresh();
     });
@@ -554,11 +602,17 @@ export function LeagueForm({
       </section>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-lg font-bold text-slate-900">Scheduling settings</h2>
-        <div className="mt-4 grid gap-4 sm:grid-cols-3">
+        <h2 className="text-lg font-bold text-slate-900">
+          League tee time settings
+        </h2>
+        <p className="mt-1 text-sm text-slate-600">
+          Configure how groups go off each league night. Tee times after the
+          first are calculated automatically from the interval.
+        </p>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <div>
             <label className={labelClass} htmlFor="start_style">
-              Start style *
+              Starting format *
             </label>
             <select
               id="start_style"
@@ -574,6 +628,105 @@ export function LeagueForm({
                 </option>
               ))}
             </select>
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="default_start_time_tee">
+              First tee time *
+            </label>
+            <input
+              id="default_start_time_tee"
+              type="time"
+              className={fieldClass}
+              value={form.default_start_time}
+              onChange={(e) => update("default_start_time", e.target.value)}
+            />
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="tee_interval_minutes">
+              Tee time interval (minutes) *
+            </label>
+            <input
+              id="tee_interval_minutes"
+              type="number"
+              min={1}
+              max={60}
+              className={fieldClass}
+              value={form.tee_interval_minutes}
+              onChange={(e) =>
+                update("tee_interval_minutes", Number(e.target.value))
+              }
+            />
+            <p className="mt-1 text-xs text-slate-500">Default is 7 minutes.</p>
+            {fieldErrors.tee_interval_minutes ? (
+              <p className="mt-1 text-xs text-rose-600">
+                {fieldErrors.tee_interval_minutes}
+              </p>
+            ) : null}
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="default_group_size">
+              Golfers per group *
+            </label>
+            <input
+              id="default_group_size"
+              type="number"
+              min={1}
+              max={6}
+              className={fieldClass}
+              value={form.default_group_size}
+              onChange={(e) =>
+                update("default_group_size", Number(e.target.value))
+              }
+            />
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="players_per_team">
+              Players per team
+            </label>
+            <input
+              id="players_per_team"
+              type="number"
+              min={1}
+              max={4}
+              className={fieldClass}
+              value={form.players_per_team}
+              onChange={(e) =>
+                update("players_per_team", Number(e.target.value))
+              }
+              disabled={form.competition_type !== "team"}
+            />
+            <p className="mt-1 text-xs text-slate-500">
+              Default is 2 for team leagues (two teams / four golfers per tee).
+            </p>
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="groups_count_override">
+              Number of groups (optional override)
+            </label>
+            <input
+              id="groups_count_override"
+              type="number"
+              min={1}
+              max={200}
+              className={fieldClass}
+              value={form.groups_count_override}
+              placeholder="Auto from golfers/teams"
+              onChange={(e) => update("groups_count_override", e.target.value)}
+            />
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="starting_hole">
+              Starting hole / course side hole *
+            </label>
+            <input
+              id="starting_hole"
+              type="number"
+              min={1}
+              max={18}
+              className={fieldClass}
+              value={form.starting_hole}
+              onChange={(e) => update("starting_hole", Number(e.target.value))}
+            />
           </div>
           <div>
             <label className={labelClass} htmlFor="pairing_mode">
@@ -598,21 +751,44 @@ export function LeagueForm({
             </select>
           </div>
           <div>
-            <label className={labelClass} htmlFor="default_group_size">
-              Default group size *
+            <label className={labelClass} htmlFor="course_side_sched">
+              Course side
             </label>
-            <input
-              id="default_group_size"
-              type="number"
-              min={1}
-              max={6}
+            <select
+              id="course_side_sched"
               className={fieldClass}
-              value={form.default_group_size}
+              value={form.course_side}
               onChange={(e) =>
-                update("default_group_size", Number(e.target.value))
+                update(
+                  "course_side",
+                  e.target.value as LeagueInput["course_side"]
+                )
               }
-            />
+            >
+              {COURSE_SIDES.map((side) => (
+                <option key={side} value={side}>
+                  {COURSE_SIDE_LABELS[side]}
+                </option>
+              ))}
+            </select>
           </div>
+        </div>
+
+        <div className="mt-5 rounded-xl border border-slate-100 bg-slate-50 p-4">
+          <p className="text-sm font-semibold text-slate-800">
+            Sample tee sheet preview
+          </p>
+          <ul className="mt-2 space-y-1 text-sm text-slate-700">
+            {teePreview.map((slot) => (
+              <li key={slot.groupNumber}>
+                <span className="font-medium">
+                  {formatDisplayTime(slot.teeTime)}
+                </span>
+                {" — "}
+                {slot.label}
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
 

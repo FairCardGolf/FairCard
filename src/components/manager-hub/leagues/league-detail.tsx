@@ -10,7 +10,11 @@ import {
   Shuffle,
   Users,
 } from "lucide-react";
-import { updateLeagueEventAction } from "@/app/dashboard/leagues/actions";
+import {
+  regenerateJoinCodeAction,
+  updateLeagueEventAction,
+} from "@/app/dashboard/leagues/actions";
+import { JoinCodeBadge } from "@/components/manager-hub/leagues/join-code-badge";
 import { StatusBadge } from "@/components/manager-hub/status-badge";
 import {
   currentWeekFromEvents,
@@ -67,11 +71,13 @@ export function LeagueDetail({ league }: { league: League }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const initialTab = (searchParams.get("tab") as TabId) || "overview";
+  const justCreated = searchParams.get("created") === "1";
   const [tab, setTab] = useState<TabId>(
     TABS.some((t) => t.id === initialTab) ? initialTab : "overview"
   );
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<string | null>(null);
+  const [joinCode, setJoinCode] = useState(league.join_code);
 
   const events = useMemo(
     () =>
@@ -135,6 +141,27 @@ export function LeagueDetail({ league }: { league: League }) {
             {league.registered_players} players · Week {currentWeek || 0} of{" "}
             {league.scheduled_weeks}
           </p>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <JoinCodeBadge code={joinCode} size="lg" />
+            <button
+              type="button"
+              disabled={pending}
+              className="text-sm font-semibold text-slate-600 underline-offset-2 hover:underline disabled:opacity-50"
+              onClick={() => {
+                startTransition(async () => {
+                  const result = await regenerateJoinCodeAction(league.id);
+                  if (!result.ok) {
+                    setMessage(result.message);
+                    return;
+                  }
+                  if (result.joinCode) setJoinCode(result.joinCode);
+                  router.refresh();
+                });
+              }}
+            >
+              Regenerate code
+            </button>
+          </div>
         </div>
         <Link
           href={`/dashboard/leagues/${league.id}/edit`}
@@ -143,6 +170,20 @@ export function LeagueDetail({ league }: { league: League }) {
           Edit settings
         </Link>
       </div>
+
+      {justCreated ? (
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-4 text-sm text-emerald-900">
+          <p className="font-semibold">League created</p>
+          <p className="mt-1">
+            Share join code <span className="font-mono font-bold">{joinCode}</span>{" "}
+            with golfers after they have a FairCard account. The code never
+            grants manager access.
+          </p>
+          <div className="mt-3">
+            <JoinCodeBadge code={joinCode} />
+          </div>
+        </div>
+      ) : null}
 
       <div className="overflow-x-auto border-b border-slate-200">
         <nav className="flex min-w-max gap-1" aria-label="League sections">
@@ -447,15 +488,40 @@ export function LeagueDetail({ league }: { league: League }) {
       ) : null}
 
       {tab === "pairings" ? (
-        <PlaceholderTab
-          title="Weekly pairings"
-          body="Pairings will support manual and automatic groups of four, starting holes, tee times, draft/publish, and group-scoped scoring permissions enforced by the backend."
-          nextSteps={[
-            "Build groups per weekly event",
-            "Publish pairings to the golfer app",
-            "Restrict score entry to golfers in the same group",
-          ]}
-        />
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h2 className="text-lg font-bold text-slate-900">Weekly pairings</h2>
+          <p className="mt-1 text-sm text-slate-600">
+            Open any league night to generate, edit, save draft, or publish
+            pairings. Published groups will be available to the FairCard mobile
+            apps. Score entry is limited to golfers in the same published group.
+          </p>
+          <ul className="mt-4 space-y-2">
+            {events.map((event) => (
+              <li
+                key={event.id}
+                className="flex flex-col gap-2 rounded-xl border border-slate-200 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div>
+                  <p className="font-semibold text-slate-900">
+                    Week {event.week_number} · {formatDisplayDate(event.event_date)}
+                  </p>
+                  <p className="text-sm text-slate-500">
+                    {formatDisplayTime(
+                      event.first_tee_time || event.start_time
+                    )}{" "}
+                    · {event.holes} holes
+                  </p>
+                </div>
+                <Link
+                  href={`/dashboard/leagues/${league.id}/events/${event.id}/pairings`}
+                  className="inline-flex h-10 items-center justify-center rounded-xl bg-fairway px-4 text-sm font-semibold text-white"
+                >
+                  Manage pairings
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
       ) : null}
 
       {tab === "scoring" ? (

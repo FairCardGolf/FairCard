@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Plus, Search, Users } from "lucide-react";
+import { JoinCodeBadge } from "@/components/manager-hub/leagues/join-code-badge";
 import { LeagueOptionsMenu } from "@/components/manager-hub/leagues/league-options-menu";
 import { StatusBadge } from "@/components/manager-hub/status-badge";
 import {
@@ -216,6 +217,12 @@ export function LeaguesList({
                   <p className="mt-3 line-clamp-2 text-sm text-slate-600">
                     {league.description}
                   </p>
+                ) : null}
+
+                {league.join_code ? (
+                  <div className="mt-3">
+                    <JoinCodeBadge code={league.join_code} size="sm" />
+                  </div>
                 ) : null}
 
                 <div className="mt-4 flex flex-wrap gap-4 text-sm text-slate-600">

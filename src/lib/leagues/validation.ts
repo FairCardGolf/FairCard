@@ -120,6 +120,51 @@ export function validateLeagueInput(
     fieldErrors.default_group_size = "Group size must be between 1 and 6.";
   }
 
+  const tee_interval_minutes = Number(raw.tee_interval_minutes ?? 7);
+  if (
+    !Number.isInteger(tee_interval_minutes) ||
+    tee_interval_minutes < 1 ||
+    tee_interval_minutes > 60
+  ) {
+    fieldErrors.tee_interval_minutes =
+      "Tee time interval must be between 1 and 60 minutes.";
+  }
+
+  const players_per_team = Number(raw.players_per_team ?? 2);
+  if (
+    !Number.isInteger(players_per_team) ||
+    players_per_team < 1 ||
+    players_per_team > 4
+  ) {
+    fieldErrors.players_per_team = "Players per team must be between 1 and 4.";
+  }
+
+  let groups_count_override: number | null = null;
+  if (
+    raw.groups_count_override !== null &&
+    raw.groups_count_override !== undefined &&
+    String(raw.groups_count_override).trim() !== ""
+  ) {
+    groups_count_override = Number(raw.groups_count_override);
+    if (
+      !Number.isInteger(groups_count_override) ||
+      groups_count_override < 1 ||
+      groups_count_override > 200
+    ) {
+      fieldErrors.groups_count_override =
+        "Number of groups must be between 1 and 200.";
+    }
+  }
+
+  const starting_hole = Number(raw.starting_hole ?? 1);
+  if (
+    !Number.isInteger(starting_hole) ||
+    starting_hole < 1 ||
+    starting_hole > 18
+  ) {
+    fieldErrors.starting_hole = "Starting hole must be between 1 and 18.";
+  }
+
   const status = raw.status ?? "draft";
   if (status !== "draft" && status !== "upcoming" && status !== "active") {
     fieldErrors.status = "Invalid save status.";
@@ -156,6 +201,10 @@ export function validateLeagueInput(
       start_style: raw.start_style!,
       pairing_mode: raw.pairing_mode!,
       default_group_size,
+      tee_interval_minutes,
+      players_per_team,
+      groups_count_override,
+      starting_hole,
       schedule_overrides: raw.schedule_overrides,
     },
   };
