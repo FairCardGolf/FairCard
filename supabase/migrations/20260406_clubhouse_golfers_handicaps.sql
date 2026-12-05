@@ -225,6 +225,52 @@ create index if not exists handicap_history_golfer_id_idx
 create index if not exists handicap_history_clubhouse_id_idx
   on public.handicap_history (clubhouse_id, changed_at desc);
 
+-- Append-only: block UPDATE/DELETE of handicap history rows
+do $$
+begin
+  if to_regprocedure('public.faircard_handicap_history_immutable()') is null then
+    execute $fn$
+      create function public.faircard_handicap_history_immutable()
+      returns trigger
+      language plpgsql
+      as $body$
+      begin
+        raise exception 'handicap_history is append-only and cannot be modified or deleted';
+      end;
+      $body$
+    $fn$;
+  end if;
+end
+$$;
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_trigger
+    where tgname = 'handicap_history_no_update'
+      and tgrelid = 'public.handicap_history'::regclass
+  ) then
+    create trigger handicap_history_no_update
+      before update on public.handicap_history
+      for each row
+      execute function public.faircard_handicap_history_immutable();
+  end if;
+
+  if not exists (
+    select 1
+    from pg_trigger
+    where tgname = 'handicap_history_no_delete'
+      and tgrelid = 'public.handicap_history'::regclass
+  ) then
+    create trigger handicap_history_no_delete
+      before delete on public.handicap_history
+      for each row
+      execute function public.faircard_handicap_history_immutable();
+  end if;
+end
+$$;
+
 -- ---------------------------------------------------------------------------
 -- Rounds played (stub for future scoring; Total Rounds uses this table)
 -- ---------------------------------------------------------------------------
@@ -348,9 +394,186 @@ alter table public.clubhouse_activity enable row level security;
 grant select, insert, update, delete on table public.clubhouses to service_role;
 grant select, insert, update, delete on table public.golfers to service_role;
 grant select, insert, update, delete on table public.clubhouse_memberships to service_role;
-grant select, insert, update, delete on table public.handicap_history to service_role;
+-- History is append-only: no UPDATE/DELETE grant
+grant select, insert on table public.handicap_history to service_role;
+revoke update, delete on table public.handicap_history from service_role;
 grant select, insert, update, delete on table public.golf_rounds to service_role;
 grant select, insert, update, delete on table public.manager_notifications to service_role;
 grant select, insert, update, delete on table public.clubhouse_activity to service_role;
 grant select, update on table public.managers to service_role;
 grant select, insert, update, delete on table public.leagues to service_role;
+
+-- ---------------------------------------------------------------------------
+-- Atomic FairCard Handicap approval (single transaction)
+-- Validates manager owns the clubhouse membership, prevents duplicate approval,
+-- writes append-only history, and never overwrites established global handicaps.
+-- ---------------------------------------------------------------------------
+do $$
+begin
+  if to_regprocedure(
+    'public.faircard_approve_membership_handicap(uuid,uuid,numeric,text)'
+  ) is null then
+    execute $fn$
+      create function public.faircard_approve_membership_handicap(
+        p_manager_id uuid,
+        p_membership_id uuid,
+        p_starting_handicap numeric,
+        p_notes text default ''
+      )
+      returns table (
+        membership_id uuid,
+        golfer_id uuid,
+        updated_global boolean,
+        clubhouse_id uuid
+      )
+      language plpgsql
+      security definer
+      set search_path = public
+      as $body$
+      declare
+        v_manager_clubhouse uuid;
+        v_membership public.clubhouse_memberships%rowtype;
+        v_golfer public.golfers%rowtype;
+        v_now timestamptz := now();
+        v_notes text := coalesce(nullif(trim(p_notes), ''), 'Manager assigned initial FairCard Handicap');
+        v_can_set_global boolean;
+        v_updated_global boolean := false;
+      begin
+        if p_starting_handicap is null
+           or p_starting_handicap < -10.0
+           or p_starting_handicap > 54.0 then
+          raise exception 'Invalid FairCard Handicap value';
+        end if;
+
+        select m.clubhouse_id
+          into v_manager_clubhouse
+        from public.managers m
+        where m.id = p_manager_id;
+
+        if v_manager_clubhouse is null then
+          raise exception 'Manager clubhouse not found';
+        end if;
+
+        select *
+          into v_membership
+        from public.clubhouse_memberships cm
+        where cm.id = p_membership_id
+          and cm.clubhouse_id = v_manager_clubhouse
+        for update;
+
+        if not found then
+          raise exception 'Membership not found for this clubhouse';
+        end if;
+
+        if v_membership.handicap_review_status <> 'pending_review' then
+          raise exception 'This golfer has already been reviewed';
+        end if;
+
+        select *
+          into v_golfer
+        from public.golfers g
+        where g.id = v_membership.golfer_id
+        for update;
+
+        if not found then
+          raise exception 'Golfer account not found';
+        end if;
+
+        update public.clubhouse_memberships
+        set provisional_handicap = p_starting_handicap,
+            handicap_review_status = 'manager_approved',
+            review_notes = coalesce(p_notes, ''),
+            reviewed_by_manager_id = p_manager_id,
+            reviewed_at = v_now,
+            updated_at = v_now
+        where id = v_membership.id
+          and handicap_review_status = 'pending_review';
+
+        if not found then
+          raise exception 'This golfer has already been reviewed';
+        end if;
+
+        insert into public.handicap_history (
+          golfer_id,
+          clubhouse_id,
+          previous_handicap,
+          new_handicap,
+          changed_at,
+          manager_id,
+          reason,
+          source,
+          scope
+        ) values (
+          v_golfer.id,
+          v_membership.clubhouse_id,
+          v_membership.provisional_handicap,
+          p_starting_handicap,
+          v_now,
+          p_manager_id,
+          v_notes,
+          'manager_approval',
+          'clubhouse_provisional'
+        );
+
+        v_can_set_global :=
+          v_golfer.faircard_handicap is null
+          or v_golfer.handicap_status = 'pending_review';
+
+        if v_can_set_global then
+          update public.golfers
+          set faircard_handicap = p_starting_handicap,
+              handicap_status = 'manager_approved',
+              updated_at = v_now
+          where id = v_golfer.id;
+
+          insert into public.handicap_history (
+            golfer_id,
+            clubhouse_id,
+            previous_handicap,
+            new_handicap,
+            changed_at,
+            manager_id,
+            reason,
+            source,
+            scope
+          ) values (
+            v_golfer.id,
+            v_membership.clubhouse_id,
+            v_golfer.faircard_handicap,
+            p_starting_handicap,
+            v_now,
+            p_manager_id,
+            coalesce(
+              nullif(trim(p_notes), ''),
+              'Initial FairCard Handicap approved by clubhouse manager'
+            ),
+            'manager_approval',
+            'global'
+          );
+
+          v_updated_global := true;
+        end if;
+
+        update public.manager_notifications
+        set read_at = v_now
+        where clubhouse_id = v_membership.clubhouse_id
+          and type = 'handicap_review_required'
+          and related_golfer_id = v_golfer.id
+          and read_at is null;
+
+        membership_id := v_membership.id;
+        golfer_id := v_golfer.id;
+        updated_global := v_updated_global;
+        clubhouse_id := v_membership.clubhouse_id;
+        return next;
+      end;
+      $body$
+    $fn$;
+  end if;
+end
+$$;
+
+revoke all on function public.faircard_approve_membership_handicap(uuid, uuid, numeric, text)
+  from public;
+grant execute on function public.faircard_approve_membership_handicap(uuid, uuid, numeric, text)
+  to service_role;
