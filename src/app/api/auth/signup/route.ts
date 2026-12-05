@@ -99,38 +99,23 @@ export async function POST(request: Request) {
 
   const passwordHash = await hashPassword(password);
 
-  // Ensure a stable clubhouse ID when the clubhouses migration is present
-  const normalized = courseName.trim().toLowerCase();
+  // Always create a dedicated clubhouse for this manager.
+  // Never attach to an existing clubhouse by matching course name.
   let clubhouseId: string | null = null;
-  const { data: existingClubhouse, error: clubhouseLookupError } =
-    await supabase
-      .from("clubhouses")
-      .select("id")
-      .eq("name_normalized", normalized)
-      .maybeSingle();
+  const { data: createdClubhouse, error: clubhouseError } = await supabase
+    .from("clubhouses")
+    .insert({
+      name: courseName,
+      name_normalized: courseName.trim().toLowerCase(),
+    })
+    .select("id")
+    .maybeSingle();
 
-  if (!clubhouseLookupError && existingClubhouse?.id) {
-    clubhouseId = String(existingClubhouse.id);
-  } else if (!clubhouseLookupError) {
-    const { data: createdClubhouse, error: clubhouseError } = await supabase
-      .from("clubhouses")
-      .insert({
-        name: courseName,
-        name_normalized: normalized,
-      })
-      .select("id")
-      .maybeSingle();
-
-    if (clubhouseError) {
-      const { data: raced } = await supabase
-        .from("clubhouses")
-        .select("id")
-        .eq("name_normalized", normalized)
-        .maybeSingle();
-      clubhouseId = raced?.id ? String(raced.id) : null;
-    } else if (createdClubhouse?.id) {
-      clubhouseId = String(createdClubhouse.id);
-    }
+  if (!clubhouseError && createdClubhouse?.id) {
+    clubhouseId = String(createdClubhouse.id);
+  } else if (clubhouseError) {
+    // Migration may not be applied yet — continue without clubhouse_id
+    console.error("Manager signup clubhouse create:", clubhouseError);
   }
 
   const insertPayload: Record<string, unknown> = {
@@ -159,6 +144,19 @@ export async function POST(request: Request) {
       { ok: false, message: "Could not create your account. Please try again." },
       { status: 500 }
     );
+  }
+
+  if (clubhouseId) {
+    const { error: authLinkError } = await supabase
+      .from("clubhouse_managers")
+      .insert({
+        clubhouse_id: clubhouseId,
+        manager_id: data.id,
+        role: "owner",
+      });
+    if (authLinkError && authLinkError.code !== "23505") {
+      console.error("Manager signup clubhouse_managers:", authLinkError);
+    }
   }
 
   const token = await createSessionToken({

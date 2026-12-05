@@ -17,9 +17,56 @@ function mapClubhouse(row: Record<string, unknown>): Clubhouse {
 }
 
 /**
- * Resolve the stable clubhouse for a manager session.
- * Creates the clubhouse row when missing (safe for legacy managers).
- * Always validates the manager owns the clubhouse via managers.id + clubhouse_id.
+ * Create a brand-new clubhouse for a manager.
+ * Never attaches to an existing clubhouse by matching course name.
+ */
+export async function createDedicatedClubhouse(input: {
+  courseName: string;
+}): Promise<Clubhouse | null> {
+  const supabase = getSupabaseAdmin();
+  if (!supabase) return null;
+
+  const courseName = input.courseName.trim() || "FairCard Clubhouse";
+  const now = new Date().toISOString();
+  const { data, error } = await supabase
+    .from("clubhouses")
+    .insert({
+      name: courseName,
+      name_normalized: normalizeCourseName(courseName),
+      created_at: now,
+      updated_at: now,
+    })
+    .select("*")
+    .single();
+
+  if (error || !data) {
+    console.error("createDedicatedClubhouse:", error);
+    return null;
+  }
+  return mapClubhouse(data as Record<string, unknown>);
+}
+
+async function ensureClubhouseManagerLink(
+  clubhouseId: string,
+  managerId: string,
+  role: "owner" | "manager" = "owner"
+) {
+  const supabase = getSupabaseAdmin();
+  if (!supabase) return;
+  const { error } = await supabase.from("clubhouse_managers").insert({
+    clubhouse_id: clubhouseId,
+    manager_id: managerId,
+    role,
+  });
+  if (error && error.code !== "23505") {
+    console.error("ensureClubhouseManagerLink:", error);
+  }
+}
+
+/**
+ * Resolve the authorized clubhouse for a manager session.
+ * Uses managers.clubhouse_id / clubhouse_managers only — never course-name lookup.
+ * If a legacy manager has no clubhouse yet, creates a dedicated new one for them.
  */
 export async function resolveClubhouseForManager(
   session: ManagerSession
@@ -41,6 +88,22 @@ export async function resolveClubhouseForManager(
   if (!manager || manager.id !== session.id) return null;
 
   if (manager.clubhouse_id) {
+    // Confirm explicit authorization row
+    const { data: auth } = await supabase
+      .from("clubhouse_managers")
+      .select("id")
+      .eq("manager_id", session.id)
+      .eq("clubhouse_id", manager.clubhouse_id)
+      .maybeSingle();
+
+    if (!auth) {
+      await ensureClubhouseManagerLink(
+        String(manager.clubhouse_id),
+        session.id,
+        "owner"
+      );
+    }
+
     const { data: existing, error } = await supabase
       .from("clubhouses")
       .select("*")
@@ -53,60 +116,29 @@ export async function resolveClubhouseForManager(
     if (existing) return mapClubhouse(existing as Record<string, unknown>);
   }
 
+  // No authorized clubhouse yet — create a dedicated one (do NOT join by name)
   const courseName = String(manager.course_name || session.course_name).trim();
-  if (!courseName) return null;
-  const normalized = normalizeCourseName(courseName);
-
-  const { data: byName } = await supabase
-    .from("clubhouses")
-    .select("*")
-    .eq("name_normalized", normalized)
-    .maybeSingle();
-
-  let clubhouse = byName ? mapClubhouse(byName as Record<string, unknown>) : null;
-
-  if (!clubhouse) {
-    const now = new Date().toISOString();
-    const { data: created, error: createError } = await supabase
-      .from("clubhouses")
-      .insert({
-        name: courseName,
-        name_normalized: normalized,
-        created_at: now,
-        updated_at: now,
-      })
-      .select("*")
-      .maybeSingle();
-
-    if (createError) {
-      // Race: another request created it
-      const { data: raced } = await supabase
-        .from("clubhouses")
-        .select("*")
-        .eq("name_normalized", normalized)
-        .maybeSingle();
-      if (!raced) {
-        console.error("resolveClubhouseForManager create:", createError);
-        return null;
-      }
-      clubhouse = mapClubhouse(raced as Record<string, unknown>);
-    } else if (created) {
-      clubhouse = mapClubhouse(created as Record<string, unknown>);
-    }
-  }
-
+  const clubhouse = await createDedicatedClubhouse({ courseName });
   if (!clubhouse) return null;
 
-  await supabase
+  const { error: linkError } = await supabase
     .from("managers")
     .update({ clubhouse_id: clubhouse.id })
     .eq("id", session.id)
     .is("clubhouse_id", null);
 
+  if (linkError) {
+    console.error("resolveClubhouseForManager link manager:", linkError);
+    return null;
+  }
+
+  await ensureClubhouseManagerLink(clubhouse.id, session.id, "owner");
+
+  // Attach only this manager's leagues (by manager_id), never all leagues with same name
   await supabase
     .from("leagues")
     .update({ clubhouse_id: clubhouse.id })
-    .eq("course_name", session.course_name)
+    .eq("manager_id", session.id)
     .is("clubhouse_id", null);
 
   return clubhouse;
@@ -120,5 +152,20 @@ export async function assertManagerClubhouseAccess(
   if (!clubhouse || clubhouse.id !== clubhouseId) {
     throw new Error("You do not have access to this clubhouse.");
   }
+
+  const supabase = getSupabaseAdmin();
+  if (!supabase) throw new Error("Database unavailable.");
+
+  const { data: auth } = await supabase
+    .from("clubhouse_managers")
+    .select("id")
+    .eq("manager_id", session.id)
+    .eq("clubhouse_id", clubhouseId)
+    .maybeSingle();
+
+  if (!auth) {
+    throw new Error("You do not have access to this clubhouse.");
+  }
+
   return clubhouse;
 }

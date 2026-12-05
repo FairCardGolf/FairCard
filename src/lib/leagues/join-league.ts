@@ -30,7 +30,7 @@ export async function findLeagueByJoinCode(rawCode: string) {
 
   const { data, error } = await supabase
     .from("leagues")
-    .select("id, name, course_name, clubhouse_id, status, join_code")
+    .select("id, name, course_name, clubhouse_id, manager_id, status, join_code")
     .ilike("join_code", code)
     .maybeSingle();
 
@@ -65,14 +65,15 @@ export async function joinLeagueByCode(
   const supabase = getSupabaseAdmin();
   if (!supabase) throw new Error("Unable to connect to the database.");
 
+  // Authorized clubhouse UUID only — never look up by course name
   let clubhouseId = league.clubhouse_id ? String(league.clubhouse_id) : null;
-  if (!clubhouseId && league.course_name) {
-    const { data: clubhouse } = await supabase
-      .from("clubhouses")
-      .select("id")
-      .eq("name_normalized", String(league.course_name).trim().toLowerCase())
+  if (!clubhouseId && league.manager_id) {
+    const { data: owner } = await supabase
+      .from("managers")
+      .select("clubhouse_id")
+      .eq("id", league.manager_id)
       .maybeSingle();
-    clubhouseId = clubhouse?.id ? String(clubhouse.id) : null;
+    clubhouseId = owner?.clubhouse_id ? String(owner.clubhouse_id) : null;
   }
 
   if (clubhouseId) {

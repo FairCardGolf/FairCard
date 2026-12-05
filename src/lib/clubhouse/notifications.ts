@@ -22,11 +22,12 @@ export type NotificationInput = {
 async function managersForClubhouse(clubhouseId: string): Promise<string[]> {
   const supabase = getSupabaseAdmin();
   if (!supabase) return [];
+  // Only explicitly authorized managers (never name-matched)
   const { data } = await supabase
-    .from("managers")
-    .select("id")
+    .from("clubhouse_managers")
+    .select("manager_id")
     .eq("clubhouse_id", clubhouseId);
-  return (data ?? []).map((row) => String(row.id));
+  return (data ?? []).map((row) => String(row.manager_id));
 }
 
 /** Notify every manager of a clubhouse (one row each). Ignores unique conflicts. */
