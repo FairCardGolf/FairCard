@@ -81,6 +81,18 @@ export type DashboardLeagueCard = {
   joinCode: string;
 };
 
+export type DashboardTournamentCard = {
+  id: string;
+  name: string;
+  status: string;
+  startDate: string;
+  endDate: string | null;
+  formatLabel: string;
+  roundsCount: number;
+  registeredGolfers: number;
+  joinCode: string;
+};
+
 export type UpcomingClubhouseEvent = {
   id: string;
   leagueId: string;
@@ -134,6 +146,7 @@ export type StandingsPreviewRow = {
 export type DashboardBundle = {
   summary: DashboardSummary;
   leagues: DashboardLeagueCard[];
+  tournaments: DashboardTournamentCard[];
   tournamentsAvailable: boolean;
   pendingReviews: PendingHandicapReview[];
   standings: {

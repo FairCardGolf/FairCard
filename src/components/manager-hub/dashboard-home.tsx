@@ -233,15 +233,73 @@ export function DashboardHome({
               View All Tournaments
             </Link>
           </div>
-          <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center">
-            <Trophy className="mx-auto h-8 w-8 text-slate-300" />
-            <p className="mt-3 text-sm font-medium text-slate-700">
-              Tournament management is coming soon
-            </p>
-            <p className="mt-1 text-sm text-slate-500">
-              No tournament records are available for this clubhouse yet.
-            </p>
-          </div>
+          {data.tournaments.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center">
+              <Trophy className="mx-auto h-8 w-8 text-slate-300" />
+              <p className="mt-3 text-sm font-medium text-slate-700">
+                No active tournaments
+              </p>
+              <p className="mt-1 text-sm text-slate-500">
+                Create a standalone event from the Tournaments page.
+              </p>
+              <Link
+                href="/dashboard/tournaments/new"
+                className="mt-4 inline-flex h-10 items-center rounded-xl bg-fairway px-4 text-sm font-semibold text-white hover:brightness-105"
+              >
+                Create Tournament
+              </Link>
+            </div>
+          ) : (
+            <ul className="space-y-3">
+              {data.tournaments.map((tournament) => (
+                <li
+                  key={tournament.id}
+                  className="rounded-xl border border-slate-100 px-4 py-3"
+                >
+                  <Link
+                    href={`/dashboard/tournaments/${tournament.id}`}
+                    className="block"
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-semibold text-slate-900">
+                        {tournament.name}
+                      </p>
+                      <StatusBadge status={statusLabel(tournament.status)} />
+                    </div>
+                    <dl className="mt-2 grid grid-cols-2 gap-2 text-sm text-slate-600 sm:grid-cols-4">
+                      <div>
+                        <dt className="text-xs text-slate-400">Starts</dt>
+                        <dd className="font-medium">
+                          {formatDate(tournament.startDate)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-slate-400">Format</dt>
+                        <dd className="font-medium">{tournament.formatLabel}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-slate-400">Rounds</dt>
+                        <dd className="font-medium">
+                          {tournament.roundsCount}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-slate-400">Golfers</dt>
+                        <dd className="font-medium">
+                          {tournament.registeredGolfers}
+                        </dd>
+                      </div>
+                    </dl>
+                  </Link>
+                  {tournament.joinCode ? (
+                    <div className="mt-3">
+                      <JoinCodeBadge code={tournament.joinCode} size="sm" />
+                    </div>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       </div>
 

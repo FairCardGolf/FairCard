@@ -1,17 +1,31 @@
-import { PlaceholderPage } from "@/components/manager-hub/placeholder-page";
+import { redirect } from "next/navigation";
+import { TournamentsList } from "@/components/manager-hub/tournaments/tournaments-list";
+import { getSession } from "@/lib/auth";
+import {
+  getTournamentStatsForManager,
+  isTournamentDatabaseConfigured,
+  listTournamentsForManager,
+} from "@/lib/tournaments/store";
+
+export const instant = false;
 
 export const metadata = { title: "Tournaments | FairCard Manager Hub" };
 
-export default function TournamentsPage() {
+export default async function TournamentsPage() {
+  const session = await getSession();
+  if (!session) redirect("/login");
+
+  const [tournaments, stats] = await Promise.all([
+    listTournamentsForManager(session),
+    getTournamentStatsForManager(session),
+  ]);
+
   return (
-    <PlaceholderPage
-      title="Tournaments"
-      description="Run club championships and special events."
-      nextSteps={[
-        "Create tournament brackets and formats",
-        "Track field size and rounds",
-        "Publish results",
-      ]}
+    <TournamentsList
+      tournaments={tournaments}
+      stats={stats}
+      courseName={session.course_name}
+      databaseConfigured={isTournamentDatabaseConfigured()}
     />
   );
 }

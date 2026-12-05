@@ -6,9 +6,15 @@ import { listRecentActivityForManager } from "@/lib/clubhouse/activity";
 import { notifyClubhouseManagers } from "@/lib/clubhouse/notifications";
 import { listLeaguesForManager } from "@/lib/leagues/store";
 import type { League, LeagueEvent } from "@/lib/leagues/types";
+import { listTournamentsForManager } from "@/lib/tournaments/store";
+import {
+  FORMAT_LABELS,
+  type Tournament,
+} from "@/lib/tournaments/types";
 import type {
   DashboardBundle,
   DashboardLeagueCard,
+  DashboardTournamentCard,
   NeedsAttentionItem,
   UpcomingClubhouseEvent,
 } from "@/lib/clubhouse/types";
@@ -90,8 +96,23 @@ async function countCompletedRounds(
   return count ?? 0;
 }
 
+function toTournamentCard(tournament: Tournament): DashboardTournamentCard {
+  return {
+    id: tournament.id,
+    name: tournament.name,
+    status: tournament.status,
+    startDate: tournament.start_date,
+    endDate: tournament.end_date,
+    formatLabel: FORMAT_LABELS[tournament.tournament_format],
+    roundsCount: tournament.rounds_count,
+    registeredGolfers: tournament.registered_golfers,
+    joinCode: tournament.join_code,
+  };
+}
+
 async function buildUpcomingEvents(
-  leagues: League[]
+  leagues: League[],
+  tournaments: Tournament[]
 ): Promise<UpcomingClubhouseEvent[]> {
   const today = todayIsoDate();
   const items: UpcomingClubhouseEvent[] = [];
@@ -112,6 +133,29 @@ async function buildUpcomingEvents(
         href: `/dashboard/leagues/${league.id}`,
       });
     }
+  }
+
+  for (const tournament of tournaments) {
+    if (
+      tournament.status === "archived" ||
+      tournament.status === "completed" ||
+      tournament.status === "draft"
+    ) {
+      continue;
+    }
+    if (tournament.start_date < today && !tournament.end_date) continue;
+    if (tournament.end_date && tournament.end_date < today) continue;
+    items.push({
+      id: tournament.id,
+      leagueId: tournament.id,
+      name: tournament.name,
+      date: tournament.start_date,
+      startTeeTime: tournament.first_tee_time,
+      eventType: "Tournament",
+      registeredGolfers: tournament.registered_golfers,
+      status: tournament.status,
+      href: `/dashboard/tournaments/${tournament.id}`,
+    });
   }
 
   return items
@@ -211,6 +255,7 @@ export async function getDashboardBundle(
       totalRoundsPlayed: 0,
     },
     leagues: [],
+    tournaments: [],
     tournamentsAvailable: false,
     pendingReviews: [],
     standings: { leagues: [], rows: [], available: false },
@@ -223,7 +268,10 @@ export async function getDashboardBundle(
 
   try {
     const clubhouse = await resolveClubhouseForManager(session);
-    const leagues = await listLeaguesForManager(session);
+    const [leagues, tournaments] = await Promise.all([
+      listLeaguesForManager(session),
+      listTournamentsForManager(session),
+    ]);
 
     const activeLeagues = leagues.filter(
       (l) => l.status === "active" || l.status === "upcoming"
@@ -231,6 +279,13 @@ export async function getDashboardBundle(
     const leagueCards = activeLeagues
       .map(toLeagueCard)
       .sort((a, b) => a.name.localeCompare(b.name));
+
+    const activeTournaments = tournaments.filter(
+      (t) => t.status === "active" || t.status === "upcoming"
+    );
+    const tournamentCards = activeTournaments
+      .map(toTournamentCard)
+      .sort((a, b) => a.startDate.localeCompare(b.startDate));
 
     const pendingReviews = await listPendingHandicapReviews(session);
     const clubhouseGolfers = clubhouse
@@ -250,7 +305,7 @@ export async function getDashboardBundle(
       ? await countCompletedRounds(clubhouse.id)
       : 0;
 
-    const upcomingEvents = await buildUpcomingEvents(leagues);
+    const upcomingEvents = await buildUpcomingEvents(leagues, tournaments);
     const needsAttention = clubhouse
       ? await buildNeedsAttention(
           clubhouse.id,
@@ -265,11 +320,13 @@ export async function getDashboardBundle(
         activeLeagues: activeLeagues.filter((l) => l.status === "active")
           .length,
         clubhouseGolfers,
-        activeTournaments: 0,
+        activeTournaments: activeTournaments.filter((t) => t.status === "active")
+          .length,
         totalRoundsPlayed,
       },
       leagues: leagueCards,
-      tournamentsAvailable: false,
+      tournaments: tournamentCards,
+      tournamentsAvailable: true,
       pendingReviews,
       standings: {
         leagues: activeLeagues.map((l) => ({ id: l.id, name: l.name })),

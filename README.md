@@ -86,14 +86,19 @@ After `setup.sql`, run these migrations in Supabase **SQL Editor** (same FairCar
 2. `supabase/migrations/20260404_rate_limit_buckets.sql`
 3. `supabase/migrations/20260405_league_join_codes_tee_pairings.sql` — join codes, tee settings, pairing enhancements + `service_role` grants
 4. `supabase/migrations/20260406_clubhouse_golfers_handicaps.sql` — stable clubhouse IDs, golfers, memberships, FairCard Handicap history, notifications, activity, rounds stub
+5. `supabase/migrations/20260407_manager_tournaments.sql` — tournaments, rounds, registrations, teams, divisions, pairings, handicap snapshots, results, finalizations
 
 Copy each file → paste into SQL Editor → **Run**.
 
-Leagues tables store clubhouse-scoped league data with RLS (service role / server only). Managers only read/write leagues for their own clubhouse through authenticated Next.js routes. `rate_limit_buckets` backs shared API rate limiting across serverless instances.
+Leagues and tournaments tables store clubhouse-scoped data with RLS (service role / server only). Managers only read/write events for their own clubhouse through authenticated Next.js routes. `rate_limit_buckets` backs shared API rate limiting across serverless instances.
 
 `SESSION_SECRET` is required in every hosted environment (Production and Preview). There is no hardcoded session fallback.
 
-**Golfer accounts:** one FairCard golfer can belong to many clubhouses/leagues. Join codes identify a league only — they are not authentication. `/api/leagues/join` remains rate-limited and requires an authenticated golfer `player_id` for enrollment. Manager-approved handicaps are labeled **FairCard Handicap** (not USGA Official Handicap Indexes).
+**Golfer accounts:** one FairCard golfer can belong to many clubhouses/leagues/tournaments. Join codes identify a league or tournament only — they are not authentication. `/api/leagues/join` remains rate-limited and requires an authenticated golfer `player_id` for enrollment. Manager-approved handicaps are labeled **FairCard Handicap** (not USGA Official Handicap Indexes). Tournament handicap snapshots lock when a tournament begins and do not change mid-event.
+
+### Tournaments (Manager Hub)
+
+Managers can create, edit, archive, and duplicate (settings only) standalone tournaments at `/dashboard/tournaments`. Join codes use the clubhouse abbreviation plus four digits (example `ACC7861`) and stay unique across active league and tournament codes. Players, pairings, live scoring, leaderboards, payouts, and finalization remain labeled placeholders until the shared scoring and handicap services are ready.
 
 ---
 
