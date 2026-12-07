@@ -82,6 +82,10 @@ After login, managers land on `/dashboard` (Manager Hub) with sidebar navigation
 
 `/dashboard/live-tv` is a simplified competition picker (Current/Past Leagues and Tournaments plus search). Clicking a competition creates a secure display token and opens the full-screen clubhouse television leaderboard at `/display/standings/[token]` in a new tab. The TV surface has no Manager Hub chrome, rotates pages every 12 seconds, rotates between applicable leaderboard types after each page cycle, and polls the read-only `/api/display/standings/[token]` endpoint for authoritative score updates. Display link creation/revocation remains available on the Standings page. Requires migrations `20260413` and `20260414`.
 
+### Results
+
+`/dashboard/results` is the historical results center for completed league weeks, finalized tournaments, and completed seasons. It reads authoritative scorecards through the shared standings/scoring builders (no continuous polling). Season place-point champions, skins payouts, and finalized historical corrections remain explicitly unavailable until those engines are finished and tested. Share links reuse revocable `standings_display_tokens` for read-only viewers.
+
 ### Leagues + API rate-limit tables
 
 After `setup.sql`, run these migrations in Supabase **SQL Editor** (same FairCard project — do not create a new project):
