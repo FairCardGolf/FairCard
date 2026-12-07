@@ -6,9 +6,11 @@ import { Check, Copy } from "lucide-react";
 export function JoinCodeBadge({
   code,
   size = "md",
+  label = "Join code",
 }: {
   code: string;
   size?: "sm" | "md" | "lg";
+  label?: string;
 }) {
   const [copied, setCopied] = useState(false);
   if (!code) return null;
@@ -30,7 +32,7 @@ export function JoinCodeBadge({
     <div className="inline-flex items-center gap-2 rounded-xl border border-fairway/30 bg-fairway-soft px-3 py-2">
       <div>
         <p className="text-[10px] font-semibold uppercase tracking-wide text-fairway-dark">
-          League join code
+          {label}
         </p>
         <p className={`font-mono font-bold tracking-wider text-fairway-dark ${textSize}`}>
           {code}

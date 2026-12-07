@@ -8,11 +8,19 @@ export type ActivityInput = {
     | "golfer_joined_clubhouse"
     | "golfer_joined_league"
     | "league_created"
+    | "tournament_created"
     | "handicap_approved"
+    | "handicap_adjusted"
     | "pairings_updated"
     | "tee_times_assigned"
     | "scores_submitted"
+    | "score_corrected"
     | "results_finalized"
+    | "course_updated"
+    | "course_ratings_updated"
+    | "staff_permission_changed"
+    | "account_security_changed"
+    | "clubhouse_updated"
     | "general";
   title: string;
   summary?: string;

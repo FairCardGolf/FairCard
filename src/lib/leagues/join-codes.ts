@@ -40,7 +40,11 @@ export function normalizeJoinCode(raw: string): string {
 }
 
 export function isValidJoinCode(code: string): boolean {
-  return /^[A-Z]{3}[0-9]{4}$/.test(normalizeJoinCode(code));
+  const normalized = normalizeJoinCode(code);
+  // New league format L###### plus legacy AAA#### for backward compatibility
+  return (
+    /^L[0-9]{6}$/.test(normalized) || /^[A-Z]{3}[0-9]{4}$/.test(normalized)
+  );
 }
 
 export function isValidCourseCodePrefix(prefix: string): boolean {

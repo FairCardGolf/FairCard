@@ -137,15 +137,49 @@ export function TournamentForm({
   mode,
   courseName,
   tournament,
+  configuredTees = [],
+  competitionDefaults,
 }: {
   mode: "create" | "edit";
   courseName: string;
   tournament?: Tournament;
+  configuredTees?: Array<{ id: string; name: string }>;
+  competitionDefaults?: {
+    tee_interval_minutes: number;
+    default_group_size: number;
+    default_start_time: string;
+    default_holes: 9 | 18;
+    start_style: FormState["start_style"];
+    pairing_mode: FormState["pairing_mode"];
+    scoring_basis: FormState["scoring_basis"];
+    handicap_allowance_pct: number;
+    default_tee_name?: string | null;
+  };
 }) {
   const router = useRouter();
-  const [form, setForm] = useState<FormState>(
-    tournament ? tournamentToForm(tournament) : emptyForm()
-  );
+  const teeChoices =
+    configuredTees.length > 0
+      ? configuredTees.map((t) => t.name)
+      : ["championship", "blue", "white", "gold", "red", "forward"];
+  const [form, setForm] = useState<FormState>(() => {
+    if (tournament) return tournamentToForm(tournament);
+    const base = emptyForm();
+    if (!competitionDefaults) return base;
+    return {
+      ...base,
+      tee_interval_minutes: competitionDefaults.tee_interval_minutes,
+      default_group_size: competitionDefaults.default_group_size,
+      first_tee_time: competitionDefaults.default_start_time,
+      holes: competitionDefaults.default_holes,
+      start_style: competitionDefaults.start_style,
+      pairing_mode: competitionDefaults.pairing_mode,
+      scoring_basis: competitionDefaults.scoring_basis,
+      handicap_allowance_pct: competitionDefaults.handicap_allowance_pct,
+      tee_selection: (competitionDefaults.default_tee_name ||
+        teeChoices[0] ||
+        "white") as FormState["tee_selection"],
+    };
+  });
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -393,13 +427,17 @@ export function TournamentForm({
                 )
               }
             >
-              <option value="championship">Championship</option>
-              <option value="blue">Blue</option>
-              <option value="white">White</option>
-              <option value="gold">Gold</option>
-              <option value="red">Red</option>
-              <option value="forward">Forward</option>
+              {teeChoices.map((tee) => (
+                <option key={tee} value={tee}>
+                  {tee.charAt(0).toUpperCase() + tee.slice(1)}
+                </option>
+              ))}
             </select>
+            <span className="mt-1 block text-xs font-normal text-slate-500">
+              {configuredTees.length > 0
+                ? "Loaded from clubhouse course configuration."
+                : "Configure tee boxes in Settings to replace these defaults."}
+            </span>
           </label>
         </div>
         <p className="text-xs text-slate-500">

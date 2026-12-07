@@ -4,10 +4,9 @@ import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase";
 import { resolveClubhouseForManager } from "@/lib/clubhouse/resolve";
 import { recordClubhouseActivity } from "@/lib/clubhouse/activity";
 import {
-  buildJoinCodeCandidate,
-  suggestCourseCodePrefix,
-} from "@/lib/leagues/join-codes";
-import { getManagerCourseCodePrefix } from "@/lib/leagues/store";
+  allocateUniqueJoinCode,
+  buildTournamentJoinCodeCandidate,
+} from "@/lib/join-codes";
 import { defaultHoleSetup } from "@/lib/scoring/hole-setup";
 import type {
   Tournament,
@@ -131,31 +130,6 @@ function inferStatus(input: TournamentInput): TournamentStatus {
   if (input.start_date > today) return "upcoming";
   if (input.end_date && input.end_date < today) return "completed";
   return input.status;
-}
-
-async function allocateUniqueTournamentJoinCode(
-  prefix: string
-): Promise<string> {
-  const supabase = requireSupabase();
-  for (let attempt = 0; attempt < 40; attempt += 1) {
-    const candidate = buildJoinCodeCandidate(prefix);
-    const [{ data: leagueHit }, { data: tournamentHit }] = await Promise.all([
-      supabase
-        .from("leagues")
-        .select("id")
-        .ilike("join_code", candidate)
-        .limit(1),
-      supabase
-        .from("tournaments")
-        .select("id")
-        .ilike("join_code", candidate)
-        .limit(1),
-    ]);
-    if ((leagueHit?.length ?? 0) === 0 && (tournamentHit?.length ?? 0) === 0) {
-      return candidate;
-    }
-  }
-  throw new Error("Could not generate a unique tournament join code.");
 }
 
 export function isTournamentDatabaseConfigured() {
@@ -321,67 +295,60 @@ export async function createTournamentForManager(
 ): Promise<Tournament> {
   const supabase = requireSupabase();
   const clubhouse = await resolveClubhouseForManager(session);
-  const prefix =
-    (await getManagerCourseCodePrefix(session)) ||
-    suggestCourseCodePrefix(session.course_name);
   const status = inferStatus(input);
   const now = new Date().toISOString();
+  const provisionalId = randomUUID();
+  const join_code = await allocateUniqueJoinCode({
+    codeType: "tournament",
+    ownerTable: "tournaments",
+    ownerId: provisionalId,
+    buildCandidate: buildTournamentJoinCodeCandidate,
+  });
 
-  let tournamentRow: Record<string, unknown> | null = null;
-  let lastError: unknown = null;
-  for (let attempt = 0; attempt < 40; attempt += 1) {
-    const join_code = await allocateUniqueTournamentJoinCode(prefix);
-    const insertRow: Record<string, unknown> = {
-      manager_id: session.id,
-      course_name: session.course_name,
-      name: input.name,
-      description: input.description,
-      status,
-      start_date: input.start_date,
-      end_date: input.end_date,
-      rounds_count: input.rounds_count,
-      max_golfers: input.max_golfers,
-      holes: input.holes,
-      course_side: input.course_side,
-      tee_selection: input.tee_selection,
-      competition_type: input.competition_type,
-      team_size: input.team_size,
-      tournament_format: input.tournament_format,
-      scoring_basis: input.scoring_basis,
-      handicap_allowance_pct: input.handicap_allowance_pct,
-      start_style: input.start_style,
-      first_tee_time: input.first_tee_time,
-      tee_interval_minutes: input.tee_interval_minutes,
-      default_group_size: input.default_group_size,
-      starting_hole: input.starting_hole,
-      pairing_mode: input.pairing_mode,
-      skins_enabled: input.skins_enabled,
-      closest_to_pin_enabled: input.closest_to_pin_enabled,
-      longest_drive_enabled: input.longest_drive_enabled,
-      flights_enabled: input.flights_enabled,
-      payouts_enabled: input.payouts_enabled,
-      join_code,
-      created_at: now,
-      updated_at: now,
-    };
-    if (clubhouse?.id) insertRow.clubhouse_id = clubhouse.id;
+  const insertRow: Record<string, unknown> = {
+    id: provisionalId,
+    manager_id: session.id,
+    course_name: session.course_name,
+    name: input.name,
+    description: input.description,
+    status,
+    start_date: input.start_date,
+    end_date: input.end_date,
+    rounds_count: input.rounds_count,
+    max_golfers: input.max_golfers,
+    holes: input.holes,
+    course_side: input.course_side,
+    tee_selection: input.tee_selection,
+    competition_type: input.competition_type,
+    team_size: input.team_size,
+    tournament_format: input.tournament_format,
+    scoring_basis: input.scoring_basis,
+    handicap_allowance_pct: input.handicap_allowance_pct,
+    start_style: input.start_style,
+    first_tee_time: input.first_tee_time,
+    tee_interval_minutes: input.tee_interval_minutes,
+    default_group_size: input.default_group_size,
+    starting_hole: input.starting_hole,
+    pairing_mode: input.pairing_mode,
+    skins_enabled: input.skins_enabled,
+    closest_to_pin_enabled: input.closest_to_pin_enabled,
+    longest_drive_enabled: input.longest_drive_enabled,
+    flights_enabled: input.flights_enabled,
+    payouts_enabled: input.payouts_enabled,
+    join_code,
+    created_at: now,
+    updated_at: now,
+  };
+  if (clubhouse?.id) insertRow.clubhouse_id = clubhouse.id;
 
-    const { data, error } = await supabase
-      .from("tournaments")
-      .insert(insertRow)
-      .select("*")
-      .single();
+  const { data: tournamentRow, error: createError } = await supabase
+    .from("tournaments")
+    .insert(insertRow)
+    .select("*")
+    .single();
 
-    if (!error && data) {
-      tournamentRow = data as Record<string, unknown>;
-      break;
-    }
-    lastError = error;
-    if (error?.code !== "23505") break;
-  }
-
-  if (!tournamentRow) {
-    console.error("createTournament:", lastError);
+  if (createError || !tournamentRow) {
+    console.error("createTournament:", createError);
     throw new Error("Could not create the tournament.");
   }
 
@@ -432,7 +399,7 @@ export async function createTournamentForManager(
 
   if (clubhouse) {
     await recordClubhouseActivity(clubhouse.id, {
-      activityType: "general",
+      activityType: "tournament_created",
       title: `Tournament created: ${input.name}`,
       summary: `${input.rounds_count}-round ${input.tournament_format.replace(/_/g, " ")}`,
       href: `/dashboard/tournaments/${tournamentRow.id}`,
@@ -631,10 +598,12 @@ export async function regenerateTournamentJoinCode(
   }
 
   const clubhouse = await resolveClubhouseForManager(session);
-  const prefix =
-    (await getManagerCourseCodePrefix(session)) ||
-    suggestCourseCodePrefix(session.course_name);
-  const code = await allocateUniqueTournamentJoinCode(prefix);
+  const code = await allocateUniqueJoinCode({
+    codeType: "tournament",
+    ownerTable: "tournaments",
+    ownerId: tournamentId,
+    buildCandidate: buildTournamentJoinCodeCandidate,
+  });
   const supabase = requireSupabase();
 
   let query = supabase

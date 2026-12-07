@@ -5,7 +5,6 @@ import {
   SCORING_BASES,
   SCORING_FORMATS,
   START_STYLES,
-  TEE_OPTIONS,
   WEEKDAYS,
   type LeagueInput,
 } from "@/lib/leagues/types";
@@ -77,7 +76,12 @@ export function validateLeagueInput(
     fieldErrors.course_side = "Choose front nine, back nine, or full course.";
   }
 
-  if (!raw.tee_selection || !TEE_OPTIONS.includes(raw.tee_selection)) {
+  if (
+    !raw.tee_selection ||
+    typeof raw.tee_selection !== "string" ||
+    !raw.tee_selection.trim() ||
+    raw.tee_selection.trim().length > 40
+  ) {
     fieldErrors.tee_selection = "Choose a tee.";
   }
 

@@ -139,15 +139,52 @@ export function LeagueForm({
   mode,
   courseName,
   league,
+  configuredTees = [],
+  competitionDefaults,
 }: {
   mode: "create" | "edit";
   courseName: string;
   league?: League;
+  configuredTees?: Array<{ id: string; name: string }>;
+  competitionDefaults?: {
+    tee_interval_minutes: number;
+    default_group_size: number;
+    default_start_time: string;
+    default_holes: 9 | 18;
+    start_style: LeagueInput["start_style"];
+    pairing_mode: LeagueInput["pairing_mode"];
+    scoring_basis: "gross" | "net" | "combined";
+    handicap_allowance_pct: number;
+    default_tee_name?: string | null;
+  };
 }) {
   const router = useRouter();
-  const [form, setForm] = useState<FormState>(() =>
-    league ? fromLeague(league) : defaults(new Date().getFullYear())
-  );
+  const teeChoices =
+    configuredTees.length > 0
+      ? configuredTees.map((t) => t.name)
+      : [...TEE_OPTIONS];
+  const [form, setForm] = useState<FormState>(() => {
+    if (league) return fromLeague(league);
+    const base = defaults(new Date().getFullYear());
+    if (!competitionDefaults) return base;
+    return {
+      ...base,
+      tee_interval_minutes: competitionDefaults.tee_interval_minutes,
+      default_group_size: competitionDefaults.default_group_size,
+      default_start_time: competitionDefaults.default_start_time,
+      holes: competitionDefaults.default_holes,
+      start_style: competitionDefaults.start_style,
+      pairing_mode: competitionDefaults.pairing_mode,
+      scoring_basis:
+        competitionDefaults.scoring_basis === "combined"
+          ? "net"
+          : competitionDefaults.scoring_basis,
+      handicap_allowance_pct: competitionDefaults.handicap_allowance_pct,
+      tee_selection: (competitionDefaults.default_tee_name ||
+        teeChoices[0] ||
+        "white") as LeagueInput["tee_selection"],
+    };
+  });
   const [overrides, setOverrides] = useState<Override[]>(() =>
     (league?.events ?? []).map((e) => ({
       week_number: e.week_number,
@@ -492,12 +529,23 @@ export function LeagueForm({
                 )
               }
             >
-              {TEE_OPTIONS.map((tee) => (
+              {teeChoices.map((tee) => (
                 <option key={tee} value={tee}>
-                  {tee.charAt(0).toUpperCase() + tee.slice(1)} tees
+                  {configuredTees.length > 0
+                    ? tee
+                    : `${tee.charAt(0).toUpperCase() + tee.slice(1)} tees`}
                 </option>
               ))}
             </select>
+            {configuredTees.length > 0 ? (
+              <p className="mt-1 text-xs text-slate-500">
+                Loaded from clubhouse course configuration.
+              </p>
+            ) : (
+              <p className="mt-1 text-xs text-slate-500">
+                Configure tee boxes in Settings to replace these defaults.
+              </p>
+            )}
           </div>
         </div>
       </section>

@@ -89,6 +89,7 @@ After `setup.sql`, run these migrations in Supabase **SQL Editor** (same FairCar
 5. `supabase/migrations/20260407_manager_tournaments.sql` — tournaments, rounds, registrations, teams, divisions, pairings, handicap snapshots, results, finalizations
 6. `supabase/migrations/20260408_tournament_scoring.sql` — hole setup, scorecards, hole scores, match fixtures, score audits, course rating/slope/par columns
 7. `supabase/migrations/20260409_tournament_score_processing.sql` — links eligible scorecards to `golf_rounds`, FairCard differential columns, flight handicap bands
+8. `supabase/migrations/20260410_clubhouse_settings_course_codes.sql` — permanent clubhouse join codes, issued-code registry, course layouts/tees/ratings, staff invitations, defaults, notification preferences
 
 Copy each file → paste into SQL Editor → **Run**. Run the entire script with nothing highlighted. Validate new migrations on a test database before production.
 

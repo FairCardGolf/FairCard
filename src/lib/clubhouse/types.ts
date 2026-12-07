@@ -15,6 +15,7 @@ export type Clubhouse = {
 export type Golfer = {
   id: string;
   faircard_player_id: string;
+  player_code: string | null;
   email: string | null;
   first_name: string;
   last_name: string;

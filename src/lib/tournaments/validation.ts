@@ -6,7 +6,6 @@ import {
   PAIRING_MODES,
   SCORING_BASES,
   START_STYLES,
-  TEE_OPTIONS,
   TOURNAMENT_FORMATS,
   type TournamentInput,
   type TournamentRoundInput,
@@ -70,8 +69,8 @@ export function validateTournamentInput(
     fieldErrors.course_side = "Choose a course configuration.";
   }
 
-  const tee_selection = input.tee_selection ?? "white";
-  if (!TEE_OPTIONS.includes(tee_selection)) {
+  const tee_selection = String(input.tee_selection ?? "white").trim();
+  if (!tee_selection || tee_selection.length > 40) {
     fieldErrors.tee_selection = "Choose a tee.";
   }
 

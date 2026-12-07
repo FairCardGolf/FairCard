@@ -19,6 +19,7 @@ function mapGolfer(row: Record<string, unknown>): Golfer {
   return {
     id: String(row.id),
     faircard_player_id: String(row.faircard_player_id),
+    player_code: row.player_code ? String(row.player_code) : null,
     email: row.email == null ? null : String(row.email),
     first_name: String(row.first_name),
     last_name: String(row.last_name),
@@ -40,6 +41,16 @@ function allocatePlayerId(): string {
   const bytes = randomBytes(8);
   let out = "FC";
   for (let i = 0; i < 8; i += 1) {
+    out += alphabet[bytes[i]! % alphabet.length];
+  }
+  return out;
+}
+
+function allocatePlayerCode(): string {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes = randomBytes(6);
+  let out = "";
+  for (let i = 0; i < 6; i += 1) {
     out += alphabet[bytes[i]! % alphabet.length];
   }
   return out;
@@ -79,10 +90,12 @@ export async function findOrCreateGolfer(input: {
   const now = new Date().toISOString();
   for (let attempt = 0; attempt < 20; attempt += 1) {
     const faircardPlayerId = allocatePlayerId();
+    const playerCode = allocatePlayerCode();
     const { data, error } = await supabase
       .from("golfers")
       .insert({
         faircard_player_id: faircardPlayerId,
+        player_code: playerCode,
         email: input.email?.trim().toLowerCase() || null,
         first_name: input.firstName.trim(),
         last_name: input.lastName.trim(),
@@ -96,7 +109,21 @@ export async function findOrCreateGolfer(input: {
       .select("*")
       .single();
 
-    if (!error && data) return mapGolfer(data as Record<string, unknown>);
+    if (!error && data) {
+      // Best-effort register in global join-code registry
+      try {
+        const { registerIssuedJoinCode } = await import("@/lib/join-codes");
+        await registerIssuedJoinCode({
+          code: playerCode,
+          codeType: "player",
+          ownerTable: "golfers",
+          ownerId: String(data.id),
+        });
+      } catch {
+        // Registry may not exist until migration is applied
+      }
+      return mapGolfer(data as Record<string, unknown>);
+    }
     if (error?.code === "23505") {
       if (input.email) {
         const raced = await findGolferByEmail(input.email);

@@ -50,7 +50,8 @@ export const TEE_OPTIONS = [
   "red",
   "forward",
 ] as const;
-export type TeeSelection = (typeof TEE_OPTIONS)[number];
+/** Built-in fallbacks plus clubhouse-configured tee names. */
+export type TeeSelection = (typeof TEE_OPTIONS)[number] | (string & {});
 
 export const EVENT_STATUSES = [
   "scheduled",

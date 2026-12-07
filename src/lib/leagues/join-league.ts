@@ -22,7 +22,9 @@ export async function findLeagueByJoinCode(rawCode: string) {
   }
   const code = normalizeJoinCode(rawCode);
   if (!isValidJoinCode(code)) {
-    throw new Error("Enter a valid 7-character league join code.");
+    throw new Error(
+      "Enter a valid league join code (L + 6 digits, or a legacy AAA#### code)."
+    );
   }
 
   const supabase = getSupabaseAdmin();

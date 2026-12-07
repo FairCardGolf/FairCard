@@ -1,10 +1,11 @@
 import { randomUUID } from "crypto";
 import type { ManagerSession } from "@/lib/session";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase";
+import { suggestCourseCodePrefix } from "@/lib/leagues/join-codes";
 import {
-  buildJoinCodeCandidate,
-  suggestCourseCodePrefix,
-} from "@/lib/leagues/join-codes";
+  allocateUniqueJoinCode,
+  buildLeagueJoinCodeCandidate,
+} from "@/lib/join-codes";
 import {
   computeEndDateFromWeeks,
   generateWeeklySchedule,
@@ -157,38 +158,12 @@ export async function updateManagerCourseCodePrefix(
   return normalized;
 }
 
-async function allocateUniqueJoinCode(
-  prefix: string,
-  excludeLeagueId?: string
-): Promise<string> {
-  const supabase = requireSupabase();
-  for (let attempt = 0; attempt < 40; attempt += 1) {
-    const candidate = buildJoinCodeCandidate(prefix);
-    let query = supabase
-      .from("leagues")
-      .select("id")
-      .ilike("join_code", candidate)
-      .limit(1);
-    if (excludeLeagueId) {
-      query = query.neq("id", excludeLeagueId);
-    }
-    const { data, error } = await query;
-    if (error) {
-      console.error("allocateUniqueJoinCode lookup:", error);
-      throw new Error("Could not verify join code uniqueness.");
-    }
-    if (!data || data.length === 0) return candidate;
-  }
-  throw new Error("Could not generate a unique league join code. Try again.");
-}
-
 /** Backfill missing join codes without changing other league fields. */
 export async function ensureLeagueJoinCodesForManager(
   session: ManagerSession
 ): Promise<void> {
   if (!isSupabaseConfigured()) return;
   const supabase = requireSupabase();
-  const prefix = await getManagerCourseCodePrefix(session);
   const { data } = await supabase
     .from("leagues")
     .select("id, join_code")
@@ -196,7 +171,12 @@ export async function ensureLeagueJoinCodesForManager(
 
   for (const row of data ?? []) {
     if (row.join_code) continue;
-    const code = await allocateUniqueJoinCode(prefix, String(row.id));
+    const code = await allocateUniqueJoinCode({
+      codeType: "league",
+      ownerTable: "leagues",
+      ownerId: String(row.id),
+      buildCandidate: buildLeagueJoinCodeCandidate,
+    });
     await supabase
       .from("leagues")
       .update({ join_code: code })
@@ -212,8 +192,17 @@ export async function regenerateLeagueJoinCode(
 ): Promise<string> {
   const league = await getLeagueForManager(session, leagueId);
   if (!league) throw new Error("League not found.");
-  const prefix = await getManagerCourseCodePrefix(session);
-  const code = await allocateUniqueJoinCode(prefix, leagueId);
+  if (league.status === "archived" || league.archived_at) {
+    throw new Error(
+      "Archived leagues cannot regenerate join codes until reopened."
+    );
+  }
+  const code = await allocateUniqueJoinCode({
+    codeType: "league",
+    ownerTable: "leagues",
+    ownerId: leagueId,
+    buildCandidate: buildLeagueJoinCodeCandidate,
+  });
   const supabase = requireSupabase();
   const { error } = await supabase
     .from("leagues")
@@ -442,62 +431,57 @@ export async function createLeagueForManager(
       input.recurring_day,
       input.scheduled_weeks
     );
-  const prefix = await getManagerCourseCodePrefix(session);
   const { resolveClubhouseForManager } = await import("@/lib/clubhouse/resolve");
   const clubhouse = await resolveClubhouseForManager(session);
 
-  let leagueRow: Record<string, unknown> | null = null;
-  let lastError: unknown = null;
-  for (let attempt = 0; attempt < 40; attempt += 1) {
-    const join_code = await allocateUniqueJoinCode(prefix);
-    const insertRow: Record<string, unknown> = {
-      manager_id: session.id,
-      course_name: session.course_name,
-      name: input.name,
-      description: input.description,
-      season_year: input.season_year,
-      status,
-      start_date: input.start_date,
-      end_date,
-      scheduled_weeks: input.scheduled_weeks,
-      recurring_day: input.recurring_day,
-      default_start_time: input.default_start_time,
-      holes: input.holes,
-      course_side: input.course_side,
-      tee_selection: input.tee_selection,
-      competition_type: input.competition_type,
-      scoring_format: input.scoring_format,
-      scoring_basis: input.scoring_basis,
-      handicap_allowance_pct: input.handicap_allowance_pct,
-      skins_enabled: input.skins_enabled,
-      start_style: input.start_style,
-      pairing_mode: input.pairing_mode,
-      default_group_size: input.default_group_size,
-      join_code,
-      tee_interval_minutes: input.tee_interval_minutes,
-      players_per_team: input.players_per_team,
-      groups_count_override: input.groups_count_override,
-      starting_hole: input.starting_hole,
-    };
-    if (clubhouse?.id) insertRow.clubhouse_id = clubhouse.id;
+  const provisionalId = randomUUID();
+  const join_code = await allocateUniqueJoinCode({
+    codeType: "league",
+    ownerTable: "leagues",
+    ownerId: provisionalId,
+    buildCandidate: buildLeagueJoinCodeCandidate,
+  });
 
-    const { data, error } = await supabase
-      .from("leagues")
-      .insert(insertRow)
-      .select("*")
-      .single();
+  const insertRow: Record<string, unknown> = {
+    id: provisionalId,
+    manager_id: session.id,
+    course_name: session.course_name,
+    name: input.name,
+    description: input.description,
+    season_year: input.season_year,
+    status,
+    start_date: input.start_date,
+    end_date,
+    scheduled_weeks: input.scheduled_weeks,
+    recurring_day: input.recurring_day,
+    default_start_time: input.default_start_time,
+    holes: input.holes,
+    course_side: input.course_side,
+    tee_selection: input.tee_selection,
+    competition_type: input.competition_type,
+    scoring_format: input.scoring_format,
+    scoring_basis: input.scoring_basis,
+    handicap_allowance_pct: input.handicap_allowance_pct,
+    skins_enabled: input.skins_enabled,
+    start_style: input.start_style,
+    pairing_mode: input.pairing_mode,
+    default_group_size: input.default_group_size,
+    join_code,
+    tee_interval_minutes: input.tee_interval_minutes,
+    players_per_team: input.players_per_team,
+    groups_count_override: input.groups_count_override,
+    starting_hole: input.starting_hole,
+  };
+  if (clubhouse?.id) insertRow.clubhouse_id = clubhouse.id;
 
-    if (!error && data) {
-      leagueRow = data as Record<string, unknown>;
-      break;
-    }
-    lastError = error;
-    // Retry only on unique join_code collisions
-    if (error?.code !== "23505") break;
-  }
+  const { data: leagueRow, error: createError } = await supabase
+    .from("leagues")
+    .insert(insertRow)
+    .select("*")
+    .single();
 
-  if (!leagueRow) {
-    console.error("createLeague:", lastError);
+  if (createError || !leagueRow) {
+    console.error("createLeague:", createError);
     throw new Error("Could not create the league.");
   }
 
