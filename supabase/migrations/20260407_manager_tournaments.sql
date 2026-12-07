@@ -1,9 +1,12 @@
--- FairCard Manager Hub — tournaments
+-- FairCard Manager Hub - tournaments
 -- Non-destructive, safe to re-run. Does not delete managers, leagues, golfers, or join codes.
 -- Keeps RLS enabled. Grants minimum privileges to service_role only.
 -- Does not grant anon or authenticated.
 -- Tournament join codes use the same AAA#### shape as leagues and must be unique per table;
 -- application allocation also checks both tables for global uniqueness.
+--
+-- Unique requirements are enforced with CREATE UNIQUE INDEX IF NOT EXISTS (not inline
+-- UNIQUE table constraints) so the script remains idempotent if tables already exist.
 
 BEGIN;
 
@@ -95,7 +98,7 @@ create index if not exists tournaments_start_date_idx
   on public.tournaments (start_date);
 
 -- ---------------------------------------------------------------------------
--- Rounds (standalone — not weekly league nights)
+-- Rounds (standalone - not weekly league nights)
 -- ---------------------------------------------------------------------------
 create table if not exists public.tournament_rounds (
   id uuid primary key default gen_random_uuid(),
@@ -120,9 +123,11 @@ create table if not exists public.tournament_rounds (
     ),
   groups_count_override integer
     check (groups_count_override is null or groups_count_override between 1 and 200),
-  notes text not null default '',
-  unique (tournament_id, round_number)
+  notes text not null default ''
 );
+
+create unique index if not exists tournament_rounds_tournament_round_uidx
+  on public.tournament_rounds (tournament_id, round_number);
 
 create index if not exists tournament_rounds_tournament_id_idx
   on public.tournament_rounds (tournament_id);
@@ -154,7 +159,7 @@ create unique index if not exists tournament_divisions_tournament_name_uidx
   on public.tournament_divisions (tournament_id, lower(name));
 
 -- ---------------------------------------------------------------------------
--- Registrations (permanent golfer ID — no duplicate accounts)
+-- Registrations (permanent golfer ID - no duplicate accounts)
 -- ---------------------------------------------------------------------------
 create table if not exists public.tournament_registrations (
   id uuid primary key default gen_random_uuid(),
@@ -172,9 +177,11 @@ create table if not exists public.tournament_registrations (
   course_handicap numeric(5,1),
   playing_handicap numeric(5,1),
   handicap_locked boolean not null default false,
-  handicap_locked_at timestamptz,
-  unique (tournament_id, golfer_id)
+  handicap_locked_at timestamptz
 );
+
+create unique index if not exists tournament_registrations_tournament_golfer_uidx
+  on public.tournament_registrations (tournament_id, golfer_id);
 
 create index if not exists tournament_registrations_tournament_id_idx
   on public.tournament_registrations (tournament_id);
@@ -197,9 +204,11 @@ create table if not exists public.tournament_handicap_snapshots (
   allowance_pct integer,
   tee_selection text,
   locked_at timestamptz not null default now(),
-  locked_by_manager_id uuid references public.managers (id) on delete set null,
-  unique (tournament_id, golfer_id)
+  locked_by_manager_id uuid references public.managers (id) on delete set null
 );
+
+create unique index if not exists tournament_handicap_snapshots_tournament_golfer_uidx
+  on public.tournament_handicap_snapshots (tournament_id, golfer_id);
 
 -- ---------------------------------------------------------------------------
 -- Pairings per round
@@ -216,9 +225,11 @@ create table if not exists public.tournament_pairings (
   label text,
   status text not null default 'draft'
     check (status in ('draft', 'published')),
-  published_at timestamptz,
-  unique (tournament_round_id, group_number)
+  published_at timestamptz
 );
+
+create unique index if not exists tournament_pairings_round_group_uidx
+  on public.tournament_pairings (tournament_round_id, group_number);
 
 create index if not exists tournament_pairings_round_id_idx
   on public.tournament_pairings (tournament_round_id);
@@ -252,9 +263,13 @@ create table if not exists public.tournament_results (
   total_score numeric(8,2),
   points numeric(8,2),
   status text not null default 'provisional'
-    check (status in ('provisional', 'final')),
-  unique (tournament_id, golfer_id)
+    check (status in ('provisional', 'final'))
 );
+
+-- One result row per golfer when golfer_id is present (NULLs allowed for team-only stubs)
+create unique index if not exists tournament_results_tournament_golfer_uidx
+  on public.tournament_results (tournament_id, golfer_id)
+  where golfer_id is not null;
 
 create table if not exists public.tournament_finalizations (
   id uuid primary key default gen_random_uuid(),
@@ -264,9 +279,11 @@ create table if not exists public.tournament_finalizations (
   finalized_at timestamptz not null default now(),
   status text not null default 'completed'
     check (status in ('completed', 'reversed')),
-  notes text not null default '',
-  unique (tournament_id)
+  notes text not null default ''
 );
+
+create unique index if not exists tournament_finalizations_tournament_uidx
+  on public.tournament_finalizations (tournament_id);
 
 -- Dedicated timestamp helper (does not replace shared functions)
 do $$
@@ -289,46 +306,62 @@ $$;
 
 do $$
 begin
-  if not exists (
-    select 1 from pg_trigger
-    where tgname = 'tournaments_set_updated_at'
-      and tgrelid = 'public.tournaments'::regclass
-  ) then
+  if to_regclass('public.tournaments') is not null
+     and not exists (
+       select 1 from pg_trigger
+       where tgname = 'tournaments_set_updated_at'
+         and tgrelid = 'public.tournaments'::regclass
+     ) then
     create trigger tournaments_set_updated_at
       before update on public.tournaments
       for each row
       execute function public.faircard_tournaments_set_updated_at();
   end if;
 
-  if not exists (
-    select 1 from pg_trigger
-    where tgname = 'tournament_rounds_set_updated_at'
-      and tgrelid = 'public.tournament_rounds'::regclass
-  ) then
+  if to_regclass('public.tournament_rounds') is not null
+     and not exists (
+       select 1 from pg_trigger
+       where tgname = 'tournament_rounds_set_updated_at'
+         and tgrelid = 'public.tournament_rounds'::regclass
+     ) then
     create trigger tournament_rounds_set_updated_at
       before update on public.tournament_rounds
       for each row
       execute function public.faircard_tournaments_set_updated_at();
   end if;
 
-  if not exists (
-    select 1 from pg_trigger
-    where tgname = 'tournament_registrations_set_updated_at'
-      and tgrelid = 'public.tournament_registrations'::regclass
-  ) then
+  if to_regclass('public.tournament_registrations') is not null
+     and not exists (
+       select 1 from pg_trigger
+       where tgname = 'tournament_registrations_set_updated_at'
+         and tgrelid = 'public.tournament_registrations'::regclass
+     ) then
     create trigger tournament_registrations_set_updated_at
       before update on public.tournament_registrations
       for each row
       execute function public.faircard_tournaments_set_updated_at();
   end if;
 
-  if not exists (
-    select 1 from pg_trigger
-    where tgname = 'tournament_pairings_set_updated_at'
-      and tgrelid = 'public.tournament_pairings'::regclass
-  ) then
+  if to_regclass('public.tournament_pairings') is not null
+     and not exists (
+       select 1 from pg_trigger
+       where tgname = 'tournament_pairings_set_updated_at'
+         and tgrelid = 'public.tournament_pairings'::regclass
+     ) then
     create trigger tournament_pairings_set_updated_at
       before update on public.tournament_pairings
+      for each row
+      execute function public.faircard_tournaments_set_updated_at();
+  end if;
+
+  if to_regclass('public.tournament_results') is not null
+     and not exists (
+       select 1 from pg_trigger
+       where tgname = 'tournament_results_set_updated_at'
+         and tgrelid = 'public.tournament_results'::regclass
+     ) then
+    create trigger tournament_results_set_updated_at
+      before update on public.tournament_results
       for each row
       execute function public.faircard_tournaments_set_updated_at();
   end if;
