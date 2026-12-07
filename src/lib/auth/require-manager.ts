@@ -6,6 +6,7 @@ import {
   roleHasCapability,
   type ClubhouseCapability,
 } from "@/lib/auth/capabilities";
+import { staffCapabilityMigrationMessage } from "@/lib/auth/db-security";
 import type { ManagerSession } from "@/lib/session";
 import { resolveClubhouseForManager } from "@/lib/clubhouse/resolve";
 import { getSupabaseAdmin } from "@/lib/supabase";
@@ -96,14 +97,12 @@ export async function requireClubhouseCapability(
         error.message ?? ""
       );
     if (missingFn) {
-      // Server matrix already enforced above. DB RPC is required for full
-      // defense-in-depth — operators must apply 20260413_staff_role_enforcement.sql.
+      // Server matrix already enforced above. DB RPC remains required —
+      // do not bypass; operators must apply 20260413_staff_role_enforcement.sql.
       console.error(
         "assert_clubhouse_capability missing — apply migration 20260413_staff_role_enforcement.sql"
       );
-      throw new Error(
-        "Staff permission checks are not configured in the database yet. Apply the latest security migration."
-      );
+      throw new Error(staffCapabilityMigrationMessage());
     }
     if (
       error.code === "42501" ||

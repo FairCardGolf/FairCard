@@ -351,7 +351,13 @@ export function StandingsPageClient({
         {new Date(bundle.summary.generatedAt).toLocaleString()}
       </p>
       {tvMessage ? (
-        <p className="mt-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 print:hidden">
+        <p
+          className={`mt-2 rounded-xl border px-3 py-2 text-sm print:hidden ${
+            tvPath
+              ? "border-slate-200 bg-slate-50 text-slate-700"
+              : "border-amber-200 bg-amber-50 text-amber-950"
+          }`}
+        >
           {tvMessage}{" "}
           {tvPath ? (
             <a

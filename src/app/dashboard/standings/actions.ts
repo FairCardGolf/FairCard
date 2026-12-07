@@ -6,6 +6,12 @@ import {
   requireVerifiedManager,
 } from "@/lib/auth/require-manager";
 import {
+  isStaffCapabilityRpcAvailable,
+  isStandingsDisplayTokensTableAvailable,
+  staffCapabilityMigrationMessage,
+  standingsTvMigrationMessage,
+} from "@/lib/auth/db-security";
+import {
   createStandingsDisplayToken,
   revokeStandingsDisplayToken,
 } from "@/lib/standings/tv-tokens";
@@ -25,11 +31,35 @@ export async function createTvDisplayLinkAction(input: {
 }): Promise<StandingsActionResult> {
   try {
     const session = await requireVerifiedManager();
+
+    // Clear, ordered migration guidance before permission/token work.
+    if (!(await isStaffCapabilityRpcAvailable())) {
+      return { ok: false, message: staffCapabilityMigrationMessage() };
+    }
+    if (!(await isStandingsDisplayTokensTableAvailable())) {
+      return { ok: false, message: standingsTvMigrationMessage() };
+    }
+
     if (input.competitionType === "league_week") {
       await requireClubhouseCapability(session, "leagues.manage");
     } else {
       await requireClubhouseCapability(session, "tournaments.manage");
     }
+
+    if (input.competitionType === "league_week") {
+      if (!input.leagueId || !input.leagueEventId) {
+        return {
+          ok: false,
+          message: "Select a league and week before opening TV Display.",
+        };
+      }
+    } else if (!input.tournamentId) {
+      return {
+        ok: false,
+        message: "Select a tournament before opening TV Display.",
+      };
+    }
+
     const created = await createStandingsDisplayToken(session, input);
     revalidatePath("/dashboard/standings");
     return {
@@ -54,6 +84,9 @@ export async function revokeTvDisplayLinkAction(
 ): Promise<StandingsActionResult> {
   try {
     const session = await requireVerifiedManager();
+    if (!(await isStaffCapabilityRpcAvailable())) {
+      return { ok: false, message: staffCapabilityMigrationMessage() };
+    }
     await requireClubhouseCapability(session, "clubhouse.settings");
     await revokeStandingsDisplayToken(session, tokenId);
     revalidatePath("/dashboard/standings");

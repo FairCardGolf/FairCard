@@ -53,6 +53,13 @@ export async function createStandingsDisplayToken(
     }
     const league = await getLeagueForManager(session, input.leagueId);
     if (!league) throw new Error("League not found.");
+    // Permanent clubhouse UUID only — never authorize by name.
+    if (
+      !league.clubhouse_id ||
+      String(league.clubhouse_id) !== String(clubhouse.id)
+    ) {
+      throw new Error("You are not authorized for this league.");
+    }
     if (!(league.events ?? []).some((e) => e.id === input.leagueEventId)) {
       throw new Error("League week not found.");
     }
@@ -65,6 +72,12 @@ export async function createStandingsDisplayToken(
       input.tournamentId
     );
     if (!tournament) throw new Error("Tournament not found.");
+    if (
+      !tournament.clubhouse_id ||
+      String(tournament.clubhouse_id) !== String(clubhouse.id)
+    ) {
+      throw new Error("You are not authorized for this tournament.");
+    }
   }
 
   const token = randomBytes(32).toString("base64url");
@@ -95,7 +108,7 @@ export async function createStandingsDisplayToken(
   if (error) {
     if (error.code === "42P01") {
       throw new Error(
-        "TV display tokens require migration 20260414_standings_display_tokens.sql."
+        "TV display tokens are not configured yet. In Supabase SQL Editor, run 20260414_standings_display_tokens.sql after 20260413_staff_role_enforcement.sql."
       );
     }
     throw new Error("Could not create TV display link.");
