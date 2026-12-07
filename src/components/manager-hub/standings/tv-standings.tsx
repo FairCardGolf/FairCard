@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Image from "next/image";
 import { Flag } from "lucide-react";
+import { BrandLogo } from "@/components/brand-logo";
 import type {
   TvBoard,
   TvColumnKey,
@@ -501,15 +501,11 @@ export function TvStandingsClient({
               {badge}
             </span>
           )}
-          <span className="hidden h-8 w-px bg-white/30 sm:block" />
-          <Image
-            src="/images/faircard-logo.png"
-            alt="FairCard"
-            width={160}
-            height={44}
-            unoptimized
-            className="h-7 w-auto brightness-0 invert sm:h-8"
+          <span className="hidden h-8 w-px bg-white/30 sm:block" aria-hidden />
+          <BrandLogo
+            variant="onDark"
             priority
+            className="h-8 w-auto sm:h-9 lg:h-10"
           />
         </div>
       </header>
