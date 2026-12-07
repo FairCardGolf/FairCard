@@ -552,15 +552,20 @@ export function LeagueDetail({ league }: { league: League }) {
       ) : null}
 
       {tab === "standings" ? (
-        <PlaceholderTab
-          title="League standings"
-          body="Standings will update as scores are entered. Format rules from this league’s settings will apply later."
-          nextSteps={[
-            "Rank individuals or teams",
-            "Show movement between weeks",
-            "Export standings for the clubhouse",
-          ]}
-        />
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h2 className="text-lg font-bold text-slate-900">League standings</h2>
+          <p className="mt-2 text-sm text-slate-600">
+            Weekly boards and exports live on the shared Standings page. Season
+            place-points are not configured yet — weekly ranks use entered
+            scorecards and the FairCard scoring engine only.
+          </p>
+          <a
+            href={`/dashboard/standings?tab=leagues&league=${league.id}`}
+            className="mt-4 inline-flex h-10 items-center rounded-full bg-fairway px-4 text-sm font-semibold text-white hover:brightness-105"
+          >
+            Open Standings
+          </a>
+        </section>
       ) : null}
 
       {tab === "results" ? (
