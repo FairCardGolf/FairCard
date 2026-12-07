@@ -7,15 +7,27 @@ import {
   type ClubhouseCapability,
 } from "@/lib/auth/capabilities";
 import { staffCapabilityMigrationMessage } from "@/lib/auth/db-security";
+import { managerNeedsTermsAcceptance } from "@/lib/legal/service";
 import type { ManagerSession } from "@/lib/session";
 import { resolveClubhouseForManager } from "@/lib/clubhouse/resolve";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
+export type RequireVerifiedManagerOptions = {
+  /**
+   * Skip active-Terms gate (only for the legal acceptance action itself).
+   * Hub mutations default to enforcing acceptance when Terms are active.
+   */
+  skipTermsGate?: boolean;
+};
+
 /**
  * Authenticated + email-verified manager session for Hub operations.
  * Unverified accounts cannot access protected pages or database mutations.
+ * When an active Terms version exists, acceptance is required unless skipped.
  */
-export async function requireVerifiedManager(): Promise<ManagerSession> {
+export async function requireVerifiedManager(
+  options: RequireVerifiedManagerOptions = {}
+): Promise<ManagerSession> {
   const session = await getSession();
   if (!session) {
     throw new Error("Sign in required.");
@@ -25,6 +37,13 @@ export async function requireVerifiedManager(): Promise<ManagerSession> {
     throw new Error(
       "Verify your email before accessing Manager Hub. Check your inbox for the activation link."
     );
+  }
+  if (!options.skipTermsGate) {
+    if (await managerNeedsTermsAcceptance(session.id)) {
+      throw new Error(
+        "Accept the current FairCard Terms and Conditions before using Manager Hub."
+      );
+    }
   }
   return session;
 }

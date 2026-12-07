@@ -11,6 +11,10 @@ import {
   getPrimaryCourseLayout,
   listStaff,
 } from "@/lib/settings/store";
+import {
+  getManagerLegalStatus,
+  syncDraftLegalDocuments,
+} from "@/lib/legal/service";
 
 export const instant = false;
 
@@ -20,6 +24,8 @@ export default async function SettingsPage() {
   const session = await getSession();
   if (!session) redirect("/login");
 
+  await syncDraftLegalDocuments();
+
   const [
     clubhouseBundle,
     course,
@@ -28,6 +34,7 @@ export default async function SettingsPage() {
     account,
     notifications,
     activity,
+    legalStatus,
   ] = await Promise.all([
     getClubhouseSettingsBundle(session),
     getPrimaryCourseLayout(session).catch(() => null),
@@ -70,6 +77,17 @@ export default async function SettingsPage() {
       staff_invitations: true,
     })),
     listRecentActivityForManager(session, 40).catch(() => []),
+    getManagerLegalStatus(session.id).catch(() => ({
+      termsStatus: "draft" as const,
+      privacyStatus: "draft" as const,
+      activeTermsVersion: null,
+      activePrivacyVersion: null,
+      draftTermsVersion: "1.0",
+      draftPrivacyVersion: "1.0",
+      termsAccepted: false,
+      privacyAccepted: false,
+      termsAcceptedAt: null,
+    })),
   ]);
 
   return (
@@ -92,6 +110,7 @@ export default async function SettingsPage() {
         notifications={notifications}
         activity={activity}
         emailDeliveryReady={Boolean(process.env.RESEND_API_KEY)}
+        legalStatus={legalStatus}
       />
     </Suspense>
   );

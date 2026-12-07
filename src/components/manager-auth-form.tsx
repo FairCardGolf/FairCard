@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
@@ -239,6 +240,28 @@ export function ManagerAuthForm() {
                 aria-invalid={Boolean(fieldErrors.course_name)}
               />
             </Field>
+
+            <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-600">
+              After email verification you must accept the{" "}
+              <Link
+                href="/terms"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-fairway-dark underline-offset-2 hover:underline"
+              >
+                Terms and Conditions
+              </Link>{" "}
+              before Manager Hub access. Review the{" "}
+              <Link
+                href="/privacy"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-fairway-dark underline-offset-2 hover:underline"
+              >
+                Privacy Policy
+              </Link>
+              . This is not marketing consent.
+            </p>
           </>
         ) : null}
 

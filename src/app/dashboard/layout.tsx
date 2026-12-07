@@ -1,16 +1,15 @@
 import { redirect } from "next/navigation";
-import { HubShell } from "@/components/manager-hub/hub-shell";
 import { clearSessionCookie, getSession } from "@/lib/auth";
 import { isManagerEmailVerified } from "@/lib/auth/email-verification";
-import { displayManagerName } from "@/lib/manager-display";
-import {
-  countUnreadNotifications,
-  listNotificationsForManager,
-} from "@/lib/clubhouse/notifications";
 
 export const instant = false;
 
-export default async function DashboardLayout({
+/**
+ * Auth + email verification for all /dashboard routes.
+ * Terms acceptance is enforced in the (hub) route group only so
+ * /dashboard/legal/accept remains reachable.
+ */
+export default async function DashboardRootLayout({
   children,
 }: {
   children: React.ReactNode;
@@ -31,20 +30,5 @@ export default async function DashboardLayout({
     );
   }
 
-  const displayName = displayManagerName(session.username);
-  const [notifications, unreadCount] = await Promise.all([
-    listNotificationsForManager(session, 20),
-    countUnreadNotifications(session),
-  ]);
-
-  return (
-    <HubShell
-      displayName={displayName}
-      courseName={session.course_name}
-      notifications={notifications}
-      unreadCount={unreadCount}
-    >
-      {children}
-    </HubShell>
-  );
+  return children;
 }

@@ -40,6 +40,7 @@ import {
   US_TIMEZONES,
 } from "@/lib/settings/types";
 import type { ClubhouseActivityItem } from "@/lib/clubhouse/types";
+import type { ManagerLegalStatusView } from "@/lib/legal/types";
 
 const TABS = [
   { id: "clubhouse", label: "Clubhouse" },
@@ -50,6 +51,7 @@ const TABS = [
   { id: "account", label: "My Account" },
   { id: "notifications", label: "Notifications" },
   { id: "security", label: "Security" },
+  { id: "legal", label: "Legal" },
 ] as const;
 
 type TabId = (typeof TABS)[number]["id"];
@@ -105,6 +107,7 @@ export function ClubhouseSettings({
   notifications,
   activity,
   emailDeliveryReady,
+  legalStatus,
 }: {
   profile: ClubhouseProfile;
   suggestedPrefix: string;
@@ -117,6 +120,7 @@ export function ClubhouseSettings({
   notifications: NotificationPreferences;
   activity: ClubhouseActivityItem[];
   emailDeliveryReady: boolean;
+  legalStatus: ManagerLegalStatusView;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -289,6 +293,8 @@ export function ClubhouseSettings({
       {tab === "security" ? (
         <SecuritySection activity={activity} />
       ) : null}
+
+      {tab === "legal" ? <LegalSection status={legalStatus} /> : null}
     </div>
   );
 }
@@ -1457,5 +1463,121 @@ function SecuritySection({ activity }: { activity: ClubhouseActivityItem[] }) {
         </ul>
       )}
     </Card>
+  );
+}
+
+function LegalSection({ status }: { status: ManagerLegalStatusView }) {
+  const termsVersion =
+    status.activeTermsVersion ?? status.draftTermsVersion ?? "1.0";
+  const privacyVersion =
+    status.activePrivacyVersion ?? status.draftPrivacyVersion ?? "1.0";
+
+  return (
+    <div className="space-y-4">
+      <Card
+        title="Legal documents"
+        body="Public drafts are available for review. Manager Hub acceptance is required only after FairCard activates Terms."
+      >
+        <ul className="space-y-3 text-sm">
+          <li className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 px-4 py-3">
+            <div>
+              <p className="font-semibold text-slate-900">
+                Terms and Conditions
+              </p>
+              <p className="text-slate-600">
+                Version {termsVersion}
+                {status.termsStatus === "draft"
+                  ? " · draft (not binding)"
+                  : status.termsStatus === "active"
+                    ? " · active"
+                    : ""}
+              </p>
+            </div>
+            <a
+              href="/terms"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-fairway-dark underline-offset-2 hover:underline"
+            >
+              View Terms
+            </a>
+          </li>
+          <li className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 px-4 py-3">
+            <div>
+              <p className="font-semibold text-slate-900">Privacy Policy</p>
+              <p className="text-slate-600">
+                Version {privacyVersion}
+                {status.privacyStatus === "draft"
+                  ? " · draft (not binding)"
+                  : status.privacyStatus === "active"
+                    ? " · active"
+                    : ""}
+              </p>
+            </div>
+            <a
+              href="/privacy"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-fairway-dark underline-offset-2 hover:underline"
+            >
+              View Privacy Policy
+            </a>
+          </li>
+        </ul>
+      </Card>
+
+      <Card
+        title="Your acceptance record"
+        body="Acceptance is stored server-side with version and content hash. Historical records are never overwritten."
+      >
+        {status.activeTermsVersion ? (
+          status.termsAccepted ? (
+            <dl className="grid gap-3 text-sm sm:grid-cols-2">
+              <div>
+                <dt className="font-semibold text-slate-800">
+                  Accepted Terms version
+                </dt>
+                <dd className="text-slate-700">{status.activeTermsVersion}</dd>
+              </div>
+              <div>
+                <dt className="font-semibold text-slate-800">Accepted at (UTC)</dt>
+                <dd className="text-slate-700">
+                  {status.termsAcceptedAt
+                    ? new Date(status.termsAcceptedAt).toISOString()
+                    : "Recorded"}
+                </dd>
+              </div>
+            </dl>
+          ) : (
+            <p className="text-sm text-amber-900">
+              Active Terms version {status.activeTermsVersion} requires
+              acceptance. Complete the acceptance screen before using Manager
+              Hub.
+            </p>
+          )
+        ) : (
+          <p className="text-sm text-slate-600">
+            No active Terms version yet. Drafts are for owner review and do not
+            block Hub access until activated.
+          </p>
+        )}
+      </Card>
+
+      <Card
+        title="Contact and privacy requests"
+        body="Questions about Terms, Privacy, data access, correction, or account deletion."
+      >
+        <p className="text-sm text-slate-700">
+          Email{" "}
+          <a
+            href="mailto:admin@faircardgolf.com"
+            className="font-semibold text-fairway-dark underline-offset-2 hover:underline"
+          >
+            admin@faircardgolf.com
+          </a>
+          . Acceptance of Terms is not marketing consent.
+        </p>
+      </Card>
+    </div>
   );
 }

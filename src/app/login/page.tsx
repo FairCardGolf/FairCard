@@ -57,8 +57,35 @@ export default async function LoginPage() {
           <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
             <ManagerAuthForm />
           </Suspense>
+          <p className="mt-6 text-center text-xs leading-relaxed text-muted-foreground">
+            By creating an account you will be asked to accept the{" "}
+            <Link href="/terms" className="font-medium text-fairway-dark underline">
+              Terms and Conditions
+            </Link>{" "}
+            after email verification. Read our{" "}
+            <Link href="/privacy" className="font-medium text-fairway-dark underline">
+              Privacy Policy
+            </Link>
+            .
+          </p>
         </div>
       </main>
+      <footer className="border-t border-border bg-white py-4 text-center text-xs text-muted-foreground">
+        <Link href="/terms" className="hover:text-fairway-dark hover:underline">
+          Terms
+        </Link>
+        <span className="mx-2">·</span>
+        <Link href="/privacy" className="hover:text-fairway-dark hover:underline">
+          Privacy
+        </Link>
+        <span className="mx-2">·</span>
+        <a
+          href="mailto:admin@faircardgolf.com"
+          className="hover:text-fairway-dark hover:underline"
+        >
+          admin@faircardgolf.com
+        </a>
+      </footer>
     </div>
   );
 }

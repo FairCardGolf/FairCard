@@ -74,6 +74,10 @@ SESSION_SECRET=your_long_random_string
 
 Generate one with: `openssl rand -base64 32`
 
+### Legal pages (draft until you activate)
+
+Public drafts: `/terms` and `/privacy` (no login required). Footer, login/registration, and Manager Hub **Settings → Legal** link to both. Documents ship as **draft** in code and in migration `20260416`. They are not binding and do not gate Hub access until you activate them in Supabase (`status = 'active'`, `effective_at = now()`). After activation, verified managers must accept the active Terms version (checkbox + server-side acceptance record) before Hub pages or mutations work. TV displays and public result links do not require acceptance. Existing managers are never auto-marked as accepted.
+
 ### Manager Hub
 
 After login, managers land on `/dashboard` (Manager Hub) with sidebar navigation for Leagues, Tournaments, Players, Scoring, Standings, Results, Settings, and Live TV Standings. The dashboard shows live clubhouse statistics, leagues, handicap review, upcoming events, needs-attention items, recent activity, and notifications. Manager Hub access is free for authorized course managers — there is no paywall.
@@ -103,8 +107,9 @@ After `setup.sql`, run these migrations in Supabase **SQL Editor** (same FairCar
 11. `supabase/migrations/20260413_staff_role_enforcement.sql` — database capability functions (`assert_clubhouse_capability`) so readonly/staff roles are enforced in Postgres as well as server actions
 12. `supabase/migrations/20260414_standings_display_tokens.sql` — hashed, revocable clubhouse TV standings display tokens (no manager credentials on TVs)
 13. `supabase/migrations/20260415_permanent_competition_join_codes.sql` — database triggers that make league/tournament join codes immutable once issued (plus re-seed of `issued_join_codes`)
+14. `supabase/migrations/20260416_legal_documents_acceptance.sql` — versioned Terms/Privacy documents + append-only acceptance records (seeded as **draft**; activate only after you approve)
 
-Copy each file → paste into SQL Editor → **Run**. Run the entire script with nothing highlighted. Validate new migrations on a test database before production. Do not apply `20260411`–`20260415` in production until you approve them. Manager Hub mutations require `20260413` after deploy. TV Display links require `20260414`. Permanent competition join-code immutability requires `20260415`.
+Copy each file → paste into SQL Editor → **Run**. Run the entire script with nothing highlighted. Validate new migrations on a test database before production. Do not apply `20260411`–`20260416` in production until you approve them. Manager Hub mutations require `20260413` after deploy. TV Display links require `20260414`. Permanent competition join-code immutability requires `20260415`. Legal acceptance tables require `20260416` (drafts do not block Hub until you set `status = 'active'`).
 
 New manager accounts stay locked out of Manager Hub until they click the email verification link. Public signup remains available and free; no administrator approval is required. League and tournament authorization uses permanent clubhouse UUIDs only — course names never grant access.
 

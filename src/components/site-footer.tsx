@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { BrandLogo } from "@/components/brand-logo";
 
 export function SiteFooter() {
@@ -18,8 +19,23 @@ export function SiteFooter() {
               admin@faircardgolf.com
             </a>
           </p>
+          <p className="flex flex-wrap gap-x-3 gap-y-1">
+            <Link
+              href="/terms"
+              className="font-medium text-fairway-dark underline-offset-2 hover:underline"
+            >
+              Terms and Conditions
+            </Link>
+            <Link
+              href="/privacy"
+              className="font-medium text-fairway-dark underline-offset-2 hover:underline"
+            >
+              Privacy Policy
+            </Link>
+          </p>
           <p className="max-w-md">
-            Privacy: We only use your info to contact you about FairCard.
+            Privacy: We only use your info to contact you about FairCard and to
+            operate competition tools you authorize.
           </p>
         </div>
       </div>
