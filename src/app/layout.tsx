@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Outfit, Plus_Jakarta_Sans } from "next/font/google";
+import { Plus_Jakarta_Sans } from "next/font/google";
 import { AnalyticsBeacon } from "@/components/analytics-beacon";
 import "./globals.css";
 
@@ -9,19 +9,13 @@ const plusJakarta = Plus_Jakarta_Sans({
   display: "swap",
 });
 
-const outfit = Outfit({
-  variable: "--font-display",
-  subsets: ["latin"],
-  display: "swap",
-});
-
 const siteUrl = "https://faircardgolf.com";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: "FairCard | One App. Everything Golf.",
+  title: "FairCard | Golf League Management, Free for Courses",
   description:
-    "FairCard helps golf course managers run leagues and tournaments with live scoring, automatic standings, and easy score entry — free for golf courses, built for golfers.",
+    "FairCard helps golf course managers run leagues and tournaments with live scoring, automatic standings, and easy score entry — free for your course.",
   keywords: [
     "golf league management",
     "golf course software",
@@ -34,28 +28,28 @@ export const metadata: Metadata = {
     canonical: "/",
   },
   openGraph: {
-    title: "FairCard | One App. Everything Golf.",
+    title: "FairCard | Golf League Management, Free for Courses",
     description:
-      "Free for Golf Courses. Built for Golfers. Live scoring, leagues, and tournaments in one app.",
+      "Run better league nights without the spreadsheets. FairCard is free for golf courses.",
     url: siteUrl,
     siteName: "FairCard",
     locale: "en_US",
     type: "website",
     images: [
       {
-        url: "/images/cinematic-putting-green.jpg",
-        width: 1376,
-        height: 768,
-        alt: "Championship putting green at golden hour",
+        url: "/images/hero-golf.jpg",
+        width: 1800,
+        height: 1200,
+        alt: "Golf course fairway at golden hour",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "FairCard | One App. Everything Golf.",
+    title: "FairCard | Golf League Management, Free for Courses",
     description:
-      "Free for Golf Courses. Built for Golfers. Live scoring, leagues, and tournaments in one app.",
-    images: ["/images/cinematic-putting-green.jpg"],
+      "Run better league nights without the spreadsheets. FairCard is free for golf courses.",
+    images: ["/images/hero-golf.jpg"],
   },
   robots: {
     index: true,
@@ -68,10 +62,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html
-      lang="en"
-      className={`${plusJakarta.variable} ${outfit.variable} h-full`}
-    >
+    <html lang="en" className={`${plusJakarta.variable} h-full`}>
       <body className="flex min-h-full flex-col font-sans">
         {children}
         <AnalyticsBeacon />

@@ -1,10 +1,5 @@
-"use client";
-
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
 import { ArrowRight, BarChart3, Eye, ShieldCheck, Trophy, Users } from "lucide-react";
-import { BrandLogo } from "@/components/brand-logo";
-import { cn } from "@/lib/utils";
 
 const highlights = [
   {
@@ -30,76 +25,59 @@ const highlights = [
 ];
 
 export function Hero() {
-  const sectionRef = useRef<HTMLElement>(null);
-  const [revealed, setRevealed] = useState(false);
-
-  useEffect(() => {
-    const node = sectionRef.current;
-    if (!node) return;
-
-    // Reveal once the cinematic black handoff brings this section into view
-    // (or immediately when the intro is skipped / reduced-motion).
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setRevealed(true);
-          observer.disconnect();
-        }
-      },
-      { threshold: 0.28 }
-    );
-    observer.observe(node);
-
-    // Fallback if intro was omitted and section is already in view
-    const rect = node.getBoundingClientRect();
-    if (rect.top < window.innerHeight * 0.75) {
-      setRevealed(true);
-      observer.disconnect();
-    }
-
-    return () => observer.disconnect();
-  }, []);
-
   return (
-    <section id="top" ref={sectionRef} className="relative bg-white">
+    <section id="top" className="relative bg-white">
       <div className="relative overflow-hidden">
-        <div className="pointer-events-none absolute inset-0">
+        <div className="pointer-events-none absolute inset-y-0 right-0 hidden w-[68%] sm:block">
           <Image
-            src="/images/cinematic-putting-green.jpg"
+            src="/images/hero-golf.jpg"
+            alt="Misty golf course fairway"
+            fill
+            priority
+            className="object-cover object-[70%_center] opacity-90"
+            sizes="70vw"
+          />
+          <div className="hero-fade-mask absolute inset-0" />
+          <div className="absolute inset-0 bg-gradient-to-b from-white/40 via-transparent to-white/70" />
+        </div>
+
+        {/* Mobile: softer course wash behind content, text stays readable */}
+        <div className="pointer-events-none absolute inset-0 sm:hidden">
+          <Image
+            src="/images/hero-golf.jpg"
             alt=""
             fill
             priority
-            className="object-cover object-[50%_40%] opacity-[0.22] sm:opacity-30"
+            className="object-cover object-center opacity-25"
             sizes="100vw"
             aria-hidden
           />
-          <div className="absolute inset-0 bg-gradient-to-b from-black via-fairway-dark/95 to-[#0d1f1a]" />
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(109,163,103,0.28),transparent_55%)]" />
+          <div className="absolute inset-0 bg-gradient-to-b from-white via-white/92 to-white" />
         </div>
 
-        <div className="relative mx-auto flex min-h-[88svh] max-w-5xl flex-col items-center justify-center px-4 pb-20 pt-24 text-center sm:px-6 sm:pb-24 sm:pt-28">
-          <div
-            className={cn(
-              "flex flex-col items-center transition-all duration-1000 ease-out",
-              revealed
-                ? "translate-y-0 opacity-100"
-                : "translate-y-8 opacity-0"
-            )}
-          >
-            <BrandLogo
-              priority
-              className="h-10 w-auto brightness-0 invert sm:h-12 !mix-blend-normal"
-            />
+        <div className="hero-waves pointer-events-none absolute inset-0 opacity-70" />
 
-            <h1 className="font-display mt-10 text-balance text-4xl font-semibold leading-[1.05] tracking-tight text-white sm:text-5xl lg:text-6xl">
-              One App. Everything Golf.
+        <div className="relative mx-auto flex min-h-[72vh] max-w-6xl items-center px-4 pb-16 pt-10 sm:min-h-[78vh] sm:px-6 sm:pb-20 sm:pt-14">
+          <div className="relative z-10 max-w-xl rounded-2xl bg-white/85 p-1 backdrop-blur-[2px] sm:bg-transparent sm:p-0 sm:backdrop-blur-0">
+            <h1 className="animate-fade-up text-[2.35rem] font-bold leading-[1.08] tracking-tight sm:text-5xl lg:text-[3.4rem]">
+              <span className="block text-fairway-dark">
+                Run better league nights.
+              </span>
+              <span className="mt-1 block text-fairway">
+                Free for your course.
+              </span>
             </h1>
 
-            <p className="mt-5 max-w-xl text-pretty text-base leading-relaxed text-white/75 sm:text-lg">
-              Free for Golf Courses. Built for Golfers.
+            <p className="animate-fade-up-delay mt-5 max-w-md text-base leading-relaxed text-muted-foreground sm:text-lg">
+              FairCard is the simple way to manage leagues and scoring without
+              the spreadsheets.
             </p>
 
-            <div className="mt-10 flex flex-col items-center gap-4 sm:flex-row sm:gap-5">
+            <p className="animate-fade-up-delay mt-4 text-sm font-semibold text-fairway sm:text-base">
+              Free for courses.
+            </p>
+
+            <div className="animate-fade-up-delay-2 mt-8">
               <a
                 href="#contact"
                 className="cta-pill inline-flex h-12 items-center justify-center gap-2 rounded-full px-7 text-base font-semibold text-white transition hover:brightness-105"
@@ -109,12 +87,12 @@ export function Hero() {
               </a>
               <a
                 href="#how-it-works"
-                className="inline-flex items-center gap-2 text-sm text-white/70 transition hover:text-white"
+                className="mt-4 flex items-center gap-2 text-sm text-muted-foreground transition hover:text-fairway-dark"
               >
-                <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-white/30 text-white">
+                <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-border text-fairway">
                   <Eye className="h-3.5 w-3.5" aria-hidden />
                 </span>
-                See how FairCard works
+                See how FairCard works for your course
               </a>
             </div>
           </div>
@@ -129,16 +107,8 @@ export function Hero() {
               <li
                 key={item.title}
                 className={`flex gap-3 px-5 py-6 sm:px-6 ${
-                  index > 0
-                    ? "border-t border-border/70 sm:border-t-0 lg:border-l"
-                    : ""
-                } ${index === 1 ? "sm:border-l" : ""} ${
-                  index === 2 ? "sm:border-t lg:border-t-0" : ""
-                } ${
-                  index === 3
-                    ? "sm:border-t sm:border-l lg:border-t-0"
-                    : ""
-                }`}
+                  index > 0 ? "border-t border-border/70 sm:border-t-0 lg:border-l" : ""
+                } ${index === 1 ? "sm:border-l" : ""} ${index === 2 ? "sm:border-t lg:border-t-0" : ""} ${index === 3 ? "sm:border-t sm:border-l lg:border-t-0" : ""}`}
               >
                 <span className="mt-0.5 text-fairway">
                   <Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden />

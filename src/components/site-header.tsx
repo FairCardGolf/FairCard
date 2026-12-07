@@ -14,51 +14,27 @@ const links = [
 
 export function SiteHeader() {
   const [scrolled, setScrolled] = useState(false);
-  const [overDark, setOverDark] = useState(true);
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    const update = () => {
-      setScrolled(window.scrollY > 8);
-      const hero = document.getElementById("top");
-      if (!hero) {
-        setOverDark(false);
-        return;
-      }
-      const rect = hero.getBoundingClientRect();
-      // Stay on the dark hero treatment while the opening brand block fills the viewport
-      const stillInDarkHero =
-        rect.top < 80 && rect.top > -window.innerHeight * 0.62;
-      setOverDark(stillInDarkHero);
-    };
-    update();
-    window.addEventListener("scroll", update, { passive: true });
-    window.addEventListener("resize", update, { passive: true });
-    return () => {
-      window.removeEventListener("scroll", update);
-      window.removeEventListener("resize", update);
-    };
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
   return (
     <header
       className={cn(
         "sticky top-0 z-50 border-b transition-colors duration-300",
-        overDark
-          ? "border-transparent bg-black/25 backdrop-blur-md"
-          : scrolled
-            ? "border-border/70 bg-white/95 backdrop-blur-md shadow-[0_1px_0_rgba(26,60,52,0.04)]"
-            : "border-transparent bg-white/90 backdrop-blur-sm"
+        scrolled
+          ? "border-border/70 bg-white/95 backdrop-blur-md"
+          : "border-transparent bg-white"
       )}
     >
       <div className="mx-auto flex h-[4.25rem] max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
         <a href="#top" className="shrink-0" aria-label="FairCard home">
-          <BrandLogo
-            priority
-            className={cn(
-              overDark && "brightness-0 invert !mix-blend-normal"
-            )}
-          />
+          <BrandLogo priority />
         </a>
 
         <div className="hidden items-center gap-6 md:flex">
@@ -67,12 +43,7 @@ export function SiteHeader() {
               <a
                 key={link.href}
                 href={link.href}
-                className={cn(
-                  "text-[0.95rem] font-medium transition-colors",
-                  overDark
-                    ? "text-white/75 hover:text-white"
-                    : "text-fairway-dark/70 hover:text-fairway-dark"
-                )}
+                className="text-[0.95rem] font-medium text-fairway-dark/70 transition-colors hover:text-fairway-dark"
               >
                 {link.label}
               </a>
@@ -97,10 +68,7 @@ export function SiteHeader() {
           </a>
           <button
             type="button"
-            className={cn(
-              "inline-flex h-10 w-10 items-center justify-center rounded-lg",
-              overDark ? "text-white" : "text-fairway-dark"
-            )}
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-fairway-dark"
             aria-expanded={open}
             aria-controls="mobile-nav"
             aria-label={open ? "Close menu" : "Open menu"}
@@ -134,12 +102,7 @@ export function SiteHeader() {
       {open ? (
         <nav
           id="mobile-nav"
-          className={cn(
-            "border-t px-4 py-3 md:hidden",
-            overDark
-              ? "border-white/10 bg-black/90"
-              : "border-border bg-white"
-          )}
+          className="border-t border-border bg-white px-4 py-3 md:hidden"
           aria-label="Mobile"
         >
           <ul className="flex flex-col gap-1">
@@ -147,12 +110,7 @@ export function SiteHeader() {
               <li key={link.href}>
                 <a
                   href={link.href}
-                  className={cn(
-                    "block rounded-lg px-3 py-2.5 text-sm font-medium",
-                    overDark
-                      ? "text-white/85 hover:bg-white/10"
-                      : "text-fairway-dark/80 hover:bg-cream"
-                  )}
+                  className="block rounded-lg px-3 py-2.5 text-sm font-medium text-fairway-dark/80 hover:bg-cream"
                   onClick={() => setOpen(false)}
                 >
                   {link.label}

@@ -2,7 +2,7 @@
 
 One-page marketing website for **FairCard** — golf league and tournament management for **course managers and league organizers**. Domain: [faircardgolf.com](https://faircardgolf.com).
 
-The homepage opens with a scroll-controlled cinematic putting sequence (ball rolls into the cup as you scroll, then reveals the FairCard landing content). Visitors who prefer reduced motion, or who are on a low-power / data-saver connection, skip straight to the landing page. Below that, visitors learn how FairCard works, see features and pricing (free for courses), and request more info through a contact form.
+Visitors learn how FairCard works, see features and pricing (free for courses), and request more info through a contact form.
 
 ## What you’ll need
 

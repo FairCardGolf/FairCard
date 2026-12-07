@@ -19,7 +19,7 @@ export function BrandLogo({
       className={cn(
         // Multiply knocks out remaining white backdrop on light surfaces
         "h-8 w-auto mix-blend-multiply sm:h-9",
-        className,
+        className
       )}
     />
   );
