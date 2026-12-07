@@ -906,10 +906,10 @@ export async function requestManagerEmailChange(
     });
   }
 
-  // Expose token only via server logs when Resend is missing (dev), never in UI.
+  // Never log plaintext email-change tokens (even when Resend is off).
   if (!verificationPrepared) {
     console.info(
-      `[email-change] manager=${session.id} pending=${email} token=${token}`
+      "[email-change] pending email stored hashed; configure Resend to deliver verification mail"
     );
   }
 

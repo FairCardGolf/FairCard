@@ -92,8 +92,9 @@ After `setup.sql`, run these migrations in Supabase **SQL Editor** (same FairCar
 8. `supabase/migrations/20260410_clubhouse_settings_course_codes.sql` — permanent clubhouse join codes, issued-code registry, course layouts/tees/ratings, staff invitations, defaults, notification preferences
 9. `supabase/migrations/20260411_live_scoring.sql` — scorecard review statuses, append-only `score_corrections` audit, league scorecards/hole scores, competition result versions, finalized-correction permission flag
 10. `supabase/migrations/20260412_security_authz.sql` — manager email verification columns (existing accounts backfilled as verified), league/tournament `clubhouse_id` backfill from owning manager
+11. `supabase/migrations/20260413_staff_role_enforcement.sql` — database capability functions (`assert_clubhouse_capability`) so readonly/staff roles are enforced in Postgres as well as server actions
 
-Copy each file → paste into SQL Editor → **Run**. Run the entire script with nothing highlighted. Validate new migrations on a test database before production. Do not apply `20260411` or `20260412` in production until you approve them.
+Copy each file → paste into SQL Editor → **Run**. Run the entire script with nothing highlighted. Validate new migrations on a test database before production. Do not apply `20260411`–`20260413` in production until you approve them. Manager Hub mutations require `20260413` after deploy.
 
 New manager accounts stay locked out of Manager Hub until they click the email verification link. Public signup remains available and free; no administrator approval is required. League and tournament authorization uses permanent clubhouse UUIDs only — course names never grant access.
 

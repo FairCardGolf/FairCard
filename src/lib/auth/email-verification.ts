@@ -193,16 +193,18 @@ export async function isManagerEmailVerified(managerId: string): Promise<boolean
     .select("email_verified_at")
     .eq("id", managerId)
     .maybeSingle();
-  // Pre-migration environments: column may not exist yet — preserve access.
-  if (
-    error &&
-    (error.code === "42703" ||
-      /email_verified_at/i.test(error.message ?? ""))
-  ) {
-    return true;
-  }
+  // Fail closed: missing verification columns must not unlock Manager Hub.
   if (error) {
-    console.error("isManagerEmailVerified:", error);
+    if (
+      error.code === "42703" ||
+      /email_verified_at|column .* does not exist/i.test(error.message ?? "")
+    ) {
+      console.error(
+        "isManagerEmailVerified: email_verified_at unavailable — apply migration 20260412_security_authz.sql"
+      );
+      return false;
+    }
+    console.error("isManagerEmailVerified:", error.code ?? "error");
     return false;
   }
   return Boolean(data?.email_verified_at);

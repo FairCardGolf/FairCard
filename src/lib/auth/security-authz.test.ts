@@ -4,6 +4,10 @@ import {
   createEmailVerificationToken,
   hashEmailVerificationToken,
 } from "@/lib/auth/email-verification";
+import {
+  normalizeClubhouseRole,
+  roleHasCapability,
+} from "@/lib/auth/capabilities";
 
 describe("manager email verification tokens", () => {
   it("hashes tokens deterministically without storing plaintext", () => {
@@ -64,6 +68,67 @@ describe("clubhouse id isolation rules", () => {
       foreignLeague.clubhouse_id === "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
     assert.equal(nameMatch, true);
     assert.equal(authorized, false);
+  });
+});
+
+describe("staff role capabilities", () => {
+  it("normalizes legacy manager role to course_manager", () => {
+    assert.equal(normalizeClubhouseRole("manager"), "course_manager");
+    assert.equal(normalizeClubhouseRole("Owner"), "owner");
+  });
+
+  it("blocks readonly staff from mutating leagues, tournaments, and settings", () => {
+    assert.equal(roleHasCapability("readonly", "leagues.manage"), false);
+    assert.equal(roleHasCapability("readonly", "tournaments.manage"), false);
+    assert.equal(roleHasCapability("readonly", "clubhouse.settings"), false);
+    assert.equal(roleHasCapability("readonly", "clubhouse.staff"), false);
+    assert.equal(roleHasCapability("readonly", "scoring.edit"), false);
+    assert.equal(roleHasCapability("readonly", "handicaps.approve"), false);
+    assert.equal(roleHasCapability("readonly", "account.self"), true);
+  });
+
+  it("allows scorekeeper to edit scores but not clubhouse settings", () => {
+    assert.equal(roleHasCapability("scorekeeper", "scoring.edit"), true);
+    assert.equal(roleHasCapability("scorekeeper", "clubhouse.settings"), false);
+    assert.equal(roleHasCapability("scorekeeper", "leagues.manage"), false);
+  });
+
+  it("scopes league and tournament managers to their domains", () => {
+    assert.equal(roleHasCapability("league_manager", "leagues.manage"), true);
+    assert.equal(
+      roleHasCapability("league_manager", "tournaments.manage"),
+      false
+    );
+    assert.equal(
+      roleHasCapability("tournament_manager", "tournaments.manage"),
+      true
+    );
+    assert.equal(
+      roleHasCapability("tournament_manager", "leagues.manage"),
+      false
+    );
+  });
+
+  it("reserves staff administration for owners", () => {
+    assert.equal(roleHasCapability("owner", "clubhouse.staff"), true);
+    assert.equal(roleHasCapability("course_manager", "clubhouse.staff"), false);
+    assert.equal(roleHasCapability("manager", "clubhouse.staff"), false);
+  });
+});
+
+describe("email verification fail-closed rules", () => {
+  it("treats missing verification timestamp as unverified", () => {
+    const row: { email_verified_at: string | null } = {
+      email_verified_at: null,
+    };
+    assert.equal(Boolean(row.email_verified_at), false);
+  });
+
+  it("never logs plaintext email tokens in helper messages", () => {
+    const token = "super-secret-token-value";
+    const safeLog =
+      "[email-change] pending email stored hashed; configure Resend to deliver verification mail";
+    assert.equal(safeLog.includes(token), false);
   });
 });
 

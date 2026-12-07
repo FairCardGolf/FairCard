@@ -1,7 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireVerifiedManager } from "@/lib/auth/require-manager";
+import {
+  requireClubhouseCapability,
+  requireVerifiedManager,
+} from "@/lib/auth/require-manager";
 import { assertSameOriginMutation } from "@/lib/live-scoring/security";
 import {
   applyScoreCorrection,
@@ -19,8 +22,10 @@ export type ActionResult =
   | { ok: true; id?: string; correctionId?: string }
   | { ok: false; message: string };
 
-async function requireSession() {
-  return requireVerifiedManager();
+async function requireScoreEditor() {
+  const session = await requireVerifiedManager();
+  await requireClubhouseCapability(session, "scoring.edit");
+  return session;
 }
 
 function revalidateScoring(competitionType: LiveEventKind, competitionId: string) {
@@ -45,7 +50,7 @@ export async function saveLiveScoresAction(input: {
 }): Promise<ActionResult> {
   try {
     await assertSameOriginMutation();
-    const session = await requireSession();
+    const session = await requireScoreEditor();
     const result = await saveCompetitionScores(session, input);
     revalidateScoring(input.competitionType, input.competitionId);
     return { ok: true, id: result.scorecardId };
@@ -63,7 +68,7 @@ export async function applyScoreCorrectionAction(
 ): Promise<ActionResult> {
   try {
     await assertSameOriginMutation();
-    const session = await requireSession();
+    const session = await requireScoreEditor();
     const result = await applyScoreCorrection(session, input);
     revalidateScoring(input.competitionType, input.competitionId);
     return {
@@ -92,7 +97,7 @@ export async function setScorecardReviewAction(input: {
 }): Promise<ActionResult> {
   try {
     await assertSameOriginMutation();
-    const session = await requireSession();
+    const session = await requireScoreEditor();
     await setScorecardReviewStatus(session, input);
     revalidateScoring(input.competitionType, input.competitionId);
     return { ok: true, id: input.scorecardId };
@@ -113,7 +118,7 @@ export async function listCorrectionsAction(input: {
   scorecardId?: string;
 }) {
   try {
-    const session = await requireSession();
+    const session = await requireVerifiedManager();
     const rows = await listScoreCorrections(session, input);
     return { ok: true as const, rows };
   } catch (error) {

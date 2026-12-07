@@ -1,7 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireVerifiedManager } from "@/lib/auth/require-manager";
+import {
+  requireClubhouseCapability,
+  requireVerifiedManager,
+} from "@/lib/auth/require-manager";
 import {
   archiveLeagueForManager,
   createLeagueForManager,
@@ -27,8 +30,10 @@ export type ActionResult =
   | { ok: true; id?: string; joinCode?: string }
   | { ok: false; message: string; fieldErrors?: Record<string, string> };
 
-async function requireSession() {
-  return requireVerifiedManager();
+async function requireLeagueManager() {
+  const session = await requireVerifiedManager();
+  await requireClubhouseCapability(session, "leagues.manage");
+  return session;
 }
 
 function revalidateLeague(leagueId: string) {
@@ -41,7 +46,7 @@ export async function createLeagueAction(
   input: Partial<LeagueInput>
 ): Promise<ActionResult> {
   try {
-    const session = await requireSession();
+    const session = await requireLeagueManager();
     const validated = validateLeagueInput(input);
     if (!validated.ok) {
       return {
@@ -67,7 +72,7 @@ export async function updateLeagueAction(
   input: Partial<LeagueInput>
 ): Promise<ActionResult> {
   try {
-    const session = await requireSession();
+    const session = await requireLeagueManager();
     const validated = validateLeagueInput(input);
     if (!validated.ok) {
       return {
@@ -92,7 +97,7 @@ export async function duplicateLeagueAction(
   leagueId: string
 ): Promise<ActionResult> {
   try {
-    const session = await requireSession();
+    const session = await requireLeagueManager();
     const copy = await duplicateLeagueForManager(session, leagueId);
     revalidatePath("/dashboard/leagues");
     return { ok: true, id: copy.id, joinCode: copy.join_code };
@@ -111,7 +116,7 @@ export async function archiveLeagueAction(
   leagueId: string
 ): Promise<ActionResult> {
   try {
-    const session = await requireSession();
+    const session = await requireLeagueManager();
     await archiveLeagueForManager(session, leagueId);
     revalidateLeague(leagueId);
     return { ok: true, id: leagueId };
@@ -128,7 +133,7 @@ export async function regenerateJoinCodeAction(
   leagueId: string
 ): Promise<ActionResult> {
   try {
-    const session = await requireSession();
+    const session = await requireLeagueManager();
     const joinCode = await regenerateLeagueJoinCode(session, leagueId);
     revalidateLeague(leagueId);
     return { ok: true, id: leagueId, joinCode };
@@ -147,7 +152,8 @@ export async function updateCourseCodePrefixAction(
   prefix: string
 ): Promise<ActionResult> {
   try {
-    const session = await requireSession();
+    const session = await requireVerifiedManager();
+    await requireClubhouseCapability(session, "clubhouse.settings");
     const saved = await updateManagerCourseCodePrefix(session, prefix);
     revalidatePath("/dashboard/settings");
     revalidatePath("/dashboard/leagues");
@@ -178,7 +184,7 @@ export async function updateLeagueEventAction(
   }
 ): Promise<ActionResult> {
   try {
-    const session = await requireSession();
+    const session = await requireLeagueManager();
     await updateLeagueEventForManager(session, leagueId, eventId, patch);
     revalidatePath(`/dashboard/leagues/${leagueId}`);
     revalidatePath(
@@ -207,7 +213,7 @@ export async function generatePairingsAction(
   }
 ): Promise<ActionResult> {
   try {
-    const session = await requireSession();
+    const session = await requireLeagueManager();
     await generatePairingsForEvent(session, leagueId, eventId, options);
     revalidatePath(
       `/dashboard/leagues/${leagueId}/events/${eventId}/pairings`
@@ -237,7 +243,7 @@ export async function updatePairingGroupAction(
   }>
 ): Promise<ActionResult> {
   try {
-    const session = await requireSession();
+    const session = await requireLeagueManager();
     await updatePairingGroup(session, leagueId, eventId, pairingId, patch);
     revalidatePath(
       `/dashboard/leagues/${leagueId}/events/${eventId}/pairings`
@@ -257,7 +263,7 @@ export async function addPairingGroupAction(
   eventId: string
 ): Promise<ActionResult> {
   try {
-    const session = await requireSession();
+    const session = await requireLeagueManager();
     await addPairingGroup(session, leagueId, eventId);
     revalidatePath(
       `/dashboard/leagues/${leagueId}/events/${eventId}/pairings`
@@ -278,7 +284,7 @@ export async function removePairingGroupAction(
   pairingId: string
 ): Promise<ActionResult> {
   try {
-    const session = await requireSession();
+    const session = await requireLeagueManager();
     await removePairingGroup(session, leagueId, eventId, pairingId);
     revalidatePath(
       `/dashboard/leagues/${leagueId}/events/${eventId}/pairings`
@@ -304,7 +310,7 @@ export async function assignPairingPlayerAction(
   }
 ): Promise<ActionResult> {
   try {
-    const session = await requireSession();
+    const session = await requireLeagueManager();
     await assignPlayerToPairing(
       session,
       leagueId,
@@ -333,7 +339,7 @@ export async function removePairingPlayerAction(
   playerRowId: string
 ): Promise<ActionResult> {
   try {
-    const session = await requireSession();
+    const session = await requireLeagueManager();
     await removePlayerFromPairing(session, leagueId, eventId, playerRowId);
     revalidatePath(
       `/dashboard/leagues/${leagueId}/events/${eventId}/pairings`
@@ -356,7 +362,7 @@ export async function publishPairingsAction(
   publish: boolean
 ): Promise<ActionResult> {
   try {
-    const session = await requireSession();
+    const session = await requireLeagueManager();
     await setPairingsPublishState(session, leagueId, eventId, publish);
     revalidatePath(
       `/dashboard/leagues/${leagueId}/events/${eventId}/pairings`

@@ -1,7 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireVerifiedManager } from "@/lib/auth/require-manager";
+import {
+  requireClubhouseCapability,
+  requireVerifiedManager,
+} from "@/lib/auth/require-manager";
 import {
   archiveTournamentForManager,
   createTournamentForManager,
@@ -59,6 +62,18 @@ async function requireSession() {
   return requireVerifiedManager();
 }
 
+async function requireTournamentManager() {
+  const session = await requireVerifiedManager();
+  await requireClubhouseCapability(session, "tournaments.manage");
+  return session;
+}
+
+async function requireScoreEditor() {
+  const session = await requireVerifiedManager();
+  await requireClubhouseCapability(session, "scoring.edit");
+  return session;
+}
+
 function revalidateTournament(id: string) {
   revalidatePath("/dashboard/tournaments");
   revalidatePath(`/dashboard/tournaments/${id}`);
@@ -69,7 +84,7 @@ export async function createTournamentAction(
   input: Partial<TournamentInput>
 ): Promise<ActionResult> {
   try {
-    const session = await requireSession();
+    const session = await requireTournamentManager();
     const validated = validateTournamentInput(input);
     if (!validated.ok) {
       return {
@@ -100,7 +115,7 @@ export async function updateTournamentAction(
   input: Partial<TournamentInput>
 ): Promise<ActionResult> {
   try {
-    const session = await requireSession();
+    const session = await requireTournamentManager();
     const validated = validateTournamentInput(input);
     if (!validated.ok) {
       return {
@@ -127,7 +142,7 @@ export async function duplicateTournamentAction(
   tournamentId: string
 ): Promise<ActionResult> {
   try {
-    const session = await requireSession();
+    const session = await requireTournamentManager();
     const copy = await duplicateTournamentForManager(session, tournamentId);
     revalidateTournament(copy.id);
     return { ok: true, id: copy.id, joinCode: copy.join_code };
@@ -146,7 +161,7 @@ export async function archiveTournamentAction(
   tournamentId: string
 ): Promise<ActionResult> {
   try {
-    const session = await requireSession();
+    const session = await requireTournamentManager();
     await archiveTournamentForManager(session, tournamentId);
     revalidateTournament(tournamentId);
     return { ok: true, id: tournamentId };
@@ -165,7 +180,7 @@ export async function regenerateTournamentJoinCodeAction(
   tournamentId: string
 ): Promise<ActionResult> {
   try {
-    const session = await requireSession();
+    const session = await requireTournamentManager();
     const joinCode = await regenerateTournamentJoinCode(session, tournamentId);
     revalidateTournament(tournamentId);
     return { ok: true, id: tournamentId, joinCode };
@@ -204,7 +219,7 @@ export async function registerTournamentPlayerAction(
   golferId: string
 ): Promise<ActionResult> {
   try {
-    const session = await requireSession();
+    const session = await requireTournamentManager();
     await registerGolferForTournament(session, tournamentId, golferId);
     revalidateTournament(tournamentId);
     return { ok: true, id: tournamentId };
@@ -222,7 +237,7 @@ export async function withdrawTournamentPlayerAction(
   golferId: string
 ): Promise<ActionResult> {
   try {
-    const session = await requireSession();
+    const session = await requireTournamentManager();
     await withdrawGolferFromTournament(session, tournamentId, golferId);
     revalidateTournament(tournamentId);
     return { ok: true, id: tournamentId };
@@ -240,7 +255,7 @@ export async function createTournamentTeamAction(
   name: string
 ): Promise<ActionResult> {
   try {
-    const session = await requireSession();
+    const session = await requireTournamentManager();
     const team = await createTournamentTeam(session, tournamentId, name);
     revalidateTournament(tournamentId);
     return { ok: true, id: team.id };
@@ -259,7 +274,7 @@ export async function assignTournamentTeamAction(
   teamId: string | null
 ): Promise<ActionResult> {
   try {
-    const session = await requireSession();
+    const session = await requireTournamentManager();
     await assignGolferToTeam(session, tournamentId, golferId, teamId);
     revalidateTournament(tournamentId);
     return { ok: true, id: tournamentId };
@@ -277,7 +292,7 @@ export async function generateTournamentPairingsAction(
   roundId: string
 ): Promise<ActionResult> {
   try {
-    const session = await requireSession();
+    const session = await requireTournamentManager();
     await generateAutomaticPairings(session, tournamentId, roundId);
     revalidateTournament(tournamentId);
     return { ok: true, id: tournamentId };
@@ -297,7 +312,7 @@ export async function publishTournamentPairingsAction(
   roundId: string
 ): Promise<ActionResult> {
   try {
-    const session = await requireSession();
+    const session = await requireTournamentManager();
     await publishTournamentPairings(session, tournamentId, roundId);
     revalidateTournament(tournamentId);
     return { ok: true, id: tournamentId };
@@ -319,7 +334,7 @@ export async function updateTournamentPairingTeeTimeAction(
   startingHole?: number | null
 ): Promise<ActionResult> {
   try {
-    const session = await requireSession();
+    const session = await requireTournamentManager();
     await updatePairingTeeTime(
       session,
       tournamentId,
@@ -350,7 +365,7 @@ export async function saveTournamentScoresAction(
 ): Promise<ActionResult> {
   try {
     await assertSameOriginMutation();
-    const session = await requireSession();
+    const session = await requireScoreEditor();
     // Centralized scoring/correction backend (same path as Live Scoring).
     const result = await saveCompetitionScores(session, {
       competitionType: "tournament",
@@ -396,7 +411,7 @@ export async function saveTournamentCourseSetupAction(
   }
 ): Promise<ActionResult> {
   try {
-    const session = await requireSession();
+    const session = await requireTournamentManager();
     await saveTournamentCourseSetup(session, tournamentId, input);
     revalidateTournament(tournamentId);
     return { ok: true, id: tournamentId };
@@ -422,7 +437,7 @@ export async function createTournamentDivisionAction(
   }
 ): Promise<ActionResult> {
   try {
-    const session = await requireSession();
+    const session = await requireTournamentManager();
     const row = await createTournamentDivision(session, tournamentId, input);
     revalidateTournament(tournamentId);
     return { ok: true, id: row.id };
@@ -448,7 +463,7 @@ export async function updateTournamentDivisionAction(
   }
 ): Promise<ActionResult> {
   try {
-    const session = await requireSession();
+    const session = await requireTournamentManager();
     await updateTournamentDivision(
       session,
       tournamentId,
@@ -471,7 +486,7 @@ export async function deleteTournamentDivisionAction(
   divisionId: string
 ): Promise<ActionResult> {
   try {
-    const session = await requireSession();
+    const session = await requireTournamentManager();
     await deleteTournamentDivision(session, tournamentId, divisionId);
     revalidateTournament(tournamentId);
     return { ok: true, id: divisionId };
@@ -489,7 +504,7 @@ export async function createTournamentMatchAction(
   input: { roundId: string; playerAId: string; playerBId: string }
 ): Promise<ActionResult> {
   try {
-    const session = await requireSession();
+    const session = await requireTournamentManager();
     const match = await createTournamentMatch(
       session,
       tournamentId,
@@ -518,7 +533,7 @@ export async function scoreTournamentMatchAction(
   }
 ): Promise<ActionResult> {
   try {
-    const session = await requireSession();
+    const session = await requireScoreEditor();
     const result = await scoreTournamentMatch(
       session,
       tournamentId,
@@ -544,7 +559,7 @@ export async function processTournamentHandicapsAction(
   tournamentId: string
 ): Promise<ActionResult> {
   try {
-    const session = await requireSession();
+    const session = await requireTournamentManager();
     const result = await processEligibleTournamentHandicaps(
       session,
       tournamentId
@@ -571,7 +586,7 @@ export async function startTournamentAction(
   tournamentId: string
 ): Promise<ActionResult & { netReady?: boolean; lockedCount?: number }> {
   try {
-    const session = await requireSession();
+    const session = await requireTournamentManager();
     const result = await startTournamentForManager(session, tournamentId);
     revalidateTournament(tournamentId);
     return {
@@ -614,7 +629,7 @@ export async function finalizeTournamentAction(
   confirmation: string
 ): Promise<ActionResult> {
   try {
-    const session = await requireSession();
+    const session = await requireTournamentManager();
     const result = await finalizeTournamentForManager(
       session,
       tournamentId,

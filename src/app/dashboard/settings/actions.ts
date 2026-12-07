@@ -2,7 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { createSessionToken, setSessionCookie } from "@/lib/auth";
-import { requireVerifiedManager } from "@/lib/auth/require-manager";
+import {
+  requireAccountSelfPermission,
+  requireClubhouseCapability,
+  requireVerifiedManager,
+} from "@/lib/auth/require-manager";
 import {
   changeManagerPassword,
   confirmManagerEmailChange,
@@ -31,8 +35,22 @@ export type SettingsActionResult =
   | { ok: true; message?: string; code?: string; verificationPrepared?: boolean }
   | { ok: false; message: string };
 
-async function requireSession() {
-  return requireVerifiedManager();
+async function requireSettingsEditor() {
+  const session = await requireVerifiedManager();
+  await requireClubhouseCapability(session, "clubhouse.settings");
+  return session;
+}
+
+async function requireStaffAdmin() {
+  const session = await requireVerifiedManager();
+  await requireClubhouseCapability(session, "clubhouse.staff");
+  return session;
+}
+
+async function requireSelf() {
+  const session = await requireVerifiedManager();
+  await requireAccountSelfPermission(session);
+  return session;
 }
 
 function revalidateSettings() {
@@ -46,9 +64,8 @@ export async function updateClubhouseProfileAction(
   input: ClubhouseProfileInput
 ): Promise<SettingsActionResult> {
   try {
-    const session = await requireSession();
+    const session = await requireSettingsEditor();
     await updateClubhouseProfile(session, input);
-    // Refresh session course_name if renamed
     const token = await createSessionToken({
       ...session,
       course_name: input.name.trim(),
@@ -71,7 +88,7 @@ export async function issueClubhouseJoinCodeAction(
   prefix: string
 ): Promise<SettingsActionResult> {
   try {
-    const session = await requireSession();
+    const session = await requireSettingsEditor();
     const code = await issueClubhouseJoinCode(session, prefix);
     revalidateSettings();
     return {
@@ -98,7 +115,7 @@ export async function saveCourseConfigurationAction(input: {
   holes: CourseHoleRow[];
 }): Promise<SettingsActionResult> {
   try {
-    const session = await requireSession();
+    const session = await requireSettingsEditor();
     await saveCourseConfiguration(session, input);
     revalidateSettings();
     return { ok: true, message: "Course configuration saved." };
@@ -117,7 +134,7 @@ export async function saveCompetitionDefaultsAction(
   input: CompetitionDefaults
 ): Promise<SettingsActionResult> {
   try {
-    const session = await requireSession();
+    const session = await requireSettingsEditor();
     await saveCompetitionDefaults(session, input);
     revalidateSettings();
     return { ok: true, message: "Defaults saved for new competitions only." };
@@ -135,7 +152,7 @@ export async function inviteStaffAction(
   role: StaffRole
 ): Promise<SettingsActionResult> {
   try {
-    const session = await requireSession();
+    const session = await requireStaffAdmin();
     await inviteStaff(session, email, role);
     revalidateSettings();
     return {
@@ -157,7 +174,7 @@ export async function updateStaffRoleAction(
   role: StaffRole
 ): Promise<SettingsActionResult> {
   try {
-    const session = await requireSession();
+    const session = await requireStaffAdmin();
     await updateStaffRole(session, linkId, role);
     revalidateSettings();
     return { ok: true, message: "Staff role updated." };
@@ -174,7 +191,7 @@ export async function revokeStaffAction(
   linkId: string
 ): Promise<SettingsActionResult> {
   try {
-    const session = await requireSession();
+    const session = await requireStaffAdmin();
     await revokeStaff(session, linkId);
     revalidateSettings();
     return { ok: true, message: "Staff access revoked." };
@@ -193,7 +210,7 @@ export async function updateManagerProfileAction(input: {
   profileImageUrl?: string | null;
 }): Promise<SettingsActionResult> {
   try {
-    const session = await requireSession();
+    const session = await requireSelf();
     await updateManagerProfile(session, input);
     revalidateSettings();
     return { ok: true, message: "Profile saved." };
@@ -211,7 +228,7 @@ export async function requestEmailChangeAction(
   currentPassword: string
 ): Promise<SettingsActionResult> {
   try {
-    const session = await requireSession();
+    const session = await requireSelf();
     const result = await requestManagerEmailChange(
       session,
       newEmail,
@@ -240,7 +257,7 @@ export async function confirmEmailChangeAction(
   token: string
 ): Promise<SettingsActionResult> {
   try {
-    const session = await requireSession();
+    const session = await requireSelf();
     const updated = await confirmManagerEmailChange(session, token);
     const jwt = await createSessionToken(updated);
     await setSessionCookie(jwt);
@@ -262,7 +279,7 @@ export async function changePasswordAction(
   newPassword: string
 ): Promise<SettingsActionResult> {
   try {
-    const session = await requireSession();
+    const session = await requireSelf();
     await changeManagerPassword(session, currentPassword, newPassword);
     revalidateSettings();
     return { ok: true, message: "Password updated." };
@@ -279,7 +296,7 @@ export async function saveNotificationPreferencesAction(
   input: NotificationPreferences
 ): Promise<SettingsActionResult> {
   try {
-    const session = await requireSession();
+    const session = await requireSelf();
     await saveNotificationPreferences(session, input);
     revalidateSettings();
     return { ok: true, message: "Notification preferences saved." };
@@ -295,6 +312,6 @@ export async function saveNotificationPreferencesAction(
 }
 
 export async function reloadClubhouseSettingsAction() {
-  const session = await requireSession();
+  const session = await requireVerifiedManager();
   return getClubhouseSettingsBundle(session);
 }

@@ -1,16 +1,16 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireVerifiedManager } from "@/lib/auth/require-manager";
+import {
+  requireAccountSelfPermission,
+  requireClubhouseCapability,
+  requireVerifiedManager,
+} from "@/lib/auth/require-manager";
 import { approveMembershipHandicap } from "@/lib/clubhouse/handicaps";
 import {
   markAllNotificationsRead,
   markNotificationRead,
 } from "@/lib/clubhouse/notifications";
-
-async function requireSession() {
-  return requireVerifiedManager();
-}
 
 export async function approveHandicapAction(input: {
   membershipId: string;
@@ -18,7 +18,8 @@ export async function approveHandicapAction(input: {
   notes?: string;
 }): Promise<{ ok: true } | { ok: false; message: string }> {
   try {
-    const session = await requireSession();
+    const session = await requireVerifiedManager();
+    await requireClubhouseCapability(session, "handicaps.approve");
     await approveMembershipHandicap(session, {
       membershipId: input.membershipId,
       startingHandicapRaw: input.startingHandicap,
@@ -40,7 +41,8 @@ export async function markNotificationReadAction(
   notificationId: string
 ): Promise<{ ok: true } | { ok: false; message: string }> {
   try {
-    const session = await requireSession();
+    const session = await requireVerifiedManager();
+    await requireAccountSelfPermission(session);
     await markNotificationRead(session, notificationId);
     revalidatePath("/dashboard");
     return { ok: true };
@@ -59,7 +61,8 @@ export async function markAllNotificationsReadAction(): Promise<
   { ok: true } | { ok: false; message: string }
 > {
   try {
-    const session = await requireSession();
+    const session = await requireVerifiedManager();
+    await requireAccountSelfPermission(session);
     await markAllNotificationsRead(session);
     revalidatePath("/dashboard");
     return { ok: true };
