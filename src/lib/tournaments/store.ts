@@ -8,6 +8,7 @@ import {
   suggestCourseCodePrefix,
 } from "@/lib/leagues/join-codes";
 import { getManagerCourseCodePrefix } from "@/lib/leagues/store";
+import { defaultHoleSetup } from "@/lib/scoring/hole-setup";
 import type {
   Tournament,
   TournamentInput,
@@ -114,6 +115,12 @@ function mapTournament(
     archived_at: row.archived_at ? String(row.archived_at) : null,
     registered_golfers: registeredGolfers,
     scheduled_groups: scheduledGroups,
+    course_rating:
+      row.course_rating == null ? null : Number(row.course_rating),
+    slope_rating: row.slope_rating == null ? null : Number(row.slope_rating),
+    tee_par: row.tee_par == null ? null : Number(row.tee_par),
+    match_allow_ties:
+      row.match_allow_ties == null ? true : Boolean(row.match_allow_ties),
   };
 }
 
@@ -406,6 +413,21 @@ export async function createTournamentForManager(
       .eq("id", tournamentRow.id)
       .eq("course_name", session.course_name);
     throw new Error("Could not create tournament rounds.");
+  }
+
+  const holeRows = defaultHoleSetup(input.holes).map((h) => ({
+    id: randomUUID(),
+    tournament_id: tournamentRow!.id,
+    hole_number: h.hole_number,
+    par: h.par,
+    stroke_index: h.stroke_index,
+  }));
+  const { error: holesError } = await supabase
+    .from("tournament_holes")
+    .insert(holeRows);
+  if (holesError) {
+    // Table may not exist until 20260408 migration runs — tournament still usable for settings.
+    console.error("createTournament holes:", holesError);
   }
 
   if (clubhouse) {

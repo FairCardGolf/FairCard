@@ -1,3 +1,4 @@
+import { getFormatCompetitionDefaults } from "@/lib/scoring/format-defaults";
 import {
   COMPETITION_TYPES,
   COURSE_SIDES,
@@ -74,22 +75,36 @@ export function validateTournamentInput(
     fieldErrors.tee_selection = "Choose a tee.";
   }
 
-  const competition_type = input.competition_type ?? "individual";
-  if (!COMPETITION_TYPES.includes(competition_type)) {
-    fieldErrors.competition_type = "Choose individual or team.";
-  }
-
-  const team_size = Number(input.team_size ?? 2);
-  if (!Number.isInteger(team_size) || team_size < 1 || team_size > 4) {
-    fieldErrors.team_size = "Team size must be between 1 and 4.";
-  }
-
   const tournament_format = input.tournament_format ?? "stroke_play";
   if (!TOURNAMENT_FORMATS.includes(tournament_format)) {
     fieldErrors.tournament_format = "Choose a tournament format.";
   } else if (!isFormatSupported(tournament_format) && status !== "draft") {
     fieldErrors.tournament_format =
-      "That format is coming soon. Save as Draft, or choose Individual stroke play.";
+      "That format is coming soon. Save as Draft, or choose a supported format.";
+  }
+
+  const formatDefaults = TOURNAMENT_FORMATS.includes(tournament_format)
+    ? getFormatCompetitionDefaults(tournament_format)
+    : null;
+
+  const team_size = Number(
+    input.team_size ?? formatDefaults?.team_size ?? 2
+  );
+  if (!Number.isInteger(team_size) || team_size < 1 || team_size > 4) {
+    fieldErrors.team_size = "Team size must be between 1 and 4.";
+  } else if (formatDefaults && team_size !== formatDefaults.team_size) {
+    fieldErrors.team_size = `${tournament_format} requires team size ${formatDefaults.team_size}.`;
+  }
+
+  const competition_type =
+    input.competition_type ?? formatDefaults?.competition_type ?? "individual";
+  if (!COMPETITION_TYPES.includes(competition_type)) {
+    fieldErrors.competition_type = "Choose individual or team.";
+  } else if (
+    formatDefaults &&
+    competition_type !== formatDefaults.competition_type
+  ) {
+    fieldErrors.competition_type = `This format requires ${formatDefaults.competition_type} competition.`;
   }
 
   const scoring_basis = input.scoring_basis ?? "gross";

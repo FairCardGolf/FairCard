@@ -87,8 +87,9 @@ After `setup.sql`, run these migrations in Supabase **SQL Editor** (same FairCar
 3. `supabase/migrations/20260405_league_join_codes_tee_pairings.sql` — join codes, tee settings, pairing enhancements + `service_role` grants
 4. `supabase/migrations/20260406_clubhouse_golfers_handicaps.sql` — stable clubhouse IDs, golfers, memberships, FairCard Handicap history, notifications, activity, rounds stub
 5. `supabase/migrations/20260407_manager_tournaments.sql` — tournaments, rounds, registrations, teams, divisions, pairings, handicap snapshots, results, finalizations
+6. `supabase/migrations/20260408_tournament_scoring.sql` — hole setup, scorecards, hole scores, match fixtures, score audits, course rating/slope/par columns
 
-Copy each file → paste into SQL Editor → **Run**.
+Copy each file → paste into SQL Editor → **Run**. Run the entire script with nothing highlighted.
 
 Leagues and tournaments tables store clubhouse-scoped data with RLS (service role / server only). Managers only read/write events for their own clubhouse through authenticated Next.js routes. `rate_limit_buckets` backs shared API rate limiting across serverless instances.
 

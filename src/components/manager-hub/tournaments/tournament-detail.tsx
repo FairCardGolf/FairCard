@@ -18,6 +18,15 @@ import {
   formatDisplayDate,
   formatDisplayTime,
 } from "@/lib/leagues/schedule";
+import { TournamentLeaderboardPanel } from "@/components/manager-hub/tournaments/tournament-leaderboard-panel";
+import { TournamentPairingsPanel } from "@/components/manager-hub/tournaments/tournament-pairings-panel";
+import { TournamentPlayersPanel } from "@/components/manager-hub/tournaments/tournament-players-panel";
+import type {
+  TournamentPlayerRow,
+  TournamentTeamRow,
+} from "@/lib/tournaments/players";
+import type { TournamentPairingRow } from "@/lib/tournaments/pairings-store";
+import type { LeaderboardRow } from "@/lib/tournaments/scoring-store";
 import {
   FORMAT_LABELS,
   STATUS_LABELS,
@@ -75,7 +84,19 @@ function formatDateRange(start: string, end: string | null) {
   return `${startLabel} – ${formatDisplayDate(end)}`;
 }
 
-export function TournamentDetail({ tournament }: { tournament: Tournament }) {
+export function TournamentDetail({
+  tournament,
+  players = [],
+  teams = [],
+  pairingsByRound = {},
+  leaderboard = [],
+}: {
+  tournament: Tournament;
+  players?: TournamentPlayerRow[];
+  teams?: TournamentTeamRow[];
+  pairingsByRound?: Record<string, TournamentPairingRow[]>;
+  leaderboard?: LeaderboardRow[];
+}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const initialTab = (searchParams.get("tab") as TabId) || "overview";
@@ -439,15 +460,10 @@ export function TournamentDetail({ tournament }: { tournament: Tournament }) {
       ) : null}
 
       {tab === "players" ? (
-        <PlaceholderTab
-          title="Tournament players"
-          body="Managers will select golfers from the clubhouse player database by name, email (where authorized), or six-character FairCard Player Code. Registrations use each golfer’s permanent FairCard account ID — no duplicate profiles."
-          nextSteps={[
-            "Search and add golfers before the tournament begins",
-            "Show current vs locked tournament handicap with a lock icon",
-            "Assign teams, flights/divisions, and registration status",
-            "Enforce FairCard account eligibility on the backend",
-          ]}
+        <TournamentPlayersPanel
+          tournament={tournament}
+          players={players}
+          teams={teams}
         />
       ) : null}
 
@@ -508,39 +524,28 @@ export function TournamentDetail({ tournament }: { tournament: Tournament }) {
       ) : null}
 
       {tab === "pairings" ? (
-        <PlaceholderTab
-          title="Tournament pairings"
-          body="Create separate pairings for every round with manual selection, adjustable group sizes, tee intervals, starting holes, and shotgun hole assignments. Automatic group generation will arrive with the pairing engine."
-          nextSteps={[
-            "Draft and publish pairings per round",
-            "Move golfers between groups",
-            "Override individual tee times",
-            "Enforce group-only scoring on the shared backend",
-          ]}
+        <TournamentPairingsPanel
+          tournament={tournament}
+          pairingsByRound={pairingsByRound}
         />
       ) : null}
 
       {tab === "scoring" ? (
         <PlaceholderTab
-          title="Scoring"
-          body="Hole-by-hole and round scoring will use the shared FairCard scoring engine. Golfers may only enter scores for eligible players in their assigned group for that round."
+          title="Digital scorecards"
+          body="Format-specific scorecards use the shared FairCard scoring engine (stroke play, match play, best ball, scrambles, Stableford, and alternate shot). Manager hole-score entry API is available via saveTournamentScoresAction. A full on-page scorecard grid for every format is the next UI pass."
           nextSteps={[
-            "Connect scorecard entry",
-            "Review and correct submitted cards",
-            "Gate finalization until required cards are complete",
+            "Enter hole scores through the scoring API / upcoming scorecard grid",
+            "Review submitted cards before finalization",
+            "Net scoring requires course rating, slope, and par on the tournament",
           ]}
         />
       ) : null}
 
       {tab === "leaderboard" ? (
-        <PlaceholderTab
-          title="Leaderboard"
-          body="Live and final leaderboards will calculate from submitted scores using the tournament format, scoring basis, and locked tournament handicaps."
-          nextSteps={[
-            "Gross / net standings",
-            "Flight or division boards when enabled",
-            "Sync with the FairCard golfer app",
-          ]}
+        <TournamentLeaderboardPanel
+          tournament={tournament}
+          rows={leaderboard}
         />
       ) : null}
 

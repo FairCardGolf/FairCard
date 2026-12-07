@@ -21,8 +21,20 @@ export const TOURNAMENT_FORMATS = [
 
 export type TournamentFormat = (typeof TOURNAMENT_FORMATS)[number];
 
-/** Formats with a working calculation engine today. Others are Coming soon. */
-export const SUPPORTED_TOURNAMENT_FORMATS: TournamentFormat[] = ["stroke_play"];
+/**
+ * Formats with a verified calculation engine and automated tests.
+ * Keep in sync with ENGINE_SUPPORTED_FORMATS in src/lib/scoring/index.ts.
+ */
+export const SUPPORTED_TOURNAMENT_FORMATS: TournamentFormat[] = [
+  "stroke_play",
+  "match_play",
+  "best_ball_2",
+  "scramble_2",
+  "scramble_3",
+  "scramble_4",
+  "stableford",
+  "alternate_shot",
+];
 
 export const FORMAT_LABELS: Record<TournamentFormat, string> = {
   stroke_play: "Individual stroke play",
@@ -138,6 +150,10 @@ export type Tournament = {
   archived_at: string | null;
   registered_golfers: number;
   scheduled_groups: number;
+  course_rating?: number | null;
+  slope_rating?: number | null;
+  tee_par?: number | null;
+  match_allow_ties?: boolean;
   rounds?: TournamentRound[];
 };
 

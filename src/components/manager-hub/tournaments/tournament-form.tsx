@@ -8,11 +8,13 @@ import {
   updateTournamentAction,
 } from "@/app/dashboard/tournaments/actions";
 import { buildTeeTimeSchedule } from "@/lib/leagues/tee-times";
+import { getFormatCompetitionDefaults } from "@/lib/scoring/format-defaults";
 import {
   FORMAT_LABELS,
   isFormatSupported,
   TOURNAMENT_FORMATS,
   type Tournament,
+  type TournamentFormat,
   type TournamentInput,
   type TournamentRoundInput,
 } from "@/lib/tournaments/types";
@@ -115,7 +117,7 @@ const emptyForm = (): FormState => {
     team_size: 2,
     tournament_format: "stroke_play",
     scoring_basis: "gross",
-    handicap_allowance_pct: 100,
+    handicap_allowance_pct: 95,
     start_style: "tee_times",
     first_tee_time: "08:00",
     tee_interval_minutes: 7,
@@ -151,6 +153,14 @@ export function TournamentForm({
   function patch<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((prev) => {
       const next = { ...prev, [key]: value };
+      if (key === "tournament_format") {
+        const defaults = getFormatCompetitionDefaults(
+          value as TournamentFormat
+        );
+        next.competition_type = defaults.competition_type;
+        next.team_size = defaults.team_size;
+        next.handicap_allowance_pct = defaults.handicap_allowance_pct;
+      }
       if (
         key === "rounds_count" ||
         key === "start_date" ||
@@ -401,11 +411,42 @@ export function TournamentForm({
       <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <h2 className="text-lg font-bold text-slate-900">Competition settings</h2>
         <div className="grid gap-4 sm:grid-cols-2">
+          <label className="block text-sm font-semibold text-slate-800 sm:col-span-2">
+            Tournament format
+            <select
+              className={fieldClass}
+              value={form.tournament_format}
+              onChange={(e) =>
+                patch(
+                  "tournament_format",
+                  e.target.value as FormState["tournament_format"]
+                )
+              }
+            >
+              {TOURNAMENT_FORMATS.map((f) => (
+                <option key={f} value={f} disabled={!isFormatSupported(f)}>
+                  {FORMAT_LABELS[f]}
+                  {isFormatSupported(f) ? "" : " — Coming soon"}
+                </option>
+              ))}
+            </select>
+            <span className="mt-1 block text-xs text-slate-500">
+              Competition type, team size, and default handicap allowance update
+              automatically for the selected format. Playing group size stays
+              separate under Scheduling.
+            </span>
+            {fieldErrors.tournament_format ? (
+              <span className="mt-1 block text-xs text-rose-600">
+                {fieldErrors.tournament_format}
+              </span>
+            ) : null}
+          </label>
           <label className="block text-sm font-semibold text-slate-800">
             Individual or team
             <select
               className={fieldClass}
               value={form.competition_type}
+              disabled
               onChange={(e) =>
                 patch(
                   "competition_type",
@@ -423,42 +464,11 @@ export function TournamentForm({
               type="number"
               min={1}
               max={4}
-              disabled={form.competition_type !== "team"}
+              disabled
               className={fieldClass}
               value={form.team_size}
               onChange={(e) => patch("team_size", Number(e.target.value))}
             />
-          </label>
-          <label className="block text-sm font-semibold text-slate-800 sm:col-span-2">
-            Tournament format
-            <select
-              className={fieldClass}
-              value={form.tournament_format}
-              onChange={(e) =>
-                patch(
-                  "tournament_format",
-                  e.target.value as FormState["tournament_format"]
-                )
-              }
-            >
-              {TOURNAMENT_FORMATS.map((f) => (
-                <option key={f} value={f}>
-                  {FORMAT_LABELS[f]}
-                  {isFormatSupported(f) ? "" : " — Coming soon"}
-                </option>
-              ))}
-            </select>
-            {!isFormatSupported(form.tournament_format) ? (
-              <span className="mt-1 block text-xs text-amber-700">
-                Scoring for this format is not available yet. You can save as
-                Draft, or choose Individual stroke play.
-              </span>
-            ) : null}
-            {fieldErrors.tournament_format ? (
-              <span className="mt-1 block text-xs text-rose-600">
-                {fieldErrors.tournament_format}
-              </span>
-            ) : null}
           </label>
           <label className="block text-sm font-semibold text-slate-800">
             Scoring basis

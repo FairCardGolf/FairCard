@@ -9,6 +9,20 @@ import {
   regenerateTournamentJoinCode,
   updateTournamentForManager,
 } from "@/lib/tournaments/store";
+import {
+  assignGolferToTeam,
+  createTournamentTeam,
+  registerGolferForTournament,
+  searchClubhouseGolfersForTournament,
+  withdrawGolferFromTournament,
+} from "@/lib/tournaments/players";
+import {
+  generateAutomaticPairings,
+  publishTournamentPairings,
+  updatePairingTeeTime,
+} from "@/lib/tournaments/pairings-store";
+import { saveTournamentHoleScores } from "@/lib/tournaments/scoring-store";
+import type { HoleScoreInput } from "@/lib/scoring/types";
 import type { TournamentInput } from "@/lib/tournaments/types";
 import { validateTournamentInput } from "@/lib/tournaments/validation";
 
@@ -139,6 +153,193 @@ export async function regenerateTournamentJoinCodeAction(
         error instanceof Error
           ? error.message
           : "Could not regenerate the join code.",
+    };
+  }
+}
+
+export async function searchTournamentGolfersAction(
+  query: string
+): Promise<
+  Array<{
+    id: string;
+    displayName: string;
+    playerCode: string;
+    email: string | null;
+    handicapLabel: string;
+  }>
+> {
+  try {
+    const session = await requireSession();
+    return await searchClubhouseGolfersForTournament(session, query);
+  } catch {
+    return [];
+  }
+}
+
+export async function registerTournamentPlayerAction(
+  tournamentId: string,
+  golferId: string
+): Promise<ActionResult> {
+  try {
+    const session = await requireSession();
+    await registerGolferForTournament(session, tournamentId, golferId);
+    revalidateTournament(tournamentId);
+    return { ok: true, id: tournamentId };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof Error ? error.message : "Could not add golfer.",
+    };
+  }
+}
+
+export async function withdrawTournamentPlayerAction(
+  tournamentId: string,
+  golferId: string
+): Promise<ActionResult> {
+  try {
+    const session = await requireSession();
+    await withdrawGolferFromTournament(session, tournamentId, golferId);
+    revalidateTournament(tournamentId);
+    return { ok: true, id: tournamentId };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof Error ? error.message : "Could not remove golfer.",
+    };
+  }
+}
+
+export async function createTournamentTeamAction(
+  tournamentId: string,
+  name: string
+): Promise<ActionResult> {
+  try {
+    const session = await requireSession();
+    const team = await createTournamentTeam(session, tournamentId, name);
+    revalidateTournament(tournamentId);
+    return { ok: true, id: team.id };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof Error ? error.message : "Could not create team.",
+    };
+  }
+}
+
+export async function assignTournamentTeamAction(
+  tournamentId: string,
+  golferId: string,
+  teamId: string | null
+): Promise<ActionResult> {
+  try {
+    const session = await requireSession();
+    await assignGolferToTeam(session, tournamentId, golferId, teamId);
+    revalidateTournament(tournamentId);
+    return { ok: true, id: tournamentId };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof Error ? error.message : "Could not assign team.",
+    };
+  }
+}
+
+export async function generateTournamentPairingsAction(
+  tournamentId: string,
+  roundId: string
+): Promise<ActionResult> {
+  try {
+    const session = await requireSession();
+    await generateAutomaticPairings(session, tournamentId, roundId);
+    revalidateTournament(tournamentId);
+    return { ok: true, id: tournamentId };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Could not generate pairings.",
+    };
+  }
+}
+
+export async function publishTournamentPairingsAction(
+  tournamentId: string,
+  roundId: string
+): Promise<ActionResult> {
+  try {
+    const session = await requireSession();
+    await publishTournamentPairings(session, tournamentId, roundId);
+    revalidateTournament(tournamentId);
+    return { ok: true, id: tournamentId };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Could not publish pairings.",
+    };
+  }
+}
+
+export async function updateTournamentPairingTeeTimeAction(
+  tournamentId: string,
+  pairingId: string,
+  teeTime: string,
+  startingHole?: number | null
+): Promise<ActionResult> {
+  try {
+    const session = await requireSession();
+    await updatePairingTeeTime(
+      session,
+      tournamentId,
+      pairingId,
+      teeTime,
+      startingHole
+    );
+    revalidateTournament(tournamentId);
+    return { ok: true, id: tournamentId };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof Error ? error.message : "Could not update tee time.",
+    };
+  }
+}
+
+export async function saveTournamentScoresAction(
+  tournamentId: string,
+  roundId: string,
+  payload: {
+    golferId?: string | null;
+    teamId?: string | null;
+    scores: HoleScoreInput[];
+  }
+): Promise<ActionResult> {
+  try {
+    const session = await requireSession();
+    const result = await saveTournamentHoleScores(session, {
+      tournamentId,
+      roundId,
+      golferId: payload.golferId,
+      teamId: payload.teamId,
+      scores: payload.scores,
+    });
+    revalidateTournament(tournamentId);
+    return { ok: true, id: result.scorecardId };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof Error ? error.message : "Could not save scores.",
     };
   }
 }
