@@ -88,8 +88,9 @@ After `setup.sql`, run these migrations in Supabase **SQL Editor** (same FairCar
 4. `supabase/migrations/20260406_clubhouse_golfers_handicaps.sql` — stable clubhouse IDs, golfers, memberships, FairCard Handicap history, notifications, activity, rounds stub
 5. `supabase/migrations/20260407_manager_tournaments.sql` — tournaments, rounds, registrations, teams, divisions, pairings, handicap snapshots, results, finalizations
 6. `supabase/migrations/20260408_tournament_scoring.sql` — hole setup, scorecards, hole scores, match fixtures, score audits, course rating/slope/par columns
+7. `supabase/migrations/20260409_tournament_score_processing.sql` — links eligible scorecards to `golf_rounds`, FairCard differential columns, flight handicap bands
 
-Copy each file → paste into SQL Editor → **Run**. Run the entire script with nothing highlighted.
+Copy each file → paste into SQL Editor → **Run**. Run the entire script with nothing highlighted. Validate new migrations on a test database before production.
 
 Leagues and tournaments tables store clubhouse-scoped data with RLS (service role / server only). Managers only read/write events for their own clubhouse through authenticated Next.js routes. `rate_limit_buckets` backs shared API rate limiting across serverless instances.
 
@@ -99,7 +100,9 @@ Leagues and tournaments tables store clubhouse-scoped data with RLS (service rol
 
 ### Tournaments (Manager Hub)
 
-Managers can create, edit, archive, and duplicate (settings only) standalone tournaments at `/dashboard/tournaments`. Join codes use the clubhouse abbreviation plus four digits (example `ACC7861`) and stay unique across active league and tournament codes. Players, pairings, live scoring, leaderboards, payouts, and finalization remain labeled placeholders until the shared scoring and handicap services are ready.
+Managers create, edit, archive, and duplicate (settings only) standalone tournaments at `/dashboard/tournaments`. Join codes use the clubhouse abbreviation plus four digits (example `ACC7861`) and stay unique across active league and tournament codes.
+
+All eight formats use the shared scoring engine: stroke play, match play, two-person best ball, 2/3/4-person scramble, Stableford, and alternate shot. Tournament detail tabs cover course rating/slope/par + hole stroke indexes, flights/divisions, digital scorecards, match fixtures (match play), live leaderboard sync while active, and finalization with centralized FairCard Handicap recalculation for eligible individual rounds. Net scoring and differentials require course rating, slope, and par together — FairCard never invents zeros. Scramble and alternate-shot team scores are excluded from individual handicap history. Official handicaps are never overwritten.
 
 ---
 

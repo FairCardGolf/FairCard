@@ -22,17 +22,36 @@ import {
   updatePairingTeeTime,
 } from "@/lib/tournaments/pairings-store";
 import { saveTournamentHoleScores } from "@/lib/tournaments/scoring-store";
+import { saveTournamentCourseSetup } from "@/lib/tournaments/course-setup";
+import {
+  createTournamentDivision,
+  deleteTournamentDivision,
+  updateTournamentDivision,
+} from "@/lib/tournaments/divisions";
+import {
+  createTournamentMatch,
+  scoreTournamentMatch,
+} from "@/lib/tournaments/matches";
+import { processEligibleTournamentHandicaps } from "@/lib/tournaments/handicap-processing";
 import {
   finalizeTournamentForManager,
   getFinalizationPreview,
   startTournamentForManager,
 } from "@/lib/tournaments/lifecycle";
-import type { HoleScoreInput } from "@/lib/scoring/types";
+import type { HoleScoreInput, HoleSetup } from "@/lib/scoring/types";
 import type { TournamentInput } from "@/lib/tournaments/types";
 import { validateTournamentInput } from "@/lib/tournaments/validation";
 
 export type ActionResult =
-  | { ok: true; id?: string; joinCode?: string }
+  | {
+      ok: true;
+      id?: string;
+      joinCode?: string;
+      matchId?: string;
+      resultLabel?: string;
+      processed?: number;
+      updatedGolfers?: number;
+    }
   | { ok: false; message: string; fieldErrors?: Record<string, string> };
 
 async function requireSession() {
@@ -327,6 +346,7 @@ export async function saveTournamentScoresAction(
     golferId?: string | null;
     teamId?: string | null;
     scores: HoleScoreInput[];
+    submit?: boolean;
   }
 ): Promise<ActionResult> {
   try {
@@ -337,6 +357,7 @@ export async function saveTournamentScoresAction(
       golferId: payload.golferId,
       teamId: payload.teamId,
       scores: payload.scores,
+      submit: payload.submit,
     });
     revalidateTournament(tournamentId);
     return { ok: true, id: result.scorecardId };
@@ -345,6 +366,200 @@ export async function saveTournamentScoresAction(
       ok: false,
       message:
         error instanceof Error ? error.message : "Could not save scores.",
+    };
+  }
+}
+
+export async function saveTournamentScorecardAction(
+  tournamentId: string,
+  payload: {
+    roundId: string;
+    golferId?: string | null;
+    teamId?: string | null;
+    scores: HoleScoreInput[];
+    submit?: boolean;
+  }
+): Promise<ActionResult> {
+  return saveTournamentScoresAction(tournamentId, payload.roundId, payload);
+}
+
+export async function saveTournamentCourseSetupAction(
+  tournamentId: string,
+  input: {
+    course_rating: number | null;
+    slope_rating: number | null;
+    tee_par: number | null;
+    holes: HoleSetup[];
+  }
+): Promise<ActionResult> {
+  try {
+    const session = await requireSession();
+    await saveTournamentCourseSetup(session, tournamentId, input);
+    revalidateTournament(tournamentId);
+    return { ok: true, id: tournamentId };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Could not save course setup.",
+    };
+  }
+}
+
+export async function createTournamentDivisionAction(
+  tournamentId: string,
+  input: {
+    name: string;
+    description?: string;
+    handicapMin?: number | null;
+    handicapMax?: number | null;
+    teeSelection?: string | null;
+  }
+): Promise<ActionResult> {
+  try {
+    const session = await requireSession();
+    const row = await createTournamentDivision(session, tournamentId, input);
+    revalidateTournament(tournamentId);
+    return { ok: true, id: row.id };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof Error ? error.message : "Could not create flight.",
+    };
+  }
+}
+
+export async function updateTournamentDivisionAction(
+  tournamentId: string,
+  divisionId: string,
+  input: {
+    name: string;
+    description?: string;
+    handicapMin?: number | null;
+    handicapMax?: number | null;
+    sortOrder?: number;
+    teeSelection?: string | null;
+  }
+): Promise<ActionResult> {
+  try {
+    const session = await requireSession();
+    await updateTournamentDivision(
+      session,
+      tournamentId,
+      divisionId,
+      input
+    );
+    revalidateTournament(tournamentId);
+    return { ok: true, id: divisionId };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof Error ? error.message : "Could not update flight.",
+    };
+  }
+}
+
+export async function deleteTournamentDivisionAction(
+  tournamentId: string,
+  divisionId: string
+): Promise<ActionResult> {
+  try {
+    const session = await requireSession();
+    await deleteTournamentDivision(session, tournamentId, divisionId);
+    revalidateTournament(tournamentId);
+    return { ok: true, id: divisionId };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof Error ? error.message : "Could not delete flight.",
+    };
+  }
+}
+
+export async function createTournamentMatchAction(
+  tournamentId: string,
+  input: { roundId: string; playerAId: string; playerBId: string }
+): Promise<ActionResult> {
+  try {
+    const session = await requireSession();
+    const match = await createTournamentMatch(
+      session,
+      tournamentId,
+      input.roundId,
+      input.playerAId,
+      input.playerBId
+    );
+    revalidateTournament(tournamentId);
+    return { ok: true, id: tournamentId, matchId: match.id };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof Error ? error.message : "Could not create match.",
+    };
+  }
+}
+
+export async function scoreTournamentMatchAction(
+  tournamentId: string,
+  matchId: string,
+  input: {
+    playerAScores: HoleScoreInput[];
+    playerBScores: HoleScoreInput[];
+    matchConcededBy?: "a" | "b" | null;
+  }
+): Promise<ActionResult> {
+  try {
+    const session = await requireSession();
+    const result = await scoreTournamentMatch(
+      session,
+      tournamentId,
+      matchId,
+      input
+    );
+    revalidateTournament(tournamentId);
+    return {
+      ok: true,
+      id: matchId,
+      resultLabel: result.resultLabel,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof Error ? error.message : "Could not score match.",
+    };
+  }
+}
+
+export async function processTournamentHandicapsAction(
+  tournamentId: string
+): Promise<ActionResult> {
+  try {
+    const session = await requireSession();
+    const result = await processEligibleTournamentHandicaps(
+      session,
+      tournamentId
+    );
+    revalidateTournament(tournamentId);
+    return {
+      ok: true,
+      id: tournamentId,
+      processed: result.processed,
+      updatedGolfers: result.updatedGolfers,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Could not process handicaps.",
     };
   }
 }

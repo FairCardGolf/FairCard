@@ -1,12 +1,17 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  clampFairCardHandicap,
   computeAlternateShotTeamCourseHandicap,
   computeCourseHandicap,
+  computeFairCardDifferential,
+  computeFairCardHandicapFromDifferentials,
   computePlayingHandicap,
   computeScrambleTeamCourseHandicap,
   DEFAULT_STABLEFORD_POINTS,
   defaultHoleSetup,
+  ENGINE_SUPPORTED_FORMATS,
+  formatCountsForIndividualHandicap,
   formatMatchStatus,
   getFormatCompetitionDefaults,
   netStrokesForHole,
@@ -399,5 +404,153 @@ describe("match play", () => {
     });
     assert.equal(result.holes[0].aStrokesReceived, 1);
     assert.equal(result.holes[0].result, "win");
+  });
+});
+
+describe("FairCard handicap differentials", () => {
+  it("computes an 18-hole differential from rating and slope", () => {
+    const result = computeFairCardDifferential({
+      adjustedGross: 85,
+      courseRating: 72.1,
+      slopeRating: 130,
+      holes: 18,
+    });
+    assert.equal(result.ok, true);
+    if (result.ok) {
+      assert.equal(result.differential, 11.2);
+    }
+  });
+
+  it("doubles 9-hole gross and rating before differential", () => {
+    const result = computeFairCardDifferential({
+      adjustedGross: 42,
+      courseRating: 36.0,
+      slopeRating: 113,
+      holes: 9,
+    });
+    assert.equal(result.ok, true);
+    if (result.ok) {
+      assert.equal(result.differential, 12);
+    }
+  });
+
+  it("refuses differentials when ratings are missing", () => {
+    const result = computeFairCardDifferential({
+      adjustedGross: 85,
+      courseRating: Number.NaN,
+      slopeRating: 130,
+      holes: 18,
+    });
+    assert.equal(result.ok, false);
+    if (!result.ok) {
+      assert.equal(result.code, "missing_ratings");
+    }
+  });
+
+  it("averages recent differentials into a FairCard estimate", () => {
+    const hcp = computeFairCardHandicapFromDifferentials(
+      [10.2, 11.4, 9.8, 12.0],
+      8
+    );
+    assert.equal(hcp, 10.9);
+    assert.equal(clampFairCardHandicap(60), 54);
+    assert.equal(clampFairCardHandicap(-12), -10);
+  });
+});
+
+describe("all eight formats are engine-supported", () => {
+  it("lists eight formats and handicap eligibility rules", () => {
+    assert.equal(ENGINE_SUPPORTED_FORMATS.length, 8);
+    assert.equal(formatCountsForIndividualHandicap("stroke_play"), true);
+    assert.equal(formatCountsForIndividualHandicap("match_play"), true);
+    assert.equal(formatCountsForIndividualHandicap("best_ball_2"), true);
+    assert.equal(formatCountsForIndividualHandicap("stableford"), true);
+    assert.equal(formatCountsForIndividualHandicap("scramble_2"), false);
+    assert.equal(formatCountsForIndividualHandicap("scramble_3"), false);
+    assert.equal(formatCountsForIndividualHandicap("scramble_4"), false);
+    assert.equal(formatCountsForIndividualHandicap("alternate_shot"), false);
+  });
+
+  it("scores a representative card for each stroke-based format", () => {
+    const scores = fillScores(eighteen, 5);
+    const stroke = scoreStrokePlayRound({
+      holeSetup: eighteen,
+      scores,
+      playingHandicap: 12,
+      netEnabled: true,
+    });
+    assert.equal(stroke.complete, true);
+    assert.equal(stroke.grossTotal, 90);
+
+    const stableford = scoreStablefordRound({
+      holeSetup: eighteen,
+      scores,
+      playingHandicap: 12,
+      netEnabled: true,
+      basis: "net",
+    });
+    assert.ok((stableford.pointsTotal ?? 0) > 0);
+
+    const scramble = scoreScrambleRound({
+      format: "scramble_2",
+      holeSetup: eighteen,
+      teamScores: scores,
+      teamPlayingHandicap: 6,
+      netEnabled: true,
+      memberCount: 2,
+    });
+    assert.equal(scramble.complete, true);
+
+    const scramble3 = scoreScrambleRound({
+      format: "scramble_3",
+      holeSetup: eighteen,
+      teamScores: scores,
+      teamPlayingHandicap: 5,
+      netEnabled: true,
+      memberCount: 3,
+    });
+    assert.equal(scramble3.complete, true);
+
+    const scramble4 = scoreScrambleRound({
+      format: "scramble_4",
+      holeSetup: eighteen,
+      teamScores: scores,
+      teamPlayingHandicap: 4,
+      netEnabled: true,
+      memberCount: 4,
+    });
+    assert.equal(scramble4.complete, true);
+
+    const alt = scoreAlternateShotRound({
+      holeSetup: eighteen,
+      teamScores: scores,
+      teamPlayingHandicap: 8,
+      netEnabled: true,
+      memberCount: 2,
+    });
+    assert.equal(alt.complete, true);
+
+    const best = scoreBestBallRound({
+      holeSetup: eighteen,
+      players: [
+        { golferId: "a", scores, playingHandicap: 10 },
+        {
+          golferId: "b",
+          scores: fillScores(eighteen, 6),
+          playingHandicap: 14,
+        },
+      ],
+      netEnabled: true,
+      holeBasis: "net",
+    });
+    assert.equal(best.complete, true);
+
+    const match = scoreMatchPlay({
+      holeSetup: eighteen,
+      playerA: { scores, playingHandicap: 10 },
+      playerB: { scores: fillScores(eighteen, 4), playingHandicap: 8 },
+      basis: "gross",
+    });
+    assert.equal(match.decided || match.holesRemaining >= 0, true);
   });
 });

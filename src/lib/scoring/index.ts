@@ -8,6 +8,7 @@ export * from "@/lib/scoring/scramble";
 export * from "@/lib/scoring/stableford";
 export * from "@/lib/scoring/alternate-shot";
 export * from "@/lib/scoring/match-play";
+export * from "@/lib/scoring/faircard-handicap";
 
 import { getFormatCompetitionDefaults } from "@/lib/scoring/format-defaults";
 import type { TournamentFormat } from "@/lib/tournaments/types";

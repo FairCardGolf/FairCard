@@ -52,6 +52,8 @@ export async function saveTournamentHoleScores(
     golferId?: string | null;
     teamId?: string | null;
     scores: HoleScoreInput[];
+    /** When true, requires a complete card and marks status submitted. */
+    submit?: boolean;
   }
 ): Promise<{ scorecardId: string }> {
   const tournament = await getTournamentForManager(session, options.tournamentId);
@@ -182,6 +184,13 @@ export async function saveTournamentHoleScores(
   const countsForHandicap =
     formatCountsForIndividualHandicap(format) && scoringMode === "individual";
 
+  if (options.submit && !complete) {
+    throw new Error(
+      "All holes must have scores before the scorecard can be submitted."
+    );
+  }
+  const submitted = Boolean(options.submit && complete);
+
   // Find or create scorecard
   let scorecardId: string | null = null;
   if (options.golferId) {
@@ -208,14 +217,16 @@ export async function saveTournamentHoleScores(
     golfer_id: options.golferId ?? null,
     team_id: options.teamId ?? null,
     scoring_mode: scoringMode,
-    status: complete ? "submitted" : "in_progress",
+    status: submitted ? "submitted" : "in_progress",
     gross_total: grossTotal,
     net_total: netTotal,
     points_total: pointsTotal,
     holes_completed: holesCompleted,
     counts_for_handicap: countsForHandicap,
-    handicap_process_status: countsForHandicap ? "pending" : "skipped_team_score",
-    submitted_at: complete ? new Date().toISOString() : null,
+    handicap_process_status: countsForHandicap
+      ? "pending"
+      : "skipped_team_score",
+    submitted_at: submitted ? new Date().toISOString() : null,
     updated_at: new Date().toISOString(),
   };
 
@@ -262,6 +273,75 @@ export async function saveTournamentHoleScores(
   }
 
   return { scorecardId };
+}
+
+export type LoadedScorecard = {
+  id: string | null;
+  golferId: string | null;
+  teamId: string | null;
+  status: string;
+  grossTotal: number | null;
+  netTotal: number | null;
+  pointsTotal: number | null;
+  holesCompleted: number;
+  scores: HoleScoreInput[];
+};
+
+export async function loadTournamentScorecard(
+  session: ManagerSession,
+  options: {
+    tournamentId: string;
+    roundId: string;
+    golferId?: string | null;
+    teamId?: string | null;
+  }
+): Promise<LoadedScorecard> {
+  await getTournamentForManager(session, options.tournamentId);
+  const supabase = requireSupabase();
+  let query = supabase
+    .from("tournament_scorecards")
+    .select(
+      "id, golfer_id, team_id, status, gross_total, net_total, points_total, holes_completed"
+    )
+    .eq("tournament_round_id", options.roundId);
+  if (options.golferId) query = query.eq("golfer_id", options.golferId);
+  if (options.teamId) query = query.eq("team_id", options.teamId);
+  const { data: card } = await query.maybeSingle();
+  if (!card) {
+    return {
+      id: null,
+      golferId: options.golferId ?? null,
+      teamId: options.teamId ?? null,
+      status: "new",
+      grossTotal: null,
+      netTotal: null,
+      pointsTotal: null,
+      holesCompleted: 0,
+      scores: [],
+    };
+  }
+  const { data: holes } = await supabase
+    .from("tournament_hole_scores")
+    .select("hole_number, gross, picked_up, conceded")
+    .eq("scorecard_id", card.id)
+    .order("hole_number", { ascending: true });
+  return {
+    id: String(card.id),
+    golferId: card.golfer_id ? String(card.golfer_id) : null,
+    teamId: card.team_id ? String(card.team_id) : null,
+    status: String(card.status),
+    grossTotal: card.gross_total == null ? null : Number(card.gross_total),
+    netTotal: card.net_total == null ? null : Number(card.net_total),
+    pointsTotal:
+      card.points_total == null ? null : Number(card.points_total),
+    holesCompleted: Number(card.holes_completed ?? 0),
+    scores: (holes ?? []).map((h) => ({
+      hole_number: Number(h.hole_number),
+      gross: h.gross == null ? null : Number(h.gross),
+      picked_up: Boolean(h.picked_up),
+      conceded: Boolean(h.conceded),
+    })),
+  };
 }
 
 export type LeaderboardRow = {

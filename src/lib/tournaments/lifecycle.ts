@@ -364,5 +364,17 @@ export async function finalizeTournamentForManager(
     },
   });
 
+  // Centralized FairCard Handicap processing (idempotent). Imported lazily to
+  // keep start/finalize usable even if processing tables are mid-migration.
+  try {
+    const { processEligibleTournamentHandicaps } = await import(
+      "@/lib/tournaments/handicap-processing"
+    );
+    await processEligibleTournamentHandicaps(session, tournamentId);
+  } catch (processingError) {
+    console.error("post-finalize handicap processing:", processingError);
+    // Finalization itself succeeded; processing can be retried.
+  }
+
   return { alreadyFinalized: false };
 }

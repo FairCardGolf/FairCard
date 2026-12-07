@@ -25,12 +25,24 @@ import {
 import { TournamentLeaderboardPanel } from "@/components/manager-hub/tournaments/tournament-leaderboard-panel";
 import { TournamentPairingsPanel } from "@/components/manager-hub/tournaments/tournament-pairings-panel";
 import { TournamentPlayersPanel } from "@/components/manager-hub/tournaments/tournament-players-panel";
+import { TournamentCourseSetupPanel } from "@/components/manager-hub/tournaments/tournament-course-setup-panel";
+import { TournamentScorecardPanel } from "@/components/manager-hub/tournaments/tournament-scorecard-panel";
+import { TournamentDivisionsPanel } from "@/components/manager-hub/tournaments/tournament-divisions-panel";
+import { TournamentMatchesPanel } from "@/components/manager-hub/tournaments/tournament-matches-panel";
+import { TournamentResultsPanel } from "@/components/manager-hub/tournaments/tournament-results-panel";
 import type {
   TournamentPlayerRow,
   TournamentTeamRow,
 } from "@/lib/tournaments/players";
 import type { TournamentPairingRow } from "@/lib/tournaments/pairings-store";
-import type { LeaderboardRow } from "@/lib/tournaments/scoring-store";
+import type {
+  LeaderboardRow,
+  LoadedScorecard,
+} from "@/lib/tournaments/scoring-store";
+import type { TournamentDivisionRow } from "@/lib/tournaments/divisions";
+import type { TournamentMatchRow } from "@/lib/tournaments/matches";
+import type { FinalizationPreview } from "@/lib/tournaments/lifecycle";
+import type { HoleSetup } from "@/lib/scoring/types";
 import {
   FORMAT_LABELS,
   STATUS_LABELS,
@@ -40,11 +52,13 @@ import {
 const TABS = [
   { id: "overview", label: "Overview" },
   { id: "players", label: "Players" },
+  { id: "course", label: "Course" },
+  { id: "flights", label: "Flights" },
   { id: "rounds", label: "Rounds" },
   { id: "pairings", label: "Pairings" },
   { id: "scoring", label: "Scoring" },
+  { id: "matches", label: "Matches" },
   { id: "leaderboard", label: "Leaderboard" },
-  { id: "payouts", label: "Payouts" },
   { id: "results", label: "Results" },
   { id: "settings", label: "Settings" },
 ] as const;
@@ -56,31 +70,6 @@ const COURSE_SIDE_LABELS: Record<string, string> = {
   back_nine: "Back nine",
   full_course: "Full course",
 };
-
-function PlaceholderTab({
-  title,
-  body,
-  nextSteps,
-}: {
-  title: string;
-  body: string;
-  nextSteps: string[];
-}) {
-  return (
-    <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6">
-      <p className="text-sm font-semibold uppercase tracking-wide text-amber-700">
-        Placeholder — coming next
-      </p>
-      <h3 className="mt-2 text-xl font-bold text-slate-900">{title}</h3>
-      <p className="mt-2 text-sm text-slate-600">{body}</p>
-      <ul className="mt-4 list-disc space-y-1 pl-5 text-sm text-slate-600">
-        {nextSteps.map((step) => (
-          <li key={step}>{step}</li>
-        ))}
-      </ul>
-    </div>
-  );
-}
 
 function formatDateRange(start: string, end: string | null) {
   const startLabel = formatDisplayDate(start);
@@ -94,19 +83,57 @@ export function TournamentDetail({
   teams = [],
   pairingsByRound = {},
   leaderboard = [],
+  courseSetup,
+  persistedHoles = [],
+  divisions = [],
+  matches = [],
+  scorecard = null,
+  selectedGolferId = null,
+  selectedTeamId = null,
+  finalizationPreview = null,
+  handicapSummary = null,
 }: {
   tournament: Tournament;
   players?: TournamentPlayerRow[];
   teams?: TournamentTeamRow[];
   pairingsByRound?: Record<string, TournamentPairingRow[]>;
   leaderboard?: LeaderboardRow[];
+  courseSetup: {
+    course_rating: number | null;
+    slope_rating: number | null;
+    tee_par: number | null;
+    holes: HoleSetup[];
+    netReady: boolean;
+  };
+  persistedHoles?: HoleSetup[];
+  divisions?: TournamentDivisionRow[];
+  matches?: TournamentMatchRow[];
+  scorecard?: LoadedScorecard | null;
+  selectedGolferId?: string | null;
+  selectedTeamId?: string | null;
+  finalizationPreview?: FinalizationPreview | null;
+  handicapSummary?: {
+    processed: number;
+    pending: number;
+    skipped: number;
+    errors: number;
+  } | null;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const initialTab = (searchParams.get("tab") as TabId) || "overview";
   const justCreated = searchParams.get("created") === "1";
+  const visibleTabs = TABS.filter((t) => {
+    if (t.id === "matches") {
+      return tournament.tournament_format === "match_play";
+    }
+    if (t.id === "flights") {
+      return tournament.flights_enabled;
+    }
+    return true;
+  });
   const [tab, setTab] = useState<TabId>(
-    TABS.some((t) => t.id === initialTab) ? initialTab : "overview"
+    visibleTabs.some((t) => t.id === initialTab) ? initialTab : "overview"
   );
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<string | null>(null);
@@ -232,7 +259,7 @@ export function TournamentDetail({
 
       <div className="overflow-x-auto border-b border-slate-200">
         <nav className="flex min-w-max gap-1" aria-label="Tournament sections">
-          {TABS.map((item) => {
+          {visibleTabs.map((item) => {
             const active = tab === item.id;
             return (
               <button
@@ -587,15 +614,40 @@ export function TournamentDetail({
         />
       ) : null}
 
+      {tab === "course" ? (
+        <TournamentCourseSetupPanel
+          tournament={tournament}
+          initial={courseSetup}
+        />
+      ) : null}
+
+      {tab === "flights" ? (
+        <TournamentDivisionsPanel
+          tournament={tournament}
+          divisions={divisions}
+        />
+      ) : null}
+
       {tab === "scoring" ? (
-        <PlaceholderTab
-          title="Digital scorecards"
-          body="Format-specific scorecards use the shared FairCard scoring engine (stroke play, match play, best ball, scrambles, Stableford, and alternate shot). Manager hole-score entry API is available via saveTournamentScoresAction. A full on-page scorecard grid for every format is the next UI pass."
-          nextSteps={[
-            "Enter hole scores through the scoring API / upcoming scorecard grid",
-            "Review submitted cards before finalization",
-            "Net scoring requires course rating, slope, and par on the tournament",
-          ]}
+        <TournamentScorecardPanel
+          tournament={tournament}
+          roundId={currentRound?.id ?? null}
+          holes={persistedHoles}
+          players={players}
+          teams={teams}
+          initialScorecard={scorecard}
+          initialGolferId={selectedGolferId}
+          initialTeamId={selectedTeamId}
+        />
+      ) : null}
+
+      {tab === "matches" ? (
+        <TournamentMatchesPanel
+          tournament={tournament}
+          roundId={currentRound?.id ?? null}
+          holes={persistedHoles}
+          players={players}
+          matches={matches}
         />
       ) : null}
 
@@ -603,30 +655,17 @@ export function TournamentDetail({
         <TournamentLeaderboardPanel
           tournament={tournament}
           rows={leaderboard}
-        />
-      ) : null}
-
-      {tab === "payouts" ? (
-        <PlaceholderTab
-          title="Payouts"
-          body="Optional automated payout calculations can be enabled in tournament settings. This hub does not collect entry fees or transfer real money."
-          nextSteps={[
-            "Configure purse and skins payouts",
-            "Calculate after finalization",
-            "Export payout summaries for the clubhouse",
-          ]}
+          matches={matches}
         />
       ) : null}
 
       {tab === "results" ? (
-        <PlaceholderTab
-          title="Results & finalization"
-          body="Finalization will lock results, calculate standings/skins/payouts, append eligible individual rounds to score histories, and recalculate FairCard Handicaps — without changing locked tournament snapshots. Safe to retry without duplicates."
-          nextSteps={[
-            "Verify all rounds and scorecards",
-            "Manager confirmation before finalize",
-            "Audit trail for authorized corrections",
-          ]}
+        <TournamentResultsPanel
+          tournament={tournament}
+          leaderboard={leaderboard}
+          matches={matches}
+          preview={finalizationPreview}
+          handicapSummary={handicapSummary}
         />
       ) : null}
 
