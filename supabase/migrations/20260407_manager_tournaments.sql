@@ -1,12 +1,18 @@
 -- FairCard Manager Hub - tournaments
--- Non-destructive, safe to re-run. Does not delete managers, leagues, golfers, or join codes.
+-- Non-destructive and safe to re-run.
+-- Does not delete managers, leagues, golfers, or join codes.
 -- Keeps RLS enabled. Grants minimum privileges to service_role only.
 -- Does not grant anon or authenticated.
--- Tournament join codes use the same AAA#### shape as leagues and must be unique per table;
--- application allocation also checks both tables for global uniqueness.
+-- Tournament join codes use the same AAA#### shape as leagues and must be
+-- unique per table. Application allocation also checks both tables for
+-- global uniqueness.
 --
--- Unique requirements are enforced with CREATE UNIQUE INDEX IF NOT EXISTS (not inline
--- UNIQUE table constraints) so the script remains idempotent if tables already exist.
+-- IMPORTANT: Run this entire script in one pass in the Supabase SQL Editor.
+-- Do not run a highlighted selection. Avoid semicolons inside comments
+-- (some SQL editors split statements on every semicolon).
+--
+-- Unique requirements use CREATE UNIQUE INDEX IF NOT EXISTS so the script
+-- remains idempotent if tables already exist from a partial earlier run.
 
 BEGIN;
 
@@ -97,9 +103,7 @@ create index if not exists tournaments_status_idx
 create index if not exists tournaments_start_date_idx
   on public.tournaments (start_date);
 
--- ---------------------------------------------------------------------------
--- Rounds (standalone - not weekly league nights)
--- ---------------------------------------------------------------------------
+-- Rounds (standalone events, not weekly league nights)
 create table if not exists public.tournament_rounds (
   id uuid primary key default gen_random_uuid(),
   created_at timestamptz not null default now(),
@@ -132,9 +136,7 @@ create unique index if not exists tournament_rounds_tournament_round_uidx
 create index if not exists tournament_rounds_tournament_id_idx
   on public.tournament_rounds (tournament_id);
 
--- ---------------------------------------------------------------------------
--- Teams / divisions (structure ready; UI may still be placeholder)
--- ---------------------------------------------------------------------------
+-- Teams and divisions (structure ready, UI may still be placeholder)
 create table if not exists public.tournament_teams (
   id uuid primary key default gen_random_uuid(),
   created_at timestamptz not null default now(),
@@ -158,9 +160,7 @@ create table if not exists public.tournament_divisions (
 create unique index if not exists tournament_divisions_tournament_name_uidx
   on public.tournament_divisions (tournament_id, lower(name));
 
--- ---------------------------------------------------------------------------
--- Registrations (permanent golfer ID - no duplicate accounts)
--- ---------------------------------------------------------------------------
+-- Registrations reference permanent FairCard golfer IDs (no duplicate profiles)
 create table if not exists public.tournament_registrations (
   id uuid primary key default gen_random_uuid(),
   created_at timestamptz not null default now(),
@@ -172,7 +172,6 @@ create table if not exists public.tournament_registrations (
     check (status in ('registered', 'withdrawn', 'waitlist')),
   team_id uuid references public.tournament_teams (id) on delete set null,
   division_id uuid references public.tournament_divisions (id) on delete set null,
-  -- Locked tournament handicap snapshot (FairCard Handicap estimate, not USGA)
   tournament_handicap numeric(5,1),
   course_handicap numeric(5,1),
   playing_handicap numeric(5,1),
@@ -189,7 +188,7 @@ create index if not exists tournament_registrations_tournament_id_idx
 create index if not exists tournament_registrations_golfer_id_idx
   on public.tournament_registrations (golfer_id);
 
--- Permanent handicap snapshots for audit / lock integrity
+-- Permanent handicap snapshots for audit and lock integrity
 create table if not exists public.tournament_handicap_snapshots (
   id uuid primary key default gen_random_uuid(),
   created_at timestamptz not null default now(),
@@ -210,9 +209,7 @@ create table if not exists public.tournament_handicap_snapshots (
 create unique index if not exists tournament_handicap_snapshots_tournament_golfer_uidx
   on public.tournament_handicap_snapshots (tournament_id, golfer_id);
 
--- ---------------------------------------------------------------------------
 -- Pairings per round
--- ---------------------------------------------------------------------------
 create table if not exists public.tournament_pairings (
   id uuid primary key default gen_random_uuid(),
   created_at timestamptz not null default now(),
@@ -248,9 +245,7 @@ create unique index if not exists tournament_pairing_players_round_golfer_uidx
   on public.tournament_pairing_players (tournament_round_id, golfer_id)
   where golfer_id is not null;
 
--- ---------------------------------------------------------------------------
--- Results / finalization stubs (no fake scoring engine)
--- ---------------------------------------------------------------------------
+-- Results and finalization stubs (scoring engine not implemented here)
 create table if not exists public.tournament_results (
   id uuid primary key default gen_random_uuid(),
   created_at timestamptz not null default now(),
@@ -266,7 +261,6 @@ create table if not exists public.tournament_results (
     check (status in ('provisional', 'final'))
 );
 
--- One result row per golfer when golfer_id is present (NULLs allowed for team-only stubs)
 create unique index if not exists tournament_results_tournament_golfer_uidx
   on public.tournament_results (tournament_id, golfer_id)
   where golfer_id is not null;
@@ -285,90 +279,46 @@ create table if not exists public.tournament_finalizations (
 create unique index if not exists tournament_finalizations_tournament_uidx
   on public.tournament_finalizations (tournament_id);
 
--- Dedicated timestamp helper (does not replace shared functions)
-do $$
+create or replace function public.faircard_tournaments_set_updated_at()
+returns trigger
+language plpgsql
+as $$
 begin
-  if to_regprocedure('public.faircard_tournaments_set_updated_at()') is null then
-    execute $fn$
-      create function public.faircard_tournaments_set_updated_at()
-      returns trigger
-      language plpgsql
-      as $body$
-      begin
-        new.updated_at = now();
-        return new;
-      end;
-      $body$
-    $fn$;
-  end if;
-end
+  new.updated_at = now();
+  return new;
+end;
 $$;
 
-do $$
-begin
-  if to_regclass('public.tournaments') is not null
-     and not exists (
-       select 1 from pg_trigger
-       where tgname = 'tournaments_set_updated_at'
-         and tgrelid = 'public.tournaments'::regclass
-     ) then
-    create trigger tournaments_set_updated_at
-      before update on public.tournaments
-      for each row
-      execute function public.faircard_tournaments_set_updated_at();
-  end if;
+drop trigger if exists tournaments_set_updated_at on public.tournaments;
+create trigger tournaments_set_updated_at
+  before update on public.tournaments
+  for each row
+  execute function public.faircard_tournaments_set_updated_at();
 
-  if to_regclass('public.tournament_rounds') is not null
-     and not exists (
-       select 1 from pg_trigger
-       where tgname = 'tournament_rounds_set_updated_at'
-         and tgrelid = 'public.tournament_rounds'::regclass
-     ) then
-    create trigger tournament_rounds_set_updated_at
-      before update on public.tournament_rounds
-      for each row
-      execute function public.faircard_tournaments_set_updated_at();
-  end if;
+drop trigger if exists tournament_rounds_set_updated_at on public.tournament_rounds;
+create trigger tournament_rounds_set_updated_at
+  before update on public.tournament_rounds
+  for each row
+  execute function public.faircard_tournaments_set_updated_at();
 
-  if to_regclass('public.tournament_registrations') is not null
-     and not exists (
-       select 1 from pg_trigger
-       where tgname = 'tournament_registrations_set_updated_at'
-         and tgrelid = 'public.tournament_registrations'::regclass
-     ) then
-    create trigger tournament_registrations_set_updated_at
-      before update on public.tournament_registrations
-      for each row
-      execute function public.faircard_tournaments_set_updated_at();
-  end if;
+drop trigger if exists tournament_registrations_set_updated_at on public.tournament_registrations;
+create trigger tournament_registrations_set_updated_at
+  before update on public.tournament_registrations
+  for each row
+  execute function public.faircard_tournaments_set_updated_at();
 
-  if to_regclass('public.tournament_pairings') is not null
-     and not exists (
-       select 1 from pg_trigger
-       where tgname = 'tournament_pairings_set_updated_at'
-         and tgrelid = 'public.tournament_pairings'::regclass
-     ) then
-    create trigger tournament_pairings_set_updated_at
-      before update on public.tournament_pairings
-      for each row
-      execute function public.faircard_tournaments_set_updated_at();
-  end if;
+drop trigger if exists tournament_pairings_set_updated_at on public.tournament_pairings;
+create trigger tournament_pairings_set_updated_at
+  before update on public.tournament_pairings
+  for each row
+  execute function public.faircard_tournaments_set_updated_at();
 
-  if to_regclass('public.tournament_results') is not null
-     and not exists (
-       select 1 from pg_trigger
-       where tgname = 'tournament_results_set_updated_at'
-         and tgrelid = 'public.tournament_results'::regclass
-     ) then
-    create trigger tournament_results_set_updated_at
-      before update on public.tournament_results
-      for each row
-      execute function public.faircard_tournaments_set_updated_at();
-  end if;
-end
-$$;
+drop trigger if exists tournament_results_set_updated_at on public.tournament_results;
+create trigger tournament_results_set_updated_at
+  before update on public.tournament_results
+  for each row
+  execute function public.faircard_tournaments_set_updated_at();
 
--- RLS
 alter table public.tournaments enable row level security;
 alter table public.tournament_rounds enable row level security;
 alter table public.tournament_teams enable row level security;
@@ -380,7 +330,6 @@ alter table public.tournament_pairing_players enable row level security;
 alter table public.tournament_results enable row level security;
 alter table public.tournament_finalizations enable row level security;
 
--- service_role only
 grant select, insert, update, delete on table public.tournaments to service_role;
 grant select, insert, update, delete on table public.tournament_rounds to service_role;
 grant select, insert, update, delete on table public.tournament_teams to service_role;
