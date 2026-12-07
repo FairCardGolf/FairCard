@@ -90,8 +90,13 @@ After `setup.sql`, run these migrations in Supabase **SQL Editor** (same FairCar
 6. `supabase/migrations/20260408_tournament_scoring.sql` — hole setup, scorecards, hole scores, match fixtures, score audits, course rating/slope/par columns
 7. `supabase/migrations/20260409_tournament_score_processing.sql` — links eligible scorecards to `golf_rounds`, FairCard differential columns, flight handicap bands
 8. `supabase/migrations/20260410_clubhouse_settings_course_codes.sql` — permanent clubhouse join codes, issued-code registry, course layouts/tees/ratings, staff invitations, defaults, notification preferences
+9. `supabase/migrations/20260411_live_scoring.sql` — scorecard review statuses, append-only `score_corrections` audit, league scorecards/hole scores, competition result versions, finalized-correction permission flag
 
-Copy each file → paste into SQL Editor → **Run**. Run the entire script with nothing highlighted. Validate new migrations on a test database before production.
+Copy each file → paste into SQL Editor → **Run**. Run the entire script with nothing highlighted. Validate new migrations on a test database before production. Do not apply `20260411_live_scoring.sql` in production until you approve it.
+
+### Live Scoring
+
+`/dashboard/scoring` is the clubhouse Live Scoring control center. It reads published pairings from league and tournament management (it does not create a second pairing system). Managers monitor active events, playing groups, digital scorecards, review queues, and provisional leaderboards. All score saves and corrections go through one centralized backend (`src/lib/live-scoring/corrections.ts`) shared with tournament (and future Results) pages. Finalized historical corrections stay blocked until full recalculation is tested. Manager Hub remains free.
 
 Leagues and tournaments tables store clubhouse-scoped data with RLS (service role / server only). Managers only read/write events for their own clubhouse through authenticated Next.js routes. `rate_limit_buckets` backs shared API rate limiting across serverless instances.
 

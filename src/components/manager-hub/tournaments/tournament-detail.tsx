@@ -629,16 +629,32 @@ export function TournamentDetail({
       ) : null}
 
       {tab === "scoring" ? (
-        <TournamentScorecardPanel
-          tournament={tournament}
-          roundId={currentRound?.id ?? null}
-          holes={persistedHoles}
-          players={players}
-          teams={teams}
-          initialScorecard={scorecard}
-          initialGolferId={selectedGolferId}
-          initialTeamId={selectedTeamId}
-        />
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm shadow-sm">
+            <p className="text-slate-600">
+              Clubhouse-wide live monitoring and audited corrections use the
+              shared Live Scoring backend.
+            </p>
+            <Link
+              href={`/dashboard/scoring?kind=tournament&id=${tournament.id}${
+                currentRound?.id ? `&round=${currentRound.id}` : ""
+              }`}
+              className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50"
+            >
+              Open Live Scoring
+            </Link>
+          </div>
+          <TournamentScorecardPanel
+            tournament={tournament}
+            roundId={currentRound?.id ?? null}
+            holes={persistedHoles}
+            players={players}
+            teams={teams}
+            initialScorecard={scorecard}
+            initialGolferId={selectedGolferId}
+            initialTeamId={selectedTeamId}
+          />
+        </div>
       ) : null}
 
       {tab === "matches" ? (

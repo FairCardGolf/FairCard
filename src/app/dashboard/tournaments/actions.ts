@@ -21,7 +21,8 @@ import {
   publishTournamentPairings,
   updatePairingTeeTime,
 } from "@/lib/tournaments/pairings-store";
-import { saveTournamentHoleScores } from "@/lib/tournaments/scoring-store";
+import { saveCompetitionScores } from "@/lib/live-scoring/corrections";
+import { assertSameOriginMutation } from "@/lib/live-scoring/security";
 import { saveTournamentCourseSetup } from "@/lib/tournaments/course-setup";
 import {
   createTournamentDivision,
@@ -350,16 +351,20 @@ export async function saveTournamentScoresAction(
   }
 ): Promise<ActionResult> {
   try {
+    await assertSameOriginMutation();
     const session = await requireSession();
-    const result = await saveTournamentHoleScores(session, {
-      tournamentId,
-      roundId,
+    // Centralized scoring/correction backend (same path as Live Scoring).
+    const result = await saveCompetitionScores(session, {
+      competitionType: "tournament",
+      competitionId: tournamentId,
+      roundOrEventId: roundId,
       golferId: payload.golferId,
       teamId: payload.teamId,
       scores: payload.scores,
       submit: payload.submit,
     });
     revalidateTournament(tournamentId);
+    revalidatePath("/dashboard/scoring");
     return { ok: true, id: result.scorecardId };
   } catch (error) {
     return {

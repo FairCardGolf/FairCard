@@ -525,15 +525,30 @@ export function LeagueDetail({ league }: { league: League }) {
       ) : null}
 
       {tab === "scoring" ? (
-        <PlaceholderTab
-          title="League scoring"
-          body="Score entry and live monitoring will connect here. Competition math is intentionally not implemented yet."
-          nextSteps={[
-            "Enter hole-by-hole scores by group",
-            "Apply net/gross rules from league settings",
-            "Feed standings and results automatically",
-          ]}
-        />
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h2 className="text-lg font-bold text-slate-900">League scoring</h2>
+          <p className="mt-2 max-w-2xl text-sm text-slate-600">
+            Live score entry, review, and corrections for this league use the
+            centralized Live Scoring system — the same backend as tournaments.
+            Pairings stay on this page; open Live Scoring to monitor groups and
+            edit authorized scorecards.
+          </p>
+          <div className="mt-5 flex flex-wrap gap-3">
+            <Link
+              href={`/dashboard/scoring?kind=league&id=${league.id}`}
+              className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800"
+            >
+              Open Live Scoring
+            </Link>
+            <button
+              type="button"
+              onClick={() => selectTab("pairings")}
+              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50"
+            >
+              Manage pairings
+            </button>
+          </div>
+        </section>
       ) : null}
 
       {tab === "standings" ? (
