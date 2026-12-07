@@ -577,34 +577,12 @@ export async function archiveTournamentForManager(
   }
 }
 
+/** Join codes are permanent — regeneration is intentionally disabled. */
 export async function regenerateTournamentJoinCode(
-  session: ManagerSession,
-  tournamentId: string
+  _session: ManagerSession,
+  _tournamentId: string
 ): Promise<string> {
-  const existing = await getTournamentForManager(session, tournamentId);
-  if (!existing) throw new Error("Tournament not found.");
-  if (existing.status === "archived") {
-    throw new Error("Archived tournament join codes cannot be regenerated.");
-  }
-
-  const clubhouse = await requireManagerClubhouseId(session);
-  const code = await allocateUniqueJoinCode({
-    codeType: "tournament",
-    ownerTable: "tournaments",
-    ownerId: tournamentId,
-    buildCandidate: buildTournamentJoinCodeCandidate,
-  });
-  const supabase = requireSupabase();
-
-  const { error } = await supabase
-    .from("tournaments")
-    .update({ join_code: code, updated_at: new Date().toISOString() })
-    .eq("id", tournamentId)
-    .eq("clubhouse_id", clubhouse.id);
-
-  if (error) {
-    console.error("regenerateTournamentJoinCode:", error);
-    throw new Error("Could not regenerate the join code.");
-  }
-  return code;
+  throw new Error(
+    "Tournament join codes are permanent and cannot be changed or regenerated."
+  );
 }

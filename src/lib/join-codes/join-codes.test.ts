@@ -48,6 +48,12 @@ describe("join code formats", () => {
     assert.equal(isPlayerCode(code), true);
     assert.equal(code.length, 6);
   });
+
+  it("documents permanent competition join codes (no regeneration)", () => {
+    // L###### / T###### formats remain the only new-issue formats.
+    assert.match(buildLeagueJoinCodeCandidate(), /^L[0-9]{6}$/);
+    assert.match(buildTournamentJoinCodeCandidate(), /^T[0-9]{6}$/);
+  });
 });
 
 describe("course card math", () => {

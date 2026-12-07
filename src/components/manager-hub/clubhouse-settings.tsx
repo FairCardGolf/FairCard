@@ -45,7 +45,6 @@ const TABS = [
   { id: "clubhouse", label: "Clubhouse" },
   { id: "join-code", label: "Join Code" },
   { id: "course", label: "Course" },
-  { id: "tees", label: "Tee Boxes" },
   { id: "defaults", label: "Defaults" },
   { id: "staff", label: "Staff" },
   { id: "account", label: "My Account" },
@@ -121,7 +120,11 @@ export function ClubhouseSettings({
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const initialTab = (searchParams.get("tab") as TabId) || "clubhouse";
+  const rawTab = searchParams.get("tab");
+  // Tee Boxes was removed as a standalone Settings tab — keep config under Course.
+  const initialTab = (
+    rawTab === "tees" ? "course" : rawTab || "clubhouse"
+  ) as TabId;
   const [tab, setTab] = useState<TabId>(
     TABS.some((t) => t.id === initialTab) ? initialTab : "clubhouse"
   );
@@ -218,9 +221,8 @@ export function ClubhouseSettings({
         />
       ) : null}
 
-      {tab === "course" || tab === "tees" ? (
+      {tab === "course" ? (
         <CourseConfigSection
-          mode={tab}
           initial={course}
           pending={pending}
           onSave={(payload) =>
@@ -524,12 +526,10 @@ function JoinCodeSection({
 }
 
 function CourseConfigSection({
-  mode,
   initial,
   pending,
   onSave,
 }: {
-  mode: "course" | "tees";
   initial: CourseLayoutBundle | null;
   pending: boolean;
   onSave: (payload: {
@@ -613,10 +613,9 @@ function CourseConfigSection({
 
   return (
     <div className="space-y-5">
-      {mode === "course" ? (
-        <Card
+      <Card
           title="Golf course configuration"
-          body="Spreadsheet-style scorecard for pars, stroke indexes, and yardages. Historical snapshots are saved when you update."
+          body="Spreadsheet-style scorecard for pars, stroke indexes, and yardages. Historical snapshots are saved when you update. Tee boxes and ratings are managed in this same Course section."
         >
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="text-sm font-semibold text-slate-800">
@@ -771,10 +770,8 @@ function CourseConfigSection({
             </table>
           </div>
         </Card>
-      ) : null}
 
-      {mode === "tees" ? (
-        <Card
+      <Card
           title="Tee boxes and course ratings"
           body="Provide Course Rating and Slope together — FairCard never invents missing values. Net scoring stays blocked until ratings exist."
         >
@@ -870,7 +867,6 @@ function CourseConfigSection({
             </button>
           </div>
         </Card>
-      ) : null}
 
       <button
         type="button"

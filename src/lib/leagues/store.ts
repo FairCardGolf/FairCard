@@ -194,35 +194,14 @@ export async function ensureLeagueJoinCodesForManager(
   }
 }
 
+/** Join codes are permanent — regeneration is intentionally disabled. */
 export async function regenerateLeagueJoinCode(
-  session: ManagerSession,
-  leagueId: string
+  _session: ManagerSession,
+  _leagueId: string
 ): Promise<string> {
-  const league = await getLeagueForManager(session, leagueId);
-  if (!league) throw new Error("League not found.");
-  if (league.status === "archived" || league.archived_at) {
-    throw new Error(
-      "Archived leagues cannot regenerate join codes until reopened."
-    );
-  }
-  const code = await allocateUniqueJoinCode({
-    codeType: "league",
-    ownerTable: "leagues",
-    ownerId: leagueId,
-    buildCandidate: buildLeagueJoinCodeCandidate,
-  });
-  const clubhouseId = await requireManagerClubhouseId(session);
-  const supabase = requireSupabase();
-  const { error } = await supabase
-    .from("leagues")
-    .update({ join_code: code, updated_at: new Date().toISOString() })
-    .eq("id", leagueId)
-    .eq("clubhouse_id", clubhouseId);
-  if (error) {
-    console.error("regenerateLeagueJoinCode:", error);
-    throw new Error("Could not regenerate the join code.");
-  }
-  return code;
+  throw new Error(
+    "League join codes are permanent and cannot be changed or regenerated."
+  );
 }
 
 function buildEventsFromInput(

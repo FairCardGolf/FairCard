@@ -170,7 +170,9 @@ export async function allocateUniqueJoinCode(options: {
       continue;
     }
   }
-  throw new Error("Could not allocate a unique join code. Please try again.");
+  throw new Error(
+    "Join code space appears exhausted or temporarily unavailable. FairCard will not recycle historical codes — try again later or contact support."
+  );
 }
 
 /** Deep link prepared for future FairCard mobile app integration. */

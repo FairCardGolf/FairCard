@@ -44,6 +44,11 @@ export async function findLeagueByJoinCode(rawCode: string) {
   if (data.status === "archived") {
     throw new Error("That league is archived and no longer accepting joins.");
   }
+  if (data.status === "completed") {
+    throw new Error(
+      "That league is completed and no longer accepting new registrations."
+    );
+  }
   return data;
 }
 

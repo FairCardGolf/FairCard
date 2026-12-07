@@ -9,7 +9,6 @@ import {
   archiveTournamentForManager,
   createTournamentForManager,
   duplicateTournamentForManager,
-  regenerateTournamentJoinCode,
   updateTournamentForManager,
 } from "@/lib/tournaments/store";
 import {
@@ -177,22 +176,13 @@ export async function archiveTournamentAction(
 }
 
 export async function regenerateTournamentJoinCodeAction(
-  tournamentId: string
+  _tournamentId: string
 ): Promise<ActionResult> {
-  try {
-    const session = await requireTournamentManager();
-    const joinCode = await regenerateTournamentJoinCode(session, tournamentId);
-    revalidateTournament(tournamentId);
-    return { ok: true, id: tournamentId, joinCode };
-  } catch (error) {
-    return {
-      ok: false,
-      message:
-        error instanceof Error
-          ? error.message
-          : "Could not regenerate the join code.",
-    };
-  }
+  return {
+    ok: false,
+    message:
+      "Tournament join codes are permanent and cannot be changed or regenerated.",
+  };
 }
 
 export async function searchTournamentGolfersAction(

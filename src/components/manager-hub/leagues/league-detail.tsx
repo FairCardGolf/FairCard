@@ -11,7 +11,6 @@ import {
   Users,
 } from "lucide-react";
 import {
-  regenerateJoinCodeAction,
   updateLeagueEventAction,
 } from "@/app/dashboard/leagues/actions";
 import { JoinCodeBadge } from "@/components/manager-hub/leagues/join-code-badge";
@@ -77,7 +76,7 @@ export function LeagueDetail({ league }: { league: League }) {
   );
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<string | null>(null);
-  const [joinCode, setJoinCode] = useState(league.join_code);
+  const joinCode = league.join_code;
 
   const events = useMemo(
     () =>
@@ -143,24 +142,9 @@ export function LeagueDetail({ league }: { league: League }) {
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <JoinCodeBadge code={joinCode} size="lg" />
-            <button
-              type="button"
-              disabled={pending}
-              className="text-sm font-semibold text-slate-600 underline-offset-2 hover:underline disabled:opacity-50"
-              onClick={() => {
-                startTransition(async () => {
-                  const result = await regenerateJoinCodeAction(league.id);
-                  if (!result.ok) {
-                    setMessage(result.message);
-                    return;
-                  }
-                  if (result.joinCode) setJoinCode(result.joinCode);
-                  router.refresh();
-                });
-              }}
-            >
-              Regenerate code
-            </button>
+            <p className="text-xs text-slate-500">
+              Permanent join code — cannot be changed or reused.
+            </p>
           </div>
         </div>
         <Link

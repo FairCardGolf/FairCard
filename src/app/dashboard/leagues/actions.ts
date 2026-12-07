@@ -9,7 +9,6 @@ import {
   archiveLeagueForManager,
   createLeagueForManager,
   duplicateLeagueForManager,
-  regenerateLeagueJoinCode,
   updateLeagueEventForManager,
   updateLeagueForManager,
   updateManagerCourseCodePrefix,
@@ -130,22 +129,13 @@ export async function archiveLeagueAction(
 }
 
 export async function regenerateJoinCodeAction(
-  leagueId: string
+  _leagueId: string
 ): Promise<ActionResult> {
-  try {
-    const session = await requireLeagueManager();
-    const joinCode = await regenerateLeagueJoinCode(session, leagueId);
-    revalidateLeague(leagueId);
-    return { ok: true, id: leagueId, joinCode };
-  } catch (error) {
-    return {
-      ok: false,
-      message:
-        error instanceof Error
-          ? error.message
-          : "Could not regenerate the join code.",
-    };
-  }
+  return {
+    ok: false,
+    message:
+      "League join codes are permanent and cannot be changed or regenerated.",
+  };
 }
 
 export async function updateCourseCodePrefixAction(
