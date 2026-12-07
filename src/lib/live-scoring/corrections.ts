@@ -2,6 +2,7 @@ import { randomUUID } from "crypto";
 import type { ManagerSession } from "@/lib/session";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { resolveClubhouseForManager } from "@/lib/clubhouse/resolve";
+import { requireScoreEditPermission } from "@/lib/auth/require-manager";
 import { saveTournamentHoleScores } from "@/lib/tournaments/scoring-store";
 import { getTournamentForManager } from "@/lib/tournaments/store";
 import { getLeagueForManager } from "@/lib/leagues/store";
@@ -11,6 +12,7 @@ import type {
   ScoreCorrectionInput,
 } from "@/lib/live-scoring/types";
 import { saveLeagueHoleScores } from "@/lib/live-scoring/league-scoring";
+import { assertAuthorizedScorecardMutation } from "@/lib/live-scoring/scorecard-authz";
 
 function requireSupabase() {
   const supabase = getSupabaseAdmin();
@@ -70,7 +72,24 @@ export async function saveCompetitionScores(
     submit?: boolean;
   }
 ): Promise<{ scorecardId: string }> {
+  // Clubhouse + score-edit role required before any write.
+  await requireScoreEditPermission(session);
+
   if (input.competitionType === "tournament") {
+    const tournament = await getTournamentForManager(
+      session,
+      input.competitionId
+    );
+    if (!tournament) throw new Error("Tournament not found.");
+    const supabase = requireSupabase();
+    const { data: round } = await supabase
+      .from("tournament_rounds")
+      .select("id")
+      .eq("id", input.roundOrEventId)
+      .eq("tournament_id", input.competitionId)
+      .maybeSingle();
+    if (!round) throw new Error("Round does not belong to this tournament.");
+
     return saveTournamentHoleScores(session, {
       tournamentId: input.competitionId,
       roundId: input.roundOrEventId,
@@ -80,6 +99,13 @@ export async function saveCompetitionScores(
       submit: input.submit,
     });
   }
+
+  const league = await getLeagueForManager(session, input.competitionId);
+  if (!league) throw new Error("League not found.");
+  if (!league.events?.some((e) => e.id === input.roundOrEventId)) {
+    throw new Error("League night does not belong to this league.");
+  }
+
   return saveLeagueHoleScores(session, {
     leagueId: input.competitionId,
     eventId: input.roundOrEventId,
@@ -111,9 +137,15 @@ export async function applyScoreCorrection(
     throw new Error("Corrected score must be between 1 and 20.");
   }
 
-  const clubhouse = await resolveClubhouseForManager(session);
-  if (!clubhouse) throw new Error("Clubhouse not found.");
+  const authz = await assertAuthorizedScorecardMutation(session, {
+    competitionType: input.competitionType,
+    competitionId: input.competitionId,
+    roundOrEventId: input.roundOrEventId,
+    scorecardId: input.scorecardId,
+  });
 
+  const clubhouseId = authz.clubhouseId;
+  const card = authz.scorecard;
   const supabase = requireSupabase();
   const table =
     input.competitionType === "tournament"
@@ -124,15 +156,6 @@ export async function applyScoreCorrection(
       ? "tournament_hole_scores"
       : "league_hole_scores";
 
-  const { data: card, error: cardError } = await supabase
-    .from(table)
-    .select("*")
-    .eq("id", input.scorecardId)
-    .maybeSingle();
-  if (cardError || !card) {
-    throw new Error("Scorecard not found.");
-  }
-
   const status = String(card.status);
   const revision = Number(card.revision ?? 1);
   if (revision !== input.expectedRevision) {
@@ -141,22 +164,10 @@ export async function applyScoreCorrection(
     );
   }
 
-  let finalized = false;
-  if (input.competitionType === "tournament") {
-    const tournament = await getTournamentForManager(
-      session,
-      input.competitionId
-    );
-    if (!tournament) throw new Error("Tournament not found.");
-    finalized = Boolean(tournament.finalized_at) || status === "locked";
-  } else {
-    const league = await getLeagueForManager(session, input.competitionId);
-    if (!league) throw new Error("League not found.");
-    finalized = status === "locked";
-  }
+  const finalized = authz.finalized;
 
   if (finalized) {
-    const allowed = await managerCanCorrectFinalized(session, clubhouse.id);
+    const allowed = await managerCanCorrectFinalized(session, clubhouseId);
     if (!allowed) {
       throw new Error(
         "Finalized scores are locked. Historical corrections are disabled until authorized recalculation is enabled for this clubhouse."
@@ -229,7 +240,7 @@ export async function applyScoreCorrection(
   const correctionId = randomUUID();
   const { error: auditError } = await supabase.from("score_corrections").insert({
     id: correctionId,
-    clubhouse_id: clubhouse.id,
+    clubhouse_id: clubhouseId,
     competition_type: input.competitionType,
     league_id:
       input.competitionType === "league" ? input.competitionId : null,
@@ -355,22 +366,20 @@ export async function setScorecardReviewStatus(
     competitionType: LiveEventKind;
     competitionId: string;
     scorecardId: string;
+    roundOrEventId: string;
     status: "approved" | "returned" | "needs_review" | "reviewed";
     notes?: string;
   }
 ): Promise<void> {
-  const clubhouse = await resolveClubhouseForManager(session);
-  if (!clubhouse) throw new Error("Clubhouse not found.");
+  const authz = await assertAuthorizedScorecardMutation(session, {
+    competitionType: input.competitionType,
+    competitionId: input.competitionId,
+    roundOrEventId: input.roundOrEventId,
+    scorecardId: input.scorecardId,
+  });
 
-  if (input.competitionType === "tournament") {
-    const t = await getTournamentForManager(session, input.competitionId);
-    if (!t) throw new Error("Tournament not found.");
-    if (t.finalized_at) {
-      throw new Error("Cannot change review status on a finalized tournament.");
-    }
-  } else {
-    const league = await getLeagueForManager(session, input.competitionId);
-    if (!league) throw new Error("League not found.");
+  if (authz.finalized) {
+    throw new Error("Cannot change review status on a finalized scorecard.");
   }
 
   const supabase = requireSupabase();
@@ -397,12 +406,24 @@ export async function setScorecardReviewStatus(
     patch.reviewed_by_manager_id = session.id;
   }
 
-  const { error } = await supabase
-    .from(table)
-    .update(patch)
-    .eq("id", input.scorecardId);
+  // Bind update to competition + round so IDs cannot be swapped across events.
+  let query = supabase.from(table).update(patch).eq("id", input.scorecardId);
+  if (input.competitionType === "tournament") {
+    query = query
+      .eq("tournament_id", input.competitionId)
+      .eq("tournament_round_id", input.roundOrEventId);
+  } else {
+    query = query
+      .eq("league_id", input.competitionId)
+      .eq("league_event_id", input.roundOrEventId);
+  }
+
+  const { data: updated, error } = await query.select("id");
   if (error) {
     console.error("setScorecardReviewStatus:", error);
     throw new Error("Could not update scorecard review status.");
+  }
+  if (!updated?.length) {
+    throw new Error("Scorecard update rejected — relationship check failed.");
   }
 }

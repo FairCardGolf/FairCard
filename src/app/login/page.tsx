@@ -1,7 +1,10 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { BrandLogo } from "@/components/brand-logo";
 import { ManagerAuthForm } from "@/components/manager-auth-form";
 import { getSession } from "@/lib/auth";
+import { isManagerEmailVerified } from "@/lib/auth/email-verification";
+import { clearSessionCookie } from "@/lib/auth";
 import { redirect } from "next/navigation";
 
 export const instant = false;
@@ -14,7 +17,11 @@ export const metadata = {
 export default async function LoginPage() {
   const session = await getSession();
   if (session) {
-    redirect("/dashboard");
+    const verified = await isManagerEmailVerified(session.id);
+    if (verified) {
+      redirect("/dashboard");
+    }
+    await clearSessionCookie();
   }
 
   return (
@@ -43,10 +50,13 @@ export default async function LoginPage() {
               Manager Login
             </h1>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground sm:text-base">
-              Sign in with your username, or create an account for your course.
+              Sign in with your username, or create a free account for your
+              course. New accounts activate after email verification.
             </p>
           </div>
-          <ManagerAuthForm />
+          <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+            <ManagerAuthForm />
+          </Suspense>
         </div>
       </main>
     </div>

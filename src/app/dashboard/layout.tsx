@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { HubShell } from "@/components/manager-hub/hub-shell";
-import { getSession } from "@/lib/auth";
+import { clearSessionCookie, getSession } from "@/lib/auth";
+import { isManagerEmailVerified } from "@/lib/auth/email-verification";
 import { displayManagerName } from "@/lib/manager-display";
 import {
   countUnreadNotifications,
@@ -17,6 +18,17 @@ export default async function DashboardLayout({
   const session = await getSession();
   if (!session) {
     redirect("/login");
+  }
+
+  const verified = await isManagerEmailVerified(session.id);
+  if (!verified) {
+    await clearSessionCookie();
+    redirect(
+      "/login?verified=0&message=" +
+        encodeURIComponent(
+          "Verify your email before accessing Manager Hub."
+        )
+    );
   }
 
   const displayName = displayManagerName(session.username);

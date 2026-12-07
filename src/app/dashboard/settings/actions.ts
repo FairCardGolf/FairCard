@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createSessionToken, getSession, setSessionCookie } from "@/lib/auth";
+import { createSessionToken, setSessionCookie } from "@/lib/auth";
+import { requireVerifiedManager } from "@/lib/auth/require-manager";
 import {
   changeManagerPassword,
   confirmManagerEmailChange,
@@ -31,9 +32,7 @@ export type SettingsActionResult =
   | { ok: false; message: string };
 
 async function requireSession() {
-  const session = await getSession();
-  if (!session) throw new Error("Unauthorized");
-  return session;
+  return requireVerifiedManager();
 }
 
 function revalidateSettings() {

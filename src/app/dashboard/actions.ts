@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getSession } from "@/lib/auth";
+import { requireVerifiedManager } from "@/lib/auth/require-manager";
 import { approveMembershipHandicap } from "@/lib/clubhouse/handicaps";
 import {
   markAllNotificationsRead,
@@ -9,9 +9,7 @@ import {
 } from "@/lib/clubhouse/notifications";
 
 async function requireSession() {
-  const session = await getSession();
-  if (!session) throw new Error("You must be signed in.");
-  return session;
+  return requireVerifiedManager();
 }
 
 export async function approveHandicapAction(input: {

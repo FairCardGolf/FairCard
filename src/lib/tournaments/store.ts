@@ -23,19 +23,23 @@ function requireSupabase() {
   return supabase;
 }
 
-function normalizeCourse(name: string) {
-  return name.trim().toLowerCase();
+/**
+ * Clubhouse isolation: permanent clubhouse UUID only.
+ * Course name never grants tournament access.
+ */
+function canAccessTournament(
+  row: { clubhouse_id?: string | null },
+  clubhouseId: string
+) {
+  return Boolean(row.clubhouse_id) && String(row.clubhouse_id) === clubhouseId;
 }
 
-function canAccessTournament(
-  row: { course_name: string; clubhouse_id?: string | null },
-  session: ManagerSession,
-  clubhouseId: string | null
-) {
-  if (clubhouseId && row.clubhouse_id) {
-    return String(row.clubhouse_id) === clubhouseId;
+async function requireManagerClubhouseId(session: ManagerSession) {
+  const clubhouse = await resolveClubhouseForManager(session);
+  if (!clubhouse?.id) {
+    throw new Error("Clubhouse not found for this manager.");
   }
-  return normalizeCourse(row.course_name) === normalizeCourse(session.course_name);
+  return clubhouse;
 }
 
 function mapRound(row: Record<string, unknown>): TournamentRound {
@@ -141,20 +145,15 @@ export async function listTournamentsForManager(
   filters?: TournamentListFilters
 ): Promise<Tournament[]> {
   if (!isSupabaseConfigured()) return [];
-  const clubhouse = await resolveClubhouseForManager(session);
+  const clubhouse = await requireManagerClubhouseId(session);
   const supabase = requireSupabase();
 
   let query = supabase
     .from("tournaments")
     .select("*")
+    .eq("clubhouse_id", clubhouse.id)
     .order("start_date", { ascending: false })
     .order("name", { ascending: true });
-
-  if (clubhouse?.id) {
-    query = query.eq("clubhouse_id", clubhouse.id);
-  } else {
-    query = query.eq("course_name", session.course_name);
-  }
 
   if (filters?.status && filters.status !== "all") {
     query = query.eq("status", filters.status);
@@ -172,9 +171,8 @@ export async function listTournamentsForManager(
 
   const rows = (data ?? []).filter((row) =>
     canAccessTournament(
-      row as { course_name: string; clubhouse_id?: string | null },
-      session,
-      clubhouse?.id ?? null
+      row as { clubhouse_id?: string | null },
+      clubhouse.id
     )
   );
 
@@ -235,12 +233,14 @@ export async function getTournamentForManager(
   tournamentId: string
 ): Promise<Tournament | null> {
   if (!isSupabaseConfigured()) return null;
-  const clubhouse = await resolveClubhouseForManager(session);
+  const clubhouse = await requireManagerClubhouseId(session);
   const supabase = requireSupabase();
 
-  let query = supabase.from("tournaments").select("*").eq("id", tournamentId);
-  if (clubhouse?.id) query = query.eq("clubhouse_id", clubhouse.id);
-  else query = query.eq("course_name", session.course_name);
+  const query = supabase
+    .from("tournaments")
+    .select("*")
+    .eq("id", tournamentId)
+    .eq("clubhouse_id", clubhouse.id);
 
   const { data, error } = await query.maybeSingle();
   if (error) {
@@ -253,9 +253,8 @@ export async function getTournamentForManager(
   if (
     !data ||
     !canAccessTournament(
-      data as { course_name: string; clubhouse_id?: string | null },
-      session,
-      clubhouse?.id ?? null
+      data as { clubhouse_id?: string | null },
+      clubhouse.id
     )
   ) {
     return null;
@@ -294,7 +293,7 @@ export async function createTournamentForManager(
   input: TournamentInput
 ): Promise<Tournament> {
   const supabase = requireSupabase();
-  const clubhouse = await resolveClubhouseForManager(session);
+  const clubhouse = await requireManagerClubhouseId(session);
   const status = inferStatus(input);
   const now = new Date().toISOString();
   const provisionalId = randomUUID();
@@ -308,6 +307,7 @@ export async function createTournamentForManager(
   const insertRow: Record<string, unknown> = {
     id: provisionalId,
     manager_id: session.id,
+    clubhouse_id: clubhouse.id,
     course_name: session.course_name,
     name: input.name,
     description: input.description,
@@ -339,7 +339,6 @@ export async function createTournamentForManager(
     created_at: now,
     updated_at: now,
   };
-  if (clubhouse?.id) insertRow.clubhouse_id = clubhouse.id;
 
   const { data: tournamentRow, error: createError } = await supabase
     .from("tournaments")
@@ -378,7 +377,7 @@ export async function createTournamentForManager(
       .from("tournaments")
       .delete()
       .eq("id", tournamentRow.id)
-      .eq("course_name", session.course_name);
+      .eq("clubhouse_id", clubhouse.id);
     throw new Error("Could not create tournament rounds.");
   }
 
@@ -397,15 +396,13 @@ export async function createTournamentForManager(
     console.error("createTournament holes:", holesError);
   }
 
-  if (clubhouse) {
-    await recordClubhouseActivity(clubhouse.id, {
-      activityType: "tournament_created",
-      title: `Tournament created: ${input.name}`,
-      summary: `${input.rounds_count}-round ${input.tournament_format.replace(/_/g, " ")}`,
-      href: `/dashboard/tournaments/${tournamentRow.id}`,
-      managerId: session.id,
-    });
-  }
+  await recordClubhouseActivity(clubhouse.id, {
+    activityType: "tournament_created",
+    title: `Tournament created: ${input.name}`,
+    summary: `${input.rounds_count}-round ${input.tournament_format.replace(/_/g, " ")}`,
+    href: `/dashboard/tournaments/${tournamentRow.id}`,
+    managerId: session.id,
+  });
 
   return {
     ...mapTournament(tournamentRow, 0),
@@ -432,11 +429,11 @@ export async function updateTournamentForManager(
   }
 
   const supabase = requireSupabase();
-  const clubhouse = await resolveClubhouseForManager(session);
+  const clubhouse = await requireManagerClubhouseId(session);
   const status = inferStatus(input);
   const now = new Date().toISOString();
 
-  let query = supabase
+  const { error } = await supabase
     .from("tournaments")
     .update({
       name: input.name,
@@ -467,12 +464,8 @@ export async function updateTournamentForManager(
       payouts_enabled: input.payouts_enabled,
       updated_at: now,
     })
-    .eq("id", tournamentId);
-
-  if (clubhouse?.id) query = query.eq("clubhouse_id", clubhouse.id);
-  else query = query.eq("course_name", session.course_name);
-
-  const { error } = await query;
+    .eq("id", tournamentId)
+    .eq("clubhouse_id", clubhouse.id);
   if (error) {
     console.error("updateTournament:", error);
     throw new Error("Could not update the tournament.");
@@ -564,23 +557,20 @@ export async function archiveTournamentForManager(
 ): Promise<void> {
   const existing = await getTournamentForManager(session, tournamentId);
   if (!existing) throw new Error("Tournament not found.");
-  const clubhouse = await resolveClubhouseForManager(session);
+  const clubhouse = await requireManagerClubhouseId(session);
   const supabase = requireSupabase();
   const now = new Date().toISOString();
 
-  let query = supabase
+  const { error } = await supabase
     .from("tournaments")
     .update({
       status: "archived",
       archived_at: now,
       updated_at: now,
     })
-    .eq("id", tournamentId);
+    .eq("id", tournamentId)
+    .eq("clubhouse_id", clubhouse.id);
 
-  if (clubhouse?.id) query = query.eq("clubhouse_id", clubhouse.id);
-  else query = query.eq("course_name", session.course_name);
-
-  const { error } = await query;
   if (error) {
     console.error("archiveTournament:", error);
     throw new Error("Could not archive the tournament.");
@@ -597,7 +587,7 @@ export async function regenerateTournamentJoinCode(
     throw new Error("Archived tournament join codes cannot be regenerated.");
   }
 
-  const clubhouse = await resolveClubhouseForManager(session);
+  const clubhouse = await requireManagerClubhouseId(session);
   const code = await allocateUniqueJoinCode({
     codeType: "tournament",
     ownerTable: "tournaments",
@@ -606,15 +596,12 @@ export async function regenerateTournamentJoinCode(
   });
   const supabase = requireSupabase();
 
-  let query = supabase
+  const { error } = await supabase
     .from("tournaments")
     .update({ join_code: code, updated_at: new Date().toISOString() })
-    .eq("id", tournamentId);
+    .eq("id", tournamentId)
+    .eq("clubhouse_id", clubhouse.id);
 
-  if (clubhouse?.id) query = query.eq("clubhouse_id", clubhouse.id);
-  else query = query.eq("course_name", session.course_name);
-
-  const { error } = await query;
   if (error) {
     console.error("regenerateTournamentJoinCode:", error);
     throw new Error("Could not regenerate the join code.");

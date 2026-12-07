@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,14 +15,25 @@ type FieldErrors = Partial<
 
 export function ManagerAuthForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [mode, setMode] = useState<Mode>("login");
-  const [status, setStatus] = useState<"idle" | "submitting" | "error">("idle");
+  const [status, setStatus] = useState<"idle" | "submitting" | "error" | "verify">(
+    "idle"
+  );
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(
+    searchParams.get("verified") === "0"
+      ? searchParams.get("message")
+      : null
+  );
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [pendingUsername, setPendingUsername] = useState("");
+  const [pendingPassword, setPendingPassword] = useState("");
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setFormError(null);
+    setSuccessMessage(null);
     setFieldErrors({});
     setStatus("submitting");
 
@@ -52,8 +63,20 @@ export function ManagerAuthForm() {
       const result = (await response.json()) as {
         ok?: boolean;
         message?: string;
+        needsVerification?: boolean;
         fieldErrors?: FieldErrors;
       };
+
+      if (result.needsVerification) {
+        setPendingUsername(payload.username);
+        setPendingPassword(payload.password);
+        setSuccessMessage(
+          result.message ??
+            "Check your email to verify and activate Manager Hub access."
+        );
+        setStatus("verify");
+        return;
+      }
 
       if (!response.ok || !result.ok) {
         setFieldErrors(result.fieldErrors ?? {});
@@ -66,6 +89,35 @@ export function ManagerAuthForm() {
       router.refresh();
     } catch {
       setFormError("We couldn't reach the server. Please try again.");
+      setStatus("error");
+    }
+  }
+
+  async function resendVerification() {
+    if (!pendingUsername || !pendingPassword) return;
+    setStatus("submitting");
+    setFormError(null);
+    try {
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: pendingUsername,
+          password: pendingPassword,
+          resend_verification: true,
+        }),
+      });
+      const result = (await response.json()) as {
+        message?: string;
+        needsVerification?: boolean;
+      };
+      setSuccessMessage(
+        result.message ??
+          "If the account needs verification, a new email was sent."
+      );
+      setStatus("verify");
+    } catch {
+      setFormError("Could not resend the verification email.");
       setStatus("error");
     }
   }
@@ -84,6 +136,7 @@ export function ManagerAuthForm() {
           onClick={() => {
             setMode("login");
             setFormError(null);
+            setSuccessMessage(null);
             setFieldErrors({});
             setStatus("idle");
           }}
@@ -101,6 +154,7 @@ export function ManagerAuthForm() {
           onClick={() => {
             setMode("signup");
             setFormError(null);
+            setSuccessMessage(null);
             setFieldErrors({});
             setStatus("idle");
           }}
@@ -156,7 +210,7 @@ export function ManagerAuthForm() {
               label="Email"
               required
               error={fieldErrors.email}
-              hint="Linked to your account — you can change it later."
+              hint="We send a free activation link — no administrator approval needed."
             >
               <Input
                 id="email"
@@ -174,6 +228,7 @@ export function ManagerAuthForm() {
               label="Course name"
               required
               error={fieldErrors.course_name}
+              hint="Your clubhouse stays separate even if another course shares this name."
             >
               <Input
                 id="course_name"
@@ -185,6 +240,24 @@ export function ManagerAuthForm() {
               />
             </Field>
           </>
+        ) : null}
+
+        {successMessage ? (
+          <div
+            className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900"
+            role="status"
+          >
+            <p>{successMessage}</p>
+            {status === "verify" && pendingUsername ? (
+              <button
+                type="button"
+                onClick={resendVerification}
+                className="mt-2 font-medium underline-offset-2 hover:underline"
+              >
+                Resend verification email
+              </button>
+            ) : null}
+          </div>
         ) : null}
 
         {formError ? (

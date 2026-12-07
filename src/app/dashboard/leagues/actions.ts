@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getSession } from "@/lib/auth";
+import { requireVerifiedManager } from "@/lib/auth/require-manager";
 import {
   archiveLeagueForManager,
   createLeagueForManager,
@@ -28,11 +28,7 @@ export type ActionResult =
   | { ok: false; message: string; fieldErrors?: Record<string, string> };
 
 async function requireSession() {
-  const session = await getSession();
-  if (!session) {
-    throw new Error("Unauthorized");
-  }
-  return session;
+  return requireVerifiedManager();
 }
 
 function revalidateLeague(leagueId: string) {

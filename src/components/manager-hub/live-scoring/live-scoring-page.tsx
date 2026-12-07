@@ -228,6 +228,7 @@ export function LiveScoringPage({
         competitionType: scorecard.kind,
         competitionId: scorecard.competitionId,
         scorecardId: scorecard.id,
+        roundOrEventId: scorecard.roundOrEventId,
         status,
       });
       setReviewMessage(result.ok ? `Scorecard marked ${status.replaceAll("_", " ")}.` : result.message);

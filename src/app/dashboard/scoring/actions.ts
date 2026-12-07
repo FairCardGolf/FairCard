@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getSession } from "@/lib/auth";
+import { requireVerifiedManager } from "@/lib/auth/require-manager";
 import { assertSameOriginMutation } from "@/lib/live-scoring/security";
 import {
   applyScoreCorrection,
@@ -20,9 +20,7 @@ export type ActionResult =
   | { ok: false; message: string };
 
 async function requireSession() {
-  const session = await getSession();
-  if (!session) throw new Error("Sign in required.");
-  return session;
+  return requireVerifiedManager();
 }
 
 function revalidateScoring(competitionType: LiveEventKind, competitionId: string) {
@@ -88,6 +86,7 @@ export async function setScorecardReviewAction(input: {
   competitionType: LiveEventKind;
   competitionId: string;
   scorecardId: string;
+  roundOrEventId: string;
   status: "approved" | "returned" | "needs_review" | "reviewed";
   notes?: string;
 }): Promise<ActionResult> {

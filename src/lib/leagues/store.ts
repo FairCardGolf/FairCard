@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import type { ManagerSession } from "@/lib/session";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase";
+import { resolveClubhouseForManager } from "@/lib/clubhouse/resolve";
 import { suggestCourseCodePrefix } from "@/lib/leagues/join-codes";
 import {
   allocateUniqueJoinCode,
@@ -21,18 +22,23 @@ import type {
   LeagueStatus,
 } from "@/lib/leagues/types";
 
-function normalizeCourse(name: string) {
-  return name.trim().toLowerCase();
+/**
+ * Clubhouse isolation: authorization uses permanent clubhouse UUID only.
+ * Course name / join code / abbreviation never grant access.
+ */
+function canAccessLeague(
+  league: { clubhouse_id?: string | null },
+  clubhouseId: string
+) {
+  return Boolean(league.clubhouse_id) && String(league.clubhouse_id) === clubhouseId;
 }
 
-/** Clubhouse isolation: managers only see leagues for their own course. */
-function canAccessLeague(
-  league: { course_name: string },
-  session: ManagerSession
-) {
-  return (
-    normalizeCourse(league.course_name) === normalizeCourse(session.course_name)
-  );
+async function requireManagerClubhouseId(session: ManagerSession) {
+  const clubhouse = await resolveClubhouseForManager(session);
+  if (!clubhouse?.id) {
+    throw new Error("Clubhouse not found for this manager.");
+  }
+  return clubhouse.id;
 }
 
 function requireSupabase() {
@@ -89,6 +95,7 @@ function mapLeagueRow(
     starting_hole: Number(row.starting_hole ?? 1),
     archived_at: row.archived_at ? String(row.archived_at) : null,
     registered_players,
+    clubhouse_id: row.clubhouse_id ? String(row.clubhouse_id) : null,
   };
 }
 
@@ -163,11 +170,12 @@ export async function ensureLeagueJoinCodesForManager(
   session: ManagerSession
 ): Promise<void> {
   if (!isSupabaseConfigured()) return;
+  const clubhouseId = await requireManagerClubhouseId(session);
   const supabase = requireSupabase();
   const { data } = await supabase
     .from("leagues")
     .select("id, join_code")
-    .eq("course_name", session.course_name);
+    .eq("clubhouse_id", clubhouseId);
 
   for (const row of data ?? []) {
     if (row.join_code) continue;
@@ -181,7 +189,7 @@ export async function ensureLeagueJoinCodesForManager(
       .from("leagues")
       .update({ join_code: code })
       .eq("id", row.id)
-      .eq("course_name", session.course_name)
+      .eq("clubhouse_id", clubhouseId)
       .is("join_code", null);
   }
 }
@@ -203,12 +211,13 @@ export async function regenerateLeagueJoinCode(
     ownerId: leagueId,
     buildCandidate: buildLeagueJoinCodeCandidate,
   });
+  const clubhouseId = await requireManagerClubhouseId(session);
   const supabase = requireSupabase();
   const { error } = await supabase
     .from("leagues")
     .update({ join_code: code, updated_at: new Date().toISOString() })
     .eq("id", leagueId)
-    .eq("course_name", session.course_name);
+    .eq("clubhouse_id", clubhouseId);
   if (error) {
     console.error("regenerateLeagueJoinCode:", error);
     throw new Error("Could not regenerate the join code.");
@@ -279,13 +288,14 @@ export async function listLeaguesForManager(
 ): Promise<League[]> {
   if (!isSupabaseConfigured()) return [];
 
+  const clubhouseId = await requireManagerClubhouseId(session);
   await ensureLeagueJoinCodesForManager(session);
   const supabase = requireSupabase();
 
   let query = supabase
     .from("leagues")
     .select("*")
-    .eq("course_name", session.course_name)
+    .eq("clubhouse_id", clubhouseId)
     .order("season_year", { ascending: false })
     .order("name", { ascending: true });
 
@@ -303,7 +313,7 @@ export async function listLeaguesForManager(
   }
 
   const rows = (data ?? []).filter((row) =>
-    canAccessLeague(row as { course_name: string }, session)
+    canAccessLeague(row as { clubhouse_id?: string | null }, clubhouseId)
   );
 
   const ids = rows.map((r) => r.id as string);
@@ -385,19 +395,23 @@ export async function getLeagueForManager(
 ): Promise<League | null> {
   if (!isSupabaseConfigured()) return null;
 
+  const clubhouseId = await requireManagerClubhouseId(session);
   const supabase = requireSupabase();
   const { data, error } = await supabase
     .from("leagues")
     .select("*")
     .eq("id", leagueId)
-    .eq("course_name", session.course_name)
+    .eq("clubhouse_id", clubhouseId)
     .maybeSingle();
 
   if (error) {
     console.error("getLeagueForManager:", error);
     throw new Error("Could not load the league.");
   }
-  if (!data || !canAccessLeague(data as { course_name: string }, session)) {
+  if (
+    !data ||
+    !canAccessLeague(data as { clubhouse_id?: string | null }, clubhouseId)
+  ) {
     return null;
   }
 
@@ -431,8 +445,10 @@ export async function createLeagueForManager(
       input.recurring_day,
       input.scheduled_weeks
     );
-  const { resolveClubhouseForManager } = await import("@/lib/clubhouse/resolve");
   const clubhouse = await resolveClubhouseForManager(session);
+  if (!clubhouse?.id) {
+    throw new Error("Clubhouse not found for this manager.");
+  }
 
   const provisionalId = randomUUID();
   const join_code = await allocateUniqueJoinCode({
@@ -445,6 +461,7 @@ export async function createLeagueForManager(
   const insertRow: Record<string, unknown> = {
     id: provisionalId,
     manager_id: session.id,
+    clubhouse_id: clubhouse.id,
     course_name: session.course_name,
     name: input.name,
     description: input.description,
@@ -472,7 +489,6 @@ export async function createLeagueForManager(
     groups_count_override: input.groups_count_override,
     starting_hole: input.starting_hole,
   };
-  if (clubhouse?.id) insertRow.clubhouse_id = clubhouse.id;
 
   const { data: leagueRow, error: createError } = await supabase
     .from("leagues")
@@ -509,11 +525,11 @@ export async function createLeagueForManager(
       .from("leagues")
       .delete()
       .eq("id", leagueRow.id)
-      .eq("course_name", session.course_name);
+      .eq("clubhouse_id", clubhouse.id);
     throw new Error("Could not create the league schedule.");
   }
 
-  if (clubhouse) {
+  {
     const { recordClubhouseActivity } = await import(
       "@/lib/clubhouse/activity"
     );
@@ -588,7 +604,10 @@ export async function updateLeagueForManager(
       updated_at: now,
     })
     .eq("id", leagueId)
-    .eq("course_name", session.course_name);
+    .eq(
+      "clubhouse_id",
+      existing.clubhouse_id ?? (await requireManagerClubhouseId(session))
+    );
 
   if (error) {
     console.error("updateLeague:", error);
@@ -688,11 +707,15 @@ export async function archiveLeagueForManager(
   const supabase = requireSupabase();
   const now = new Date().toISOString();
 
+  if (!existing.clubhouse_id) {
+    throw new Error("League is missing clubhouse authorization.");
+  }
+
   const { error } = await supabase
     .from("leagues")
     .update({ status: "archived", archived_at: now, updated_at: now })
     .eq("id", leagueId)
-    .eq("course_name", session.course_name);
+    .eq("clubhouse_id", existing.clubhouse_id);
 
   if (error) {
     console.error("archiveLeague:", error);

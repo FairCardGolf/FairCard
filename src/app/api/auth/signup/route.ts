@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
+import { hashPassword, isValidUsername, normalizeUsername } from "@/lib/auth";
 import {
-  createSessionToken,
-  hashPassword,
-  isValidUsername,
-  normalizeUsername,
-  setSessionCookie,
-} from "@/lib/auth";
+  buildVerificationUrl,
+  createEmailVerificationToken,
+  sendManagerVerificationEmail,
+  storeManagerVerificationToken,
+} from "@/lib/auth/email-verification";
 import { assertBodyWithinLimit, checkRateLimit, clientIpKey } from "@/lib/rate-limit";
 import { isSessionSecretConfigured } from "@/lib/session";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase";
@@ -114,15 +114,19 @@ export async function POST(request: Request) {
   if (!clubhouseError && createdClubhouse?.id) {
     clubhouseId = String(createdClubhouse.id);
   } else if (clubhouseError) {
-    // Migration may not be applied yet — continue without clubhouse_id
     console.error("Manager signup clubhouse create:", clubhouseError);
   }
+
+  const issued = createEmailVerificationToken();
 
   const insertPayload: Record<string, unknown> = {
     username,
     email,
     course_name: courseName,
     password_hash: passwordHash,
+    email_verified_at: null,
+    email_verification_token_hash: issued.tokenHash,
+    email_verification_expires_at: issued.expiresAt,
   };
   if (clubhouseId) insertPayload.clubhouse_id = clubhouseId;
 
@@ -133,6 +137,10 @@ export async function POST(request: Request) {
     .single();
 
   if (error) {
+    // Roll back orphaned clubhouse if manager insert failed
+    if (clubhouseId) {
+      await supabase.from("clubhouses").delete().eq("id", clubhouseId);
+    }
     if (error.code === "23505") {
       const message = error.message.toLowerCase().includes("email")
         ? "That email is already registered."
@@ -159,16 +167,39 @@ export async function POST(request: Request) {
     }
   }
 
-  const token = await createSessionToken({
-    id: data.id,
-    username: data.username,
+  // Do not issue a Manager Hub session until email is verified.
+  try {
+    await storeManagerVerificationToken({
+      managerId: data.id,
+      tokenHash: issued.tokenHash,
+      expiresAt: issued.expiresAt,
+    });
+  } catch {
+    // Token already stored on insert; continue.
+  }
+
+  const verifyUrl = buildVerificationUrl(request, issued.token);
+  const emailResult = await sendManagerVerificationEmail({
     email: data.email,
-    course_name: data.course_name,
+    username: data.username,
+    courseName: data.course_name,
+    verifyUrl,
   });
-  await setSessionCookie(token);
+
+  if (!emailResult.sent) {
+    // Account exists but Hub stays locked until verification.
+    // In non-production without Resend, still return success with instructions.
+    console.warn(
+      "Manager signup verification email not sent:",
+      emailResult.reason
+    );
+  }
 
   return NextResponse.json({
     ok: true,
+    needsVerification: true,
+    message:
+      "Account created. Check your email to verify and activate Manager Hub access.",
     manager: {
       username: data.username,
       email: data.email,

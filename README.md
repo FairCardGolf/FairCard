@@ -91,8 +91,11 @@ After `setup.sql`, run these migrations in Supabase **SQL Editor** (same FairCar
 7. `supabase/migrations/20260409_tournament_score_processing.sql` — links eligible scorecards to `golf_rounds`, FairCard differential columns, flight handicap bands
 8. `supabase/migrations/20260410_clubhouse_settings_course_codes.sql` — permanent clubhouse join codes, issued-code registry, course layouts/tees/ratings, staff invitations, defaults, notification preferences
 9. `supabase/migrations/20260411_live_scoring.sql` — scorecard review statuses, append-only `score_corrections` audit, league scorecards/hole scores, competition result versions, finalized-correction permission flag
+10. `supabase/migrations/20260412_security_authz.sql` — manager email verification columns (existing accounts backfilled as verified), league/tournament `clubhouse_id` backfill from owning manager
 
-Copy each file → paste into SQL Editor → **Run**. Run the entire script with nothing highlighted. Validate new migrations on a test database before production. Do not apply `20260411_live_scoring.sql` in production until you approve it.
+Copy each file → paste into SQL Editor → **Run**. Run the entire script with nothing highlighted. Validate new migrations on a test database before production. Do not apply `20260411` or `20260412` in production until you approve them.
+
+New manager accounts stay locked out of Manager Hub until they click the email verification link. Public signup remains available and free; no administrator approval is required. League and tournament authorization uses permanent clubhouse UUIDs only — course names never grant access.
 
 ### Live Scoring
 

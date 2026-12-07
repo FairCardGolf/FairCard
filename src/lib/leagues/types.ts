@@ -136,6 +136,8 @@ export type League = {
   starting_hole: number;
   archived_at: string | null;
   registered_players: number;
+  /** Permanent clubhouse UUID — used for authorization, never course name. */
+  clubhouse_id: string | null;
   events?: LeagueEvent[];
 };
 
