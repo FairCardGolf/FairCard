@@ -11,7 +11,11 @@ import {
   Trophy,
   Users,
 } from "lucide-react";
-import { regenerateTournamentJoinCodeAction } from "@/app/dashboard/tournaments/actions";
+import {
+  finalizeTournamentAction,
+  regenerateTournamentJoinCodeAction,
+  startTournamentAction,
+} from "@/app/dashboard/tournaments/actions";
 import { JoinCodeBadge } from "@/components/manager-hub/leagues/join-code-badge";
 import { StatusBadge } from "@/components/manager-hub/status-badge";
 import {
@@ -128,10 +132,14 @@ export function TournamentDetail({
 
   const handicapsLocked = Boolean(tournament.handicaps_locked_at);
   const canManagePlayers =
-    tournament.status === "draft" || tournament.status === "upcoming";
+    !handicapsLocked &&
+    (tournament.status === "draft" || tournament.status === "upcoming");
   const canStart =
-    tournament.status === "upcoming" || tournament.status === "draft";
-  const canFinalize = false;
+    !tournament.started_at &&
+    (tournament.status === "upcoming" || tournament.status === "draft");
+  const canFinalize =
+    Boolean(tournament.started_at) && !tournament.finalized_at;
+  const [finalizeConfirm, setFinalizeConfirm] = useState("");
 
   function selectTab(next: TabId) {
     setTab(next);
@@ -396,29 +404,78 @@ export function TournamentDetail({
                 </button>
                 <button
                   type="button"
-                  disabled={!canStart}
+                  disabled={!canStart || pending}
                   title={
                     canStart
-                      ? "Starting will lock tournament handicaps once the handicap service is ready."
-                      : "Start is available for draft or upcoming tournaments."
+                      ? "Locks each golfer's FairCard Handicap snapshot for the event."
+                      : "Start is available before the tournament has begun."
                   }
                   className="rounded-xl border border-slate-200 px-3 py-3 text-left text-sm font-semibold text-slate-800 hover:bg-fairway-soft/50 disabled:cursor-not-allowed disabled:opacity-50"
-                  onClick={() =>
-                    setMessage(
-                      "Start Tournament will lock FairCard Handicap snapshots when the scoring and handicap services are operational."
-                    )
-                  }
+                  onClick={() => {
+                    setMessage(null);
+                    startTransition(async () => {
+                      const result = await startTournamentAction(tournament.id);
+                      if (!result.ok) {
+                        setMessage(result.message);
+                        return;
+                      }
+                      setMessage(
+                        result.netReady
+                          ? `Tournament started. Locked ${result.lockedCount ?? 0} handicap snapshot(s). Net scoring is ready.`
+                          : `Tournament started. Locked ${result.lockedCount ?? 0} handicap snapshot(s). Add course rating, slope, and par before enabling net scoring.`
+                      );
+                      router.refresh();
+                    });
+                  }}
                 >
                   Start Tournament
                 </button>
-                <button
-                  type="button"
-                  disabled={!canFinalize}
-                  title="Finalization requires completed scoring and handicap services."
-                  className="rounded-xl border border-slate-200 px-3 py-3 text-left text-sm font-semibold text-slate-800 disabled:cursor-not-allowed disabled:opacity-50 sm:col-span-2"
-                >
-                  Finalize Tournament
-                </button>
+                <div className="rounded-xl border border-slate-200 px-3 py-3 sm:col-span-2">
+                  <p className="text-sm font-semibold text-slate-800">
+                    Finalize Tournament
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Type FINALIZE to confirm. Safe to retry. Eligible individual
+                    rounds are marked for FairCard Handicap processing; team
+                    scramble/alternate-shot scores are excluded.
+                  </p>
+                  <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+                    <input
+                      value={finalizeConfirm}
+                      onChange={(e) => setFinalizeConfirm(e.target.value)}
+                      placeholder="FINALIZE"
+                      disabled={!canFinalize || pending}
+                      className="h-10 flex-1 rounded-lg border border-slate-200 px-3 text-sm disabled:opacity-50"
+                    />
+                    <button
+                      type="button"
+                      disabled={
+                        !canFinalize ||
+                        pending ||
+                        finalizeConfirm.trim().toUpperCase() !== "FINALIZE"
+                      }
+                      className="rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                      onClick={() => {
+                        setMessage(null);
+                        startTransition(async () => {
+                          const result = await finalizeTournamentAction(
+                            tournament.id,
+                            finalizeConfirm
+                          );
+                          if (!result.ok) {
+                            setMessage(result.message);
+                            return;
+                          }
+                          setFinalizeConfirm("");
+                          setMessage("Tournament finalized.");
+                          router.refresh();
+                        });
+                      }}
+                    >
+                      Confirm finalize
+                    </button>
+                  </div>
+                </div>
               </div>
             </section>
 

@@ -22,6 +22,11 @@ import {
   updatePairingTeeTime,
 } from "@/lib/tournaments/pairings-store";
 import { saveTournamentHoleScores } from "@/lib/tournaments/scoring-store";
+import {
+  finalizeTournamentForManager,
+  getFinalizationPreview,
+  startTournamentForManager,
+} from "@/lib/tournaments/lifecycle";
 import type { HoleScoreInput } from "@/lib/scoring/types";
 import type { TournamentInput } from "@/lib/tournaments/types";
 import { validateTournamentInput } from "@/lib/tournaments/validation";
@@ -340,6 +345,72 @@ export async function saveTournamentScoresAction(
       ok: false,
       message:
         error instanceof Error ? error.message : "Could not save scores.",
+    };
+  }
+}
+
+export async function startTournamentAction(
+  tournamentId: string
+): Promise<ActionResult & { netReady?: boolean; lockedCount?: number }> {
+  try {
+    const session = await requireSession();
+    const result = await startTournamentForManager(session, tournamentId);
+    revalidateTournament(tournamentId);
+    return {
+      ok: true,
+      id: tournamentId,
+      netReady: result.netReady,
+      lockedCount: result.lockedCount,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Could not start the tournament.",
+    };
+  }
+}
+
+export async function getFinalizationPreviewAction(tournamentId: string) {
+  try {
+    const session = await requireSession();
+    return {
+      ok: true as const,
+      preview: await getFinalizationPreview(session, tournamentId),
+    };
+  } catch (error) {
+    return {
+      ok: false as const,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Could not load finalization status.",
+    };
+  }
+}
+
+export async function finalizeTournamentAction(
+  tournamentId: string,
+  confirmation: string
+): Promise<ActionResult> {
+  try {
+    const session = await requireSession();
+    const result = await finalizeTournamentForManager(
+      session,
+      tournamentId,
+      confirmation
+    );
+    revalidateTournament(tournamentId);
+    return { ok: true, id: tournamentId, ...(result as object) };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Could not finalize the tournament.",
     };
   }
 }
