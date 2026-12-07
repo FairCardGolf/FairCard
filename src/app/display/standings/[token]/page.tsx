@@ -1,4 +1,3 @@
-import { notFound } from "next/navigation";
 import { loadTvDisplayPayload } from "@/lib/standings/tv-payload";
 import { TvStandingsClient } from "@/components/manager-hub/standings/tv-standings";
 
@@ -16,10 +15,7 @@ export default async function StandingsTvPage({
 }) {
   const { token } = await params;
   const payload = await loadTvDisplayPayload(token);
-  if (!payload.authorized && payload.reason === "invalid") {
-    notFound();
-  }
 
-  // Read-only television surface — no Manager Hub chrome.
+  // Always render the TV shell — invalid/revoked tokens show Display unavailable.
   return <TvStandingsClient token={token} initial={payload} />;
 }
