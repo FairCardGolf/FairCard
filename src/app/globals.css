@@ -183,3 +183,27 @@
   background: linear-gradient(180deg, #7db57a 0%, #5f9b5c 100%);
   box-shadow: 0 10px 24px rgba(95, 155, 92, 0.28);
 }
+
+@keyframes live-tv-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55);
+  }
+  50% {
+    opacity: 0.72;
+    box-shadow: 0 0 0 6px rgba(239, 68, 68, 0);
+  }
+}
+
+.live-tv-indicator {
+  box-shadow: 0 0 8px 2px rgba(239, 68, 68, 0.45);
+  animation: live-tv-pulse 2.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-tv-indicator {
+    animation: none;
+    opacity: 1;
+  }
+}

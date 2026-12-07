@@ -13,10 +13,19 @@ import {
   ClipboardList,
   BarChart3,
   Medal,
+  type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const nav = [
+type NavItem = {
+  href: string;
+  label: string;
+  icon?: LucideIcon;
+  exact?: boolean;
+  live?: boolean;
+};
+
+const nav: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, exact: true },
   { href: "/dashboard/leagues", label: "Leagues", icon: Flag },
   { href: "/dashboard/tournaments", label: "Tournaments", icon: Trophy },
@@ -25,6 +34,11 @@ const nav = [
   { href: "/dashboard/standings", label: "Standings", icon: BarChart3 },
   { href: "/dashboard/results", label: "Results", icon: Medal },
   { href: "/dashboard/settings", label: "Settings", icon: Settings },
+  {
+    href: "/dashboard/live-tv",
+    label: "Live TV Standings",
+    live: true,
+  },
 ];
 
 export function HubSidebar({
@@ -84,7 +98,14 @@ export function HubSidebar({
                     : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
                 )}
               >
-                <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+                {item.live ? (
+                  <span
+                    className="live-tv-indicator inline-flex h-2.5 w-2.5 shrink-0 rounded-full bg-red-500"
+                    aria-hidden
+                  />
+                ) : Icon ? (
+                  <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+                ) : null}
                 {item.label}
               </Link>
             );

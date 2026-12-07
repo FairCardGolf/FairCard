@@ -83,7 +83,7 @@ export async function createStandingsDisplayToken(
   const token = randomBytes(32).toString("base64url");
   const supabase = requireSupabase();
   const rotateSeconds = Math.min(
-    Math.max(input.rotateSeconds ?? 20, 8),
+    Math.max(input.rotateSeconds ?? 12, 8),
     120
   );
 

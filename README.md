@@ -76,7 +76,11 @@ Generate one with: `openssl rand -base64 32`
 
 ### Manager Hub
 
-After login, managers land on `/dashboard` (Manager Hub) with sidebar navigation for Leagues, Tournaments, Players, Scoring, Standings, Results, and Settings. The dashboard shows live clubhouse statistics, leagues, handicap review, upcoming events, needs-attention items, recent activity, and notifications. Manager Hub access is free for authorized course managers — there is no paywall.
+After login, managers land on `/dashboard` (Manager Hub) with sidebar navigation for Leagues, Tournaments, Players, Scoring, Standings, Results, Settings, and Live TV Standings. The dashboard shows live clubhouse statistics, leagues, handicap review, upcoming events, needs-attention items, recent activity, and notifications. Manager Hub access is free for authorized course managers — there is no paywall.
+
+### Live TV Standings
+
+`/dashboard/live-tv` is a simplified competition picker (Current/Past Leagues and Tournaments plus search). Clicking a competition creates a secure display token and opens the full-screen clubhouse television leaderboard at `/display/standings/[token]` in a new tab. The TV surface has no Manager Hub chrome, rotates pages every 12 seconds, rotates between applicable leaderboard types after each page cycle, and polls the read-only `/api/display/standings/[token]` endpoint for authoritative score updates. Display link creation/revocation remains available on the Standings page. Requires migrations `20260413` and `20260414`.
 
 ### Leagues + API rate-limit tables
 
