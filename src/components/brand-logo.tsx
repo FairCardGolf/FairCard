@@ -2,17 +2,16 @@ import Image from "next/image";
 import { cn } from "@/lib/utils";
 
 /**
- * Official FairCard wordmark + icon from /images/faircard-logo.png.
- * Use on light surfaces by default; pass variant="onDark" for dark green/black bars.
+ * Official FairCard wordmark + golf-flag icon from /images/faircard-logo.png.
+ * Same asset used by the public site header and Manager Hub.
+ * Do not apply brightness/invert filters — they erase the flag icon details.
  */
 export function BrandLogo({
   className,
   priority = false,
-  variant = "default",
 }: {
   className?: string;
   priority?: boolean;
-  variant?: "default" | "onDark";
 }) {
   return (
     <Image
@@ -25,11 +24,8 @@ export function BrandLogo({
       className={cn(
         // Preserve native wordmark proportions — never stretch or crop.
         "h-8 w-auto max-w-none object-contain object-left sm:h-9",
-        variant === "onDark"
-          ? // Light mark for dark headers; drop multiply so invert is not muted.
-            "brightness-0 invert mix-blend-normal"
-          : // Multiply knocks out remaining white backdrop on light surfaces.
-            "mix-blend-multiply",
+        // Multiply knocks out remaining white backdrop on light surfaces.
+        "mix-blend-multiply",
         className
       )}
     />

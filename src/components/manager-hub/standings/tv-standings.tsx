@@ -502,11 +502,13 @@ export function TvStandingsClient({
             </span>
           )}
           <span className="hidden h-8 w-px bg-white/30 sm:block" aria-hidden />
-          <BrandLogo
-            variant="onDark"
-            priority
-            className="h-8 w-auto sm:h-9 lg:h-10"
-          />
+          {/* Full-color official mark on a white plate — no CSS filters. */}
+          <div className="shrink-0 rounded-lg bg-white px-2.5 py-1.5">
+            <BrandLogo
+              priority
+              className="!h-7 !w-auto sm:!h-8 lg:!h-9"
+            />
+          </div>
         </div>
       </header>
 
