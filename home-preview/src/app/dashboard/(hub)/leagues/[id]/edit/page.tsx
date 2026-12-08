@@ -1,0 +1,29 @@
+import { notFound, redirect } from "next/navigation";
+import { LeagueForm } from "@/components/manager-hub/leagues/league-form";
+import { getSession } from "@/lib/auth";
+import { getLeagueForManager } from "@/lib/leagues/store";
+
+export const instant = false;
+
+export const metadata = { title: "Edit League | FairCard Manager Hub" };
+
+export default async function EditLeaguePage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const session = await getSession();
+  if (!session) redirect("/login");
+
+  const { id } = await params;
+  const league = await getLeagueForManager(session, id);
+  if (!league) notFound();
+
+  return (
+    <LeagueForm
+      mode="edit"
+      courseName={session.course_name}
+      league={league}
+    />
+  );
+}
