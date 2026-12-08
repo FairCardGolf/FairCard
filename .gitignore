@@ -57,3 +57,5 @@ next-env.d.ts
 .cache
 tmp/
 temp/
+home-preview/node_modules/
+home-preview/.next/
