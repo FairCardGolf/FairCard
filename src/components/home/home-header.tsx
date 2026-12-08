@@ -23,14 +23,15 @@ export function HomeHeader() {
   }, []);
 
   return (
-    <header className="pointer-events-none absolute inset-x-0 top-0 z-50">
+    <header className="pointer-events-none fixed inset-x-0 top-0 z-50">
       <div className="mx-auto max-w-6xl px-4 pt-4 sm:px-6 sm:pt-5">
         <div
           className={cn(
             "pointer-events-auto flex items-center justify-between gap-3 rounded-2xl border px-3 py-2.5 transition-all duration-300 sm:px-4",
             "bg-[rgba(16,44,34,0.55)] backdrop-blur-xl",
             "border-[rgba(201,171,114,0.35)] shadow-[0_10px_40px_rgba(0,0,0,0.25)]",
-            scrolled && "bg-[rgba(16,44,34,0.82)]"
+            scrolled &&
+              "bg-[rgba(16,44,34,0.92)] border-[rgba(201,171,114,0.55)] shadow-[0_12px_40px_rgba(0,0,0,0.35)]"
           )}
         >
           <a href="#top" className="shrink-0 py-0.5" aria-label="FairCard Golf home">

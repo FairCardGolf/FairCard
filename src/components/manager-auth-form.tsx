@@ -46,6 +46,7 @@ export function ManagerAuthForm() {
       password: String(data.get("password") ?? ""),
       email: String(data.get("email") ?? "").trim(),
       course_name: String(data.get("course_name") ?? "").trim(),
+      website: String(data.get("website") ?? ""), // honeypot
     };
 
     try {
@@ -164,7 +165,22 @@ export function ManagerAuthForm() {
         </button>
       </div>
 
-      <form onSubmit={onSubmit} className="space-y-4" noValidate>
+      <form onSubmit={onSubmit} className="relative space-y-4" noValidate>
+        {/* Honeypot — leave empty */}
+        <div
+          className="absolute left-[-10000px] top-auto h-px w-px overflow-hidden"
+          aria-hidden
+        >
+          <label htmlFor="website">Website</label>
+          <input
+            id="website"
+            name="website"
+            type="text"
+            tabIndex={-1}
+            autoComplete="off"
+          />
+        </div>
+
         <Field
           id="username"
           label="Username"

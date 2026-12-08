@@ -785,6 +785,17 @@ export async function revokeStaff(
     .eq("clubhouse_id", clubhouse!.id);
   if (error) throw new Error("Could not revoke staff access.");
 
+  // Clear stale clubhouse pointer so resolveClubhouseForManager cannot
+  // treat the revoked staff member as still belonging to this clubhouse.
+  await supabase
+    .from("managers")
+    .update({
+      clubhouse_id: null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", target.managerId)
+    .eq("clubhouse_id", clubhouse!.id);
+
   await recordClubhouseActivity(clubhouse!.id, {
     activityType: "staff_permission_changed",
     title: "Staff access revoked",

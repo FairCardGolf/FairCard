@@ -317,68 +317,51 @@ export function PricingSection() {
   return (
     <section id="pricing" className="scroll-mt-28 bg-[#F8F7F3] py-20 sm:py-28">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="mx-auto max-w-2xl text-center">
-          <p className="home-eyebrow text-xs tracking-[0.2em] text-[#C9AB72]">
-            SIMPLE PRICING
+        <article className="mx-auto max-w-3xl rounded-[2rem] border border-[#C9AB72]/45 bg-white px-6 py-12 text-center shadow-[0_24px_60px_rgba(16,44,34,0.08)] sm:px-12 sm:py-14">
+          <p className="home-eyebrow text-xs tracking-[0.22em] text-[#C9AB72]">
+            BUILT FOR GOLF COURSES
           </p>
-          <h2 className="mt-4 font-[family-name:var(--font-serif)] text-4xl text-[#102C22] sm:text-5xl">
-            Clear value. No software tax on the clubhouse.
+          <h2 className="mt-4 font-[family-name:var(--font-serif)] text-4xl leading-tight text-[#102C22] sm:text-5xl">
+            Powerful software.{" "}
+            <span className="italic text-[#C9AB72]">Zero cost.</span>
           </h2>
-        </div>
-
-        <div className="mt-12 grid gap-6 lg:grid-cols-2">
-          <article className="rounded-3xl border border-[#C9AB72]/40 bg-white p-8 shadow-lg">
-            <p className="text-sm font-semibold uppercase tracking-wide text-[#C9AB72]">
-              For Golf Courses
-            </p>
-            <p className="mt-4 font-[family-name:var(--font-serif)] text-5xl text-[#102C22]">
-              $0
-            </p>
-            <p className="mt-1 text-sm font-medium text-[#102C22]/70">Free</p>
-            <ul className="mt-6 space-y-2 text-sm text-[#102C22]/80">
-              {[
-                "League management",
-                "Tournament management",
-                "Player management",
-                "Live standings",
-                "Manager Hub",
-              ].map((item) => (
-                <li key={item}>• {item}</li>
-              ))}
-            </ul>
-            <a
-              href="#contact"
-              className="mt-8 inline-flex h-11 items-center rounded-full bg-[#C9AB72] px-5 text-sm font-semibold text-[#101211]"
-            >
-              Request course info
-            </a>
-          </article>
-
-          <article className="rounded-3xl border border-[#C9AB72]/35 bg-[#102C22] p-8 text-[#F8F7F3] shadow-lg">
-            <p className="text-sm font-semibold uppercase tracking-wide text-[#C9AB72]">
-              For Golfers
-            </p>
-            <p className="mt-4 font-[family-name:var(--font-serif)] text-5xl">
-              $39.99
-              <span className="text-2xl">/year</span>
-            </p>
-            <p className="mt-1 text-sm font-medium text-[#C9AB72]">
-              Planned subscription price
-            </p>
-            <ul className="mt-6 space-y-2 text-sm text-[#F8F7F3]/80">
-              <li>• 14-day free trial (planned)</li>
-              <li>• Access to supported golfer app features</li>
-              <li>• One subscription for the complete FairCard Golf experience</li>
-              <li>• Billing not operational yet — prepared for future app stores</li>
-            </ul>
-            <a
-              href="#golfers"
-              className="mt-8 inline-flex h-11 items-center rounded-full border border-[#C9AB72] px-5 text-sm font-semibold text-[#F8F7F3]"
-            >
-              Learn about the golfer app
-            </a>
-          </article>
-        </div>
+          <p className="mt-8 font-[family-name:var(--font-serif)] text-6xl tracking-tight text-[#102C22] sm:text-7xl">
+            $0
+            <span className="ml-2 text-2xl font-medium text-[#102C22]/70 sm:text-3xl">
+              / year
+            </span>
+          </p>
+          <p className="mx-auto mt-5 max-w-xl text-base leading-relaxed text-[#102C22]/75 sm:text-lg">
+            Everything your course needs to manage leagues and tournaments
+            without expensive software subscriptions.
+          </p>
+          <ul className="mx-auto mt-8 grid max-w-lg gap-3 text-left sm:grid-cols-2">
+            {[
+              "League management",
+              "Tournament management",
+              "Live scoring and standings",
+              "Player management",
+              "Automatic scheduling",
+              "FairCard Manager Hub",
+            ].map((item) => (
+              <li
+                key={item}
+                className="rounded-2xl border border-[#C9AB72]/35 bg-[#F8F7F3] px-4 py-3 text-sm font-medium text-[#102C22]"
+              >
+                {item}
+              </li>
+            ))}
+          </ul>
+          <a
+            href="#contact"
+            className="mt-10 inline-flex h-12 items-center justify-center rounded-full bg-[#C9AB72] px-8 text-sm font-semibold text-[#101211] transition hover:brightness-105"
+          >
+            Get Started for Free
+          </a>
+          <p className="mt-4 text-sm font-medium text-[#102C22]/70">
+            No setup fees. No course subscription fees.
+          </p>
+        </article>
       </div>
     </section>
   );
