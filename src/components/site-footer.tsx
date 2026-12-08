@@ -7,7 +7,7 @@ export function SiteFooter() {
       <div className="mx-auto flex max-w-6xl flex-col gap-5 px-4 py-10 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div>
           <BrandLogo className="h-7 sm:h-8" />
-          <p className="mt-3 text-sm text-muted-foreground">© 2026 FairCard</p>
+          <p className="mt-3 text-sm text-muted-foreground">© 2026 FairCard Golf</p>
         </div>
         <div className="space-y-1 text-sm text-muted-foreground">
           <p>

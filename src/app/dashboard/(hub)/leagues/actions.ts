@@ -24,12 +24,14 @@ import {
 } from "@/lib/leagues/pairings";
 import type { EventStatus, LeagueInput } from "@/lib/leagues/types";
 import { validateLeagueInput } from "@/lib/leagues/validation";
+import { assertSameOriginMutation } from "@/lib/live-scoring/security";
 
 export type ActionResult =
   | { ok: true; id?: string; joinCode?: string }
   | { ok: false; message: string; fieldErrors?: Record<string, string> };
 
 async function requireLeagueManager() {
+  await assertSameOriginMutation();
   const session = await requireVerifiedManager();
   await requireClubhouseCapability(session, "leagues.manage");
   return session;
@@ -142,6 +144,7 @@ export async function updateCourseCodePrefixAction(
   prefix: string
 ): Promise<ActionResult> {
   try {
+    await assertSameOriginMutation();
     const session = await requireVerifiedManager();
     await requireClubhouseCapability(session, "clubhouse.settings");
     const saved = await updateManagerCourseCodePrefix(session, prefix);

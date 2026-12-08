@@ -11,6 +11,7 @@ import {
 } from "@/lib/standings/tv-tokens";
 import { FORMAT_LABELS, type TournamentFormat } from "@/lib/tournaments/types";
 import { SCORING_FORMAT_LABELS } from "@/lib/leagues/types";
+import { sanitizePublicImageUrl } from "@/lib/security/public-url";
 
 export type TvColumnKey =
   | "pos"
@@ -451,7 +452,9 @@ async function buildLeagueBoards(
     clubhouse: {
       id: String(clubhouse.id),
       name: String(clubhouse.name),
-      logoUrl: clubhouse.logo_url ? String(clubhouse.logo_url) : null,
+      logoUrl: sanitizePublicImageUrl(
+        clubhouse.logo_url ? String(clubhouse.logo_url) : null
+      ),
     },
     competition: {
       type: "league",
@@ -856,7 +859,9 @@ async function buildTournamentBoards(
     clubhouse: {
       id: String(clubhouse.id),
       name: String(clubhouse.name),
-      logoUrl: clubhouse.logo_url ? String(clubhouse.logo_url) : null,
+      logoUrl: sanitizePublicImageUrl(
+        clubhouse.logo_url ? String(clubhouse.logo_url) : null
+      ),
     },
     competition: {
       type: "tournament",

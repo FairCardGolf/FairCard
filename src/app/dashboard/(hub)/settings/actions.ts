@@ -30,24 +30,28 @@ import type {
   NotificationPreferences,
   StaffRole,
 } from "@/lib/settings/types";
+import { assertSameOriginMutation } from "@/lib/live-scoring/security";
 
 export type SettingsActionResult =
   | { ok: true; message?: string; code?: string; verificationPrepared?: boolean }
   | { ok: false; message: string };
 
 async function requireSettingsEditor() {
+  await assertSameOriginMutation();
   const session = await requireVerifiedManager();
   await requireClubhouseCapability(session, "clubhouse.settings");
   return session;
 }
 
 async function requireStaffAdmin() {
+  await assertSameOriginMutation();
   const session = await requireVerifiedManager();
   await requireClubhouseCapability(session, "clubhouse.staff");
   return session;
 }
 
 async function requireSelf() {
+  await assertSameOriginMutation();
   const session = await requireVerifiedManager();
   await requireAccountSelfPermission(session);
   return session;

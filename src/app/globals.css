@@ -207,3 +207,21 @@
     opacity: 1;
   }
 }
+
+/* Homepage-only premium brand styling (does not restyle Manager Hub). */
+.home-premium {
+  font-family: var(--font-home-sans), var(--font-sans), system-ui, sans-serif;
+  color: #f8f7f3;
+}
+
+.home-premium .home-eyebrow {
+  font-family: var(--font-home-sans), var(--font-sans), system-ui, sans-serif;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-premium * {
+    scroll-behavior: auto !important;
+  }
+}

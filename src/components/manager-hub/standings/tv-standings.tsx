@@ -15,6 +15,7 @@ import {
   formatToPar,
   toParTone,
 } from "@/lib/standings/tv-format";
+import { sanitizePublicImageUrl } from "@/lib/security/public-url";
 
 const PAGE_ROTATE_MS = 12_000;
 const POLL_MS = 2_500;
@@ -455,12 +456,13 @@ export function TvStandingsClient({
     <div className="flex h-[100dvh] w-screen flex-col overflow-hidden bg-white text-[#0b3d2e]">
       <header className="grid shrink-0 grid-cols-[minmax(0,1.1fr)_minmax(0,1.6fr)_minmax(0,1.1fr)] items-center gap-3 bg-[#0b3d2e] px-4 py-3 text-white sm:gap-6 sm:px-8 sm:py-4">
         <div className="flex min-w-0 items-center gap-3">
-          {payload.clubhouse.logoUrl ? (
+          {sanitizePublicImageUrl(payload.clubhouse.logoUrl) ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
-              src={payload.clubhouse.logoUrl}
+              src={sanitizePublicImageUrl(payload.clubhouse.logoUrl)!}
               alt=""
               className="h-10 w-10 rounded-full object-cover sm:h-12 sm:w-12"
+              referrerPolicy="no-referrer"
             />
           ) : (
             <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15 sm:h-12 sm:w-12">

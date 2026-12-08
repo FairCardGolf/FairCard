@@ -34,7 +34,9 @@ function memoryCheck(
 
 /**
  * Rate limit that prefers a shared Supabase bucket (works across serverless
- * instances) and falls back to in-memory when the database is unavailable.
+ * instances). When Supabase is configured, store errors fail closed (deny)
+ * instead of falling back to per-instance memory. Memory is only used when
+ * the database is intentionally not configured (local/dev without Supabase).
  */
 export async function checkRateLimit(
   key: string,
@@ -47,7 +49,8 @@ export async function checkRateLimit(
 
   const supabase = getSupabaseAdmin();
   if (!supabase) {
-    return memoryCheck(key, limit, windowMs);
+    // Configured but client unavailable — fail closed.
+    return { ok: false, retryAfterSec: 60 };
   }
 
   const now = Date.now();
@@ -58,9 +61,8 @@ export async function checkRateLimit(
     .maybeSingle();
 
   if (error) {
-    // Table may not exist yet — fail open to memory, never skip limiting entirely.
     console.error("rate_limit lookup error:", error.message);
-    return memoryCheck(key, limit, windowMs);
+    return { ok: false, retryAfterSec: 60 };
   }
 
   const resetAt = data?.reset_at ? Date.parse(String(data.reset_at)) : 0;
@@ -68,17 +70,19 @@ export async function checkRateLimit(
 
   if (!data || !resetAt || resetAt <= now) {
     const nextReset = new Date(now + windowMs).toISOString();
-    const { error: upsertError } = await supabase.from("rate_limit_buckets").upsert(
-      {
-        bucket_key: key,
-        count: 1,
-        reset_at: nextReset,
-      },
-      { onConflict: "bucket_key" }
-    );
+    const { error: upsertError } = await supabase
+      .from("rate_limit_buckets")
+      .upsert(
+        {
+          bucket_key: key,
+          count: 1,
+          reset_at: nextReset,
+        },
+        { onConflict: "bucket_key" }
+      );
     if (upsertError) {
       console.error("rate_limit upsert error:", upsertError.message);
-      return memoryCheck(key, limit, windowMs);
+      return { ok: false, retryAfterSec: 60 };
     }
     return { ok: true };
   }
@@ -98,7 +102,7 @@ export async function checkRateLimit(
 
   if (updateError) {
     console.error("rate_limit update error:", updateError.message);
-    return memoryCheck(key, limit, windowMs);
+    return { ok: false, retryAfterSec: 60 };
   }
 
   return { ok: true };
@@ -119,10 +123,13 @@ export function assertBodyWithinLimit(
   if (!length) return null;
   const size = Number(length);
   if (Number.isFinite(size) && size > maxBytes) {
-    return new Response(JSON.stringify({ ok: false, message: "Request too large." }), {
-      status: 413,
-      headers: { "Content-Type": "application/json" },
-    });
+    return new Response(
+      JSON.stringify({ ok: false, message: "Request too large." }),
+      {
+        status: 413,
+        headers: { "Content-Type": "application/json" },
+      }
+    );
   }
   return null;
 }
