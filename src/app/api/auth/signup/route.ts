@@ -16,14 +16,11 @@ export async function POST(request: Request) {
   const tooLarge = assertBodyWithinLimit(request, 8_192);
   if (tooLarge) return tooLarge;
 
-  // Tight limit: signup creates a clubhouse + manager row. Prefer shared
-  // Supabase buckets (fail closed when configured) over generous per-IP bursts.
-  const rate = await checkRateLimit(
-    `auth-signup:${clientIpKey(request)}`,
-    3,
-    60 * 60_000
-  );
-  if (!rate.ok) {
+  const ip = clientIpKey(request);
+
+  // Layered rate limits for self-serve course manager registration.
+  const ipHourly = await checkRateLimit(`auth-signup:ip:${ip}`, 3, 60 * 60_000);
+  if (!ipHourly.ok) {
     return NextResponse.json(
       {
         ok: false,
@@ -32,7 +29,26 @@ export async function POST(request: Request) {
       },
       {
         status: 429,
-        headers: { "Retry-After": String(rate.retryAfterSec) },
+        headers: { "Retry-After": String(ipHourly.retryAfterSec) },
+      }
+    );
+  }
+
+  const ipDaily = await checkRateLimit(
+    `auth-signup:ip-day:${ip}`,
+    8,
+    24 * 60 * 60_000
+  );
+  if (!ipDaily.ok) {
+    return NextResponse.json(
+      {
+        ok: false,
+        message:
+          "Daily account creation limit reached for this network. Please try again tomorrow.",
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(ipDaily.retryAfterSec) },
       }
     );
   }
@@ -56,6 +72,7 @@ export async function POST(request: Request) {
     password?: string;
     email?: string;
     course_name?: string;
+    website?: string; // honeypot
   };
 
   try {
@@ -65,6 +82,16 @@ export async function POST(request: Request) {
       { ok: false, message: "Invalid request body." },
       { status: 400 }
     );
+  }
+
+  // Honeypot: bots that fill hidden fields are rejected quietly.
+  if (String(body.website ?? "").trim()) {
+    return NextResponse.json({
+      ok: true,
+      needsVerification: true,
+      message:
+        "Account created. Check your email to verify and activate Manager Hub access.",
+    });
   }
 
   const username = normalizeUsername(body.username ?? "");
@@ -92,6 +119,25 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { ok: false, message: "Please fix the highlighted fields.", fieldErrors },
       { status: 400 }
+    );
+  }
+
+  const emailHourly = await checkRateLimit(
+    `auth-signup:email:${email}`,
+    3,
+    60 * 60_000
+  );
+  if (!emailHourly.ok) {
+    return NextResponse.json(
+      {
+        ok: false,
+        message:
+          "Too many account creation attempts for this email. Please try again later.",
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(emailHourly.retryAfterSec) },
+      }
     );
   }
 
@@ -193,8 +239,6 @@ export async function POST(request: Request) {
   });
 
   if (!emailResult.sent) {
-    // Account exists but Hub stays locked until verification.
-    // In non-production without Resend, still return success with instructions.
     console.warn(
       "Manager signup verification email not sent:",
       emailResult.reason

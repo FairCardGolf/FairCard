@@ -63,10 +63,28 @@ async function ensureClubhouseManagerLink(
   }
 }
 
+async function loadClubhouseById(clubhouseId: string): Promise<Clubhouse | null> {
+  const supabase = getSupabaseAdmin();
+  if (!supabase) return null;
+  const { data, error } = await supabase
+    .from("clubhouses")
+    .select("*")
+    .eq("id", clubhouseId)
+    .maybeSingle();
+  if (error) {
+    console.error("loadClubhouseById:", error);
+    return null;
+  }
+  if (!data) return null;
+  return mapClubhouse(data as Record<string, unknown>);
+}
+
 /**
  * Resolve the authorized clubhouse for a manager session.
- * Uses managers.clubhouse_id / clubhouse_managers only — never course-name lookup.
- * If a legacy manager has no clubhouse yet, creates a dedicated new one for them.
+ *
+ * Authorization comes only from an active `clubhouse_managers` row.
+ * A stale `managers.clubhouse_id` after staff revocation must NEVER
+ * recreate membership or grant owner access.
  */
 export async function resolveClubhouseForManager(
   session: ManagerSession
@@ -87,36 +105,55 @@ export async function resolveClubhouseForManager(
   }
   if (!manager || manager.id !== session.id) return null;
 
-  if (manager.clubhouse_id) {
-    // Confirm explicit authorization row
-    const { data: auth } = await supabase
-      .from("clubhouse_managers")
-      .select("id")
-      .eq("manager_id", session.id)
-      .eq("clubhouse_id", manager.clubhouse_id)
-      .maybeSingle();
+  const { data: memberships, error: membershipError } = await supabase
+    .from("clubhouse_managers")
+    .select("clubhouse_id, role")
+    .eq("manager_id", session.id);
 
-    if (!auth) {
-      await ensureClubhouseManagerLink(
-        String(manager.clubhouse_id),
-        session.id,
-        "owner"
-      );
-    }
-
-    const { data: existing, error } = await supabase
-      .from("clubhouses")
-      .select("*")
-      .eq("id", manager.clubhouse_id)
-      .maybeSingle();
-    if (error) {
-      console.error("resolveClubhouseForManager clubhouse:", error);
-      return null;
-    }
-    if (existing) return mapClubhouse(existing as Record<string, unknown>);
+  if (membershipError) {
+    console.error("resolveClubhouseForManager memberships:", membershipError);
+    return null;
   }
 
-  // No authorized clubhouse yet — create a dedicated one (do NOT join by name)
+  const activeIds = (memberships ?? [])
+    .map((row) => String(row.clubhouse_id))
+    .filter(Boolean);
+
+  const preferredId = manager.clubhouse_id
+    ? String(manager.clubhouse_id)
+    : null;
+
+  // Stale pointer after revocation: clear it; do not re-insert membership.
+  if (preferredId && !activeIds.includes(preferredId)) {
+    await supabase
+      .from("managers")
+      .update({ clubhouse_id: null, updated_at: new Date().toISOString() })
+      .eq("id", session.id)
+      .eq("clubhouse_id", preferredId);
+  }
+
+  if (activeIds.length > 0) {
+    const clubhouseId =
+      preferredId && activeIds.includes(preferredId)
+        ? preferredId
+        : activeIds[0]!;
+
+    // Keep managers.clubhouse_id aligned with an authorized membership only.
+    if (preferredId !== clubhouseId) {
+      await supabase
+        .from("managers")
+        .update({
+          clubhouse_id: clubhouseId,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", session.id);
+    }
+
+    return loadClubhouseById(clubhouseId);
+  }
+
+  // No active membership — create a dedicated clubhouse for this manager
+  // (self-serve owner path). Never attach to another course by name.
   const courseName = String(manager.course_name || session.course_name).trim();
   const clubhouse = await createDedicatedClubhouse({ courseName });
   if (!clubhouse) return null;
@@ -128,13 +165,35 @@ export async function resolveClubhouseForManager(
     .is("clubhouse_id", null);
 
   if (linkError) {
+    // Another concurrent request may have linked them; re-read memberships.
     console.error("resolveClubhouseForManager link manager:", linkError);
+  } else {
+    await ensureClubhouseManagerLink(clubhouse.id, session.id, "owner");
+  }
+
+  // Confirm membership exists before returning (fail closed if link failed).
+  const { data: auth } = await supabase
+    .from("clubhouse_managers")
+    .select("id")
+    .eq("manager_id", session.id)
+    .eq("clubhouse_id", clubhouse.id)
+    .maybeSingle();
+
+  if (!auth) {
+    // Race: membership may already exist under a different clubhouse.
+    const { data: again } = await supabase
+      .from("clubhouse_managers")
+      .select("clubhouse_id")
+      .eq("manager_id", session.id)
+      .limit(1)
+      .maybeSingle();
+    if (again?.clubhouse_id) {
+      return loadClubhouseById(String(again.clubhouse_id));
+    }
     return null;
   }
 
-  await ensureClubhouseManagerLink(clubhouse.id, session.id, "owner");
-
-  // Attach only this manager's leagues (by manager_id), never all leagues with same name
+  // Attach only this manager's unscoped leagues (by manager_id).
   await supabase
     .from("leagues")
     .update({ clubhouse_id: clubhouse.id })
@@ -148,14 +207,10 @@ export async function assertManagerClubhouseAccess(
   session: ManagerSession,
   clubhouseId: string
 ): Promise<Clubhouse> {
-  const clubhouse = await resolveClubhouseForManager(session);
-  if (!clubhouse || clubhouse.id !== clubhouseId) {
-    throw new Error("You do not have access to this clubhouse.");
-  }
-
   const supabase = getSupabaseAdmin();
   if (!supabase) throw new Error("Database unavailable.");
 
+  // Fail closed: require an active membership row for THIS clubhouse.
   const { data: auth } = await supabase
     .from("clubhouse_managers")
     .select("id")
@@ -164,6 +219,11 @@ export async function assertManagerClubhouseAccess(
     .maybeSingle();
 
   if (!auth) {
+    throw new Error("You do not have access to this clubhouse.");
+  }
+
+  const clubhouse = await resolveClubhouseForManager(session);
+  if (!clubhouse || clubhouse.id !== clubhouseId) {
     throw new Error("You do not have access to this clubhouse.");
   }
 

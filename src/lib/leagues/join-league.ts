@@ -2,7 +2,7 @@
  * Future mobile / golfer join path.
  *
  * Join codes identify a league only. They are not authentication.
- * Enrollment requires an authenticated FairCard golfer (playerId).
+ * Enrollment and private league fields require an authenticated FairCard golfer.
  */
 
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase";
@@ -16,7 +16,48 @@ export type GolferJoinIdentity = {
   subscriptionEligible: boolean;
 };
 
-export async function findLeagueByJoinCode(rawCode: string) {
+export type LeagueJoinLookup = {
+  id: string;
+  name: string;
+  course_name: string;
+  clubhouse_id: string | null;
+  manager_id: string | null;
+  status: string;
+  join_code: string;
+};
+
+/**
+ * Public probe: is this code currently joinable?
+ * Does not return league id, name, course, status, or player data.
+ */
+export async function isLeagueJoinCodeJoinable(rawCode: string): Promise<boolean> {
+  if (!isSupabaseConfigured()) {
+    throw new Error("Database is not configured.");
+  }
+  const code = normalizeJoinCode(rawCode);
+  if (!isValidJoinCode(code)) return false;
+
+  const supabase = getSupabaseAdmin();
+  if (!supabase) throw new Error("Unable to connect to the database.");
+
+  const { data, error } = await supabase
+    .from("leagues")
+    .select("status")
+    .ilike("join_code", code)
+    .maybeSingle();
+
+  if (error) {
+    console.error("isLeagueJoinCodeJoinable:", error);
+    throw new Error("Could not look up that join code.");
+  }
+  if (!data) return false;
+  // Only open competitions are joinable; drafts stay private.
+  return data.status === "upcoming" || data.status === "active";
+}
+
+export async function findLeagueByJoinCode(
+  rawCode: string
+): Promise<LeagueJoinLookup> {
   if (!isSupabaseConfigured()) {
     throw new Error("Database is not configured.");
   }
@@ -41,6 +82,9 @@ export async function findLeagueByJoinCode(rawCode: string) {
     throw new Error("Could not look up that join code.");
   }
   if (!data) throw new Error("No league found for that join code.");
+  if (data.status === "draft") {
+    throw new Error("That league is not open for registration yet.");
+  }
   if (data.status === "archived") {
     throw new Error("That league is archived and no longer accepting joins.");
   }
@@ -49,7 +93,7 @@ export async function findLeagueByJoinCode(rawCode: string) {
       "That league is completed and no longer accepting new registrations."
     );
   }
-  return data;
+  return data as LeagueJoinLookup;
 }
 
 /**
