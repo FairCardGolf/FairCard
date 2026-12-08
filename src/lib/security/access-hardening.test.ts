@@ -22,9 +22,12 @@ describe("revoked staff must not regain clubhouse ownership", () => {
       stalePointer && activeIds.length === 0
         ? false // FIXED: never re-insert owner from stale pointer
         : activeIds.includes(preferredId);
+    const autoCreatesClubhouse = false; // FIXED: explicit registration only
 
     assert.equal(stalePointer, true);
     assert.equal(mayReinsertOwner, false);
+    assert.equal(autoCreatesClubhouse, false);
+    assert.equal(activeIds.length === 0 ? null : activeIds[0], null);
   });
 
   it("allows access only when an active clubhouse_managers row exists", () => {

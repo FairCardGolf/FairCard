@@ -6,6 +6,7 @@ import {
   countUnreadNotifications,
   listNotificationsForManager,
 } from "@/lib/clubhouse/notifications";
+import { resolveClubhouseForManager } from "@/lib/clubhouse/resolve";
 import { managerNeedsTermsAcceptance } from "@/lib/legal/service";
 
 export const instant = false;
@@ -21,6 +22,12 @@ export default async function HubLayout({
   // Backend gate: active Terms must be accepted before Hub pages load.
   if (await managerNeedsTermsAcceptance(session.id)) {
     redirect("/dashboard/legal/accept");
+  }
+
+  // No automatic clubhouse for revoked / unscoped managers.
+  const clubhouse = await resolveClubhouseForManager(session);
+  if (!clubhouse) {
+    redirect("/dashboard/register-clubhouse");
   }
 
   const displayName = displayManagerName(session.username);

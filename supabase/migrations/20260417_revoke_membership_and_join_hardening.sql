@@ -1,44 +1,74 @@
 -- FairCard Manager Hub — revoked staff + join-code hardening (DB layer)
--- Non-destructive. Safe to re-run.
+-- Non-destructive. Safe to re-run (idempotent).
 -- Does NOT delete managers, clubhouses, leagues, tournaments, golfers, or scores.
--- Does NOT change Manager Hub UI.
+-- Does NOT change Manager Hub UI for authorized managers.
 --
 -- REVIEW ONLY BEFORE PRODUCTION:
---   1. Read this entire script.
---   2. Validate on a staging / test Supabase project first.
---   3. Do not highlight a subset — run the whole script.
---   4. App-layer fixes in this release also clear managers.clubhouse_id on
---      revoke and refuse to re-insert clubhouse_managers from a stale pointer.
+--   1. Run the PREVIEW query below (read-only) and confirm the result set.
+--   2. Validate on staging / isolated Supabase (or local roles fixture).
+--   3. Deploy the updated website FIRST, then apply this SQL.
+--   4. Do not highlight a subset — run the whole script.
+--
+-- ---------------------------------------------------------------------------
+-- PREVIEW (read-only) — run BEFORE applying. Paste separately in SQL editor:
+--
+--   SELECT
+--     m.id,
+--     m.username,
+--     m.email,
+--     m.clubhouse_id,
+--     c.name AS pointed_clubhouse_name,
+--     EXISTS (
+--       SELECT 1
+--       FROM public.clubhouse_managers cm
+--       WHERE cm.manager_id = m.id
+--     ) AS has_any_membership,
+--     EXISTS (
+--       SELECT 1
+--       FROM public.clubhouse_managers cm
+--       WHERE cm.manager_id = m.id
+--         AND cm.clubhouse_id = m.clubhouse_id
+--     ) AS has_membership_for_pointer
+--   FROM public.managers m
+--   LEFT JOIN public.clubhouses c ON c.id = m.clubhouse_id
+--   WHERE m.clubhouse_id IS NOT NULL
+--     AND NOT EXISTS (
+--       SELECT 1
+--       FROM public.clubhouse_managers cm
+--       WHERE cm.manager_id = m.id
+--         AND cm.clubhouse_id = m.clubhouse_id
+--     )
+--   ORDER BY m.username;
+--
+-- Expected: only revoked / orphaned pointers. Legitimate owners and active
+-- staff MUST have has_membership_for_pointer = true and must NOT appear here.
+-- ---------------------------------------------------------------------------
 --
 -- What this migration does:
---   A) Trigger: when a clubhouse_managers row is deleted, clear that manager's
---      managers.clubhouse_id if it still points at the revoked clubhouse.
---      This stops stale pointers from surviving staff revocation.
---   B) Helper: manager_has_active_clubhouse_membership(manager, clubhouse)
---      for fail-closed capability checks (membership row required).
---   C) Reaffirm RLS on sensitive tables with NO anon/authenticated policies.
---      Next.js continues to use service_role (bypasses RLS); policies stay
---      deny-by-default for PostgREST public roles.
+--   A) Trigger: DELETE on clubhouse_managers clears matching managers.clubhouse_id
+--   B) Helper: manager_has_active_clubhouse_membership (membership row required)
+--   C) One-time hygiene: null stale clubhouse_id pointers (no row deletes)
+--   D) Reaffirm RLS + revoke table privileges from anon/authenticated
+--   E) Explicit EXECUTE revoke from PUBLIC, anon, authenticated on new functions
 --
--- What this migration does NOT do:
---   - Invitation-only signup
---   - Destructive deletes / truncates
---   - Changing existing owner memberships that are still present
+-- Staff revoke model: Manager Hub DELETES clubhouse_managers rows (no inactive
+-- status on that table). Golfer clubhouse_memberships may be inactive separately;
+-- those do not grant Manager Hub access.
 
 BEGIN;
 
 -- ---------------------------------------------------------------------------
--- A) Clear stale managers.clubhouse_id when membership is revoked
+-- A) Clear stale managers.clubhouse_id when membership is revoked (DELETE)
 -- ---------------------------------------------------------------------------
 create or replace function public.faircard_clear_manager_clubhouse_on_revoke()
 returns trigger
 language plpgsql
 security definer
-set search_path = public
+set search_path = pg_catalog, public
 as $$
 begin
   -- Only clear when the manager still points at THIS clubhouse.
-  -- Leaves other clubhouse pointers alone. Never deletes the manager row.
+  -- Never deletes the manager row. Never restores access.
   update public.managers
   set
     clubhouse_id = null,
@@ -58,11 +88,26 @@ create trigger clubhouse_managers_clear_manager_clubhouse_on_delete
   for each row
   execute function public.faircard_clear_manager_clubhouse_on_revoke();
 
+-- Fail closed: only service_role may execute (PUBLIC / anon / authenticated revoked)
 revoke all on function public.faircard_clear_manager_clubhouse_on_revoke() from public;
-grant execute on function public.faircard_clear_manager_clubhouse_on_revoke() to service_role;
+do $$
+begin
+  begin
+    revoke all on function public.faircard_clear_manager_clubhouse_on_revoke() from anon;
+  exception when undefined_object then null;
+  end;
+  begin
+    revoke all on function public.faircard_clear_manager_clubhouse_on_revoke() from authenticated;
+  exception when undefined_object then null;
+  end;
+  begin
+    grant execute on function public.faircard_clear_manager_clubhouse_on_revoke() to service_role;
+  exception when undefined_object then null;
+  end;
+end $$;
 
 -- ---------------------------------------------------------------------------
--- B) Active membership helper (fail closed)
+-- B) Active membership helper (fail closed) — presence of membership row only
 -- ---------------------------------------------------------------------------
 create or replace function public.manager_has_active_clubhouse_membership(
   p_manager_id uuid,
@@ -72,7 +117,7 @@ returns boolean
 language sql
 stable
 security definer
-set search_path = public
+set search_path = pg_catalog, public
 as $$
   select exists (
     select 1
@@ -83,7 +128,21 @@ as $$
 $$;
 
 revoke all on function public.manager_has_active_clubhouse_membership(uuid, uuid) from public;
-grant execute on function public.manager_has_active_clubhouse_membership(uuid, uuid) to service_role;
+do $$
+begin
+  begin
+    revoke all on function public.manager_has_active_clubhouse_membership(uuid, uuid) from anon;
+  exception when undefined_object then null;
+  end;
+  begin
+    revoke all on function public.manager_has_active_clubhouse_membership(uuid, uuid) from authenticated;
+  exception when undefined_object then null;
+  end;
+  begin
+    grant execute on function public.manager_has_active_clubhouse_membership(uuid, uuid) to service_role;
+  exception when undefined_object then null;
+  end;
+end $$;
 
 -- One-time hygiene: clear managers.clubhouse_id when no membership exists
 -- for that clubhouse. Does not delete any rows; only nulls stale pointers.
