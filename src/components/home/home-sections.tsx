@@ -112,7 +112,7 @@ export function SpreadsheetsSection() {
             {courseBenefits.map((item) => (
               <li
                 key={item}
-                className="rounded-2xl border border-[#C9AB72]/25 bg-white/5 px-4 py-3 text-sm text-[#F8F7F3]/9 backdrop-blur"
+                className="rounded-2xl border border-[#C9AB72]/45 bg-[#F8F7F3]/12 px-4 py-3 text-sm font-medium leading-snug text-[#F8F7F3] shadow-[inset_0_1px_0_rgba(248,247,243,0.08)] backdrop-blur-sm"
               >
                 {item}
               </li>

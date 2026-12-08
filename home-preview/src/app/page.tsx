@@ -1,6 +1,5 @@
 import { HomeHeader } from "@/components/home/home-header";
 import { HomeHero } from "@/components/home/home-hero";
-import { ScrollPutt } from "@/components/home/scroll-putt";
 import {
   CourseBand,
   GetStartedSection,
@@ -18,7 +17,6 @@ export default function HomePage() {
       <HomeHeader />
       <main className="flex-1">
         <HomeHero />
-        <ScrollPutt />
         <PlatformSection />
         <CourseBand />
         <SpreadsheetsSection />
