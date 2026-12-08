@@ -182,9 +182,9 @@ export function clubhouseJoinDeepLink(code: string): string {
   )}`;
 }
 
+/** First-party QR image URL — does not leak join codes to third-party hosts. */
 export function clubhouseJoinQrUrl(code: string): string {
-  const target = clubhouseJoinDeepLink(code);
-  return `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(
-    target
+  return `/api/clubhouse/join-qr?code=${encodeURIComponent(
+    code.trim().toUpperCase()
   )}`;
 }

@@ -15,6 +15,7 @@ import {
   createStandingsDisplayToken,
   revokeStandingsDisplayToken,
 } from "@/lib/standings/tv-tokens";
+import { assertSameOriginMutation } from "@/lib/live-scoring/security";
 
 export type StandingsActionResult =
   | { ok: true; path?: string; tokenId?: string; message?: string }
@@ -30,6 +31,7 @@ export async function createTvDisplayLinkAction(input: {
   rotateSeconds?: number;
 }): Promise<StandingsActionResult> {
   try {
+    await assertSameOriginMutation();
     const session = await requireVerifiedManager();
 
     // Clear, ordered migration guidance before permission/token work.
@@ -83,6 +85,7 @@ export async function revokeTvDisplayLinkAction(
   tokenId: string
 ): Promise<StandingsActionResult> {
   try {
+    await assertSameOriginMutation();
     const session = await requireVerifiedManager();
     if (!(await isStaffCapabilityRpcAvailable())) {
       return { ok: false, message: staffCapabilityMigrationMessage() };

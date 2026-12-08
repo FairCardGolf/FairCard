@@ -58,16 +58,19 @@ export type ActionResult =
   | { ok: false; message: string; fieldErrors?: Record<string, string> };
 
 async function requireSession() {
+  await assertSameOriginMutation();
   return requireVerifiedManager();
 }
 
 async function requireTournamentManager() {
+  await assertSameOriginMutation();
   const session = await requireVerifiedManager();
   await requireClubhouseCapability(session, "tournaments.manage");
   return session;
 }
 
 async function requireScoreEditor() {
+  await assertSameOriginMutation();
   const session = await requireVerifiedManager();
   await requireClubhouseCapability(session, "scoring.edit");
   return session;

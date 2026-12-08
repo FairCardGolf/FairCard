@@ -16,14 +16,20 @@ export async function POST(request: Request) {
   const tooLarge = assertBodyWithinLimit(request, 8_192);
   if (tooLarge) return tooLarge;
 
+  // Tight limit: signup creates a clubhouse + manager row. Prefer shared
+  // Supabase buckets (fail closed when configured) over generous per-IP bursts.
   const rate = await checkRateLimit(
     `auth-signup:${clientIpKey(request)}`,
-    5,
-    60_000
+    3,
+    60 * 60_000
   );
   if (!rate.ok) {
     return NextResponse.json(
-      { ok: false, message: "Too many attempts. Please wait a minute." },
+      {
+        ok: false,
+        message:
+          "Too many account creation attempts from this network. Please try again later.",
+      },
       {
         status: 429,
         headers: { "Retry-After": String(rate.retryAfterSec) },

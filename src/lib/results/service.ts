@@ -23,6 +23,7 @@ import {
   SEASON_POINTS_LIMITATION,
   SKINS_LIMITATION,
 } from "@/lib/results/limitations";
+import { sanitizePublicImageUrl } from "@/lib/security/public-url";
 import type {
   ResultDetail,
   ResultListItem,
@@ -294,7 +295,9 @@ export async function getResultsBundle(
     clubhouse: {
       id: clubhouse.id,
       name: String(clubhouseRow?.name ?? clubhouse.name),
-      logoUrl: clubhouseRow?.logo_url ? String(clubhouseRow.logo_url) : null,
+      logoUrl: sanitizePublicImageUrl(
+        clubhouseRow?.logo_url ? String(clubhouseRow.logo_url) : null
+      ),
     },
     summary,
     filters: {

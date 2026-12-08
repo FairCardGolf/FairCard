@@ -18,6 +18,7 @@ import {
   defaultHoles,
   validateCourseCard,
 } from "@/lib/settings/course-math";
+import { sanitizePublicImageUrl } from "@/lib/security/public-url";
 import type {
   ClubhouseProfile,
   ClubhouseProfileInput,
@@ -113,7 +114,7 @@ export async function updateClubhouseProfile(
     .update({
       name,
       name_normalized: name.toLowerCase(),
-      logo_url: input.logo_url?.trim() || null,
+      logo_url: sanitizePublicImageUrl(input.logo_url?.trim() || null),
       street_address: input.street_address.trim(),
       city: input.city.trim(),
       state: input.state.trim().toUpperCase().slice(0, 2),
@@ -832,7 +833,9 @@ export async function updateManagerProfile(
     .update({
       first_name: input.firstName.trim(),
       last_name: input.lastName.trim(),
-      profile_image_url: input.profileImageUrl?.trim() || null,
+      profile_image_url: sanitizePublicImageUrl(
+        input.profileImageUrl?.trim() || null
+      ),
       updated_at: new Date().toISOString(),
     })
     .eq("id", session.id);

@@ -11,6 +11,7 @@ import {
   markAllNotificationsRead,
   markNotificationRead,
 } from "@/lib/clubhouse/notifications";
+import { assertSameOriginMutation } from "@/lib/live-scoring/security";
 
 export async function approveHandicapAction(input: {
   membershipId: string;
@@ -18,6 +19,7 @@ export async function approveHandicapAction(input: {
   notes?: string;
 }): Promise<{ ok: true } | { ok: false; message: string }> {
   try {
+    await assertSameOriginMutation();
     const session = await requireVerifiedManager();
     await requireClubhouseCapability(session, "handicaps.approve");
     await approveMembershipHandicap(session, {
@@ -41,6 +43,7 @@ export async function markNotificationReadAction(
   notificationId: string
 ): Promise<{ ok: true } | { ok: false; message: string }> {
   try {
+    await assertSameOriginMutation();
     const session = await requireVerifiedManager();
     await requireAccountSelfPermission(session);
     await markNotificationRead(session, notificationId);
@@ -61,6 +64,7 @@ export async function markAllNotificationsReadAction(): Promise<
   { ok: true } | { ok: false; message: string }
 > {
   try {
+    await assertSameOriginMutation();
     const session = await requireVerifiedManager();
     await requireAccountSelfPermission(session);
     await markAllNotificationsRead(session);
