@@ -16,7 +16,13 @@ type FieldErrors = Partial<
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export function ContactForm() {
+export function ContactForm({
+  tone = "default",
+}: {
+  /** Visual tone only — submission fields and API are unchanged. */
+  tone?: "default" | "premium";
+}) {
+  const premium = tone === "premium";
   const [status, setStatus] = useState<"idle" | "submitting" | "success" | "error">(
     "idle"
   );
@@ -97,11 +103,28 @@ export function ContactForm() {
 
   if (status === "success") {
     return (
-      <div className="animate-fade-in rounded-2xl border border-fairway/30 bg-fairway-soft p-8 text-center sm:p-10">
-        <h3 className="text-2xl font-bold text-fairway-dark">
+      <div
+        className={cn(
+          "animate-fade-in rounded-2xl border p-8 text-center sm:p-10",
+          premium
+            ? "border-[#C9AB72]/40 bg-white"
+            : "border-fairway/30 bg-fairway-soft"
+        )}
+      >
+        <h3
+          className={cn(
+            "text-2xl font-bold",
+            premium ? "text-[#102C22]" : "text-fairway-dark"
+          )}
+        >
           Thanks — we got your request.
         </h3>
-        <p className="mt-3 text-base leading-relaxed text-muted-foreground">
+        <p
+          className={cn(
+            "mt-3 text-base leading-relaxed",
+            premium ? "text-[#102C22]/70" : "text-muted-foreground"
+          )}
+        >
           We emailed you a confirmation and will follow up with details on how
           FairCard can help your course run smoother league nights.
         </p>
@@ -128,6 +151,7 @@ export function ContactForm() {
         label="Full name"
         required
         error={fieldErrors.full_name}
+        premium={premium}
       >
         <Input
           id="full_name"
@@ -135,11 +159,21 @@ export function ContactForm() {
           autoComplete="name"
           required
           aria-invalid={Boolean(fieldErrors.full_name)}
-          className="h-11"
+          className={cn(
+            "h-11",
+            premium &&
+              "border-[#C9AB72]/40 bg-white text-[#102C22] focus-visible:ring-[#C9AB72]/40"
+          )}
         />
       </Field>
 
-      <Field id="email" label="Email" required error={fieldErrors.email}>
+      <Field
+        id="email"
+        label="Email"
+        required
+        error={fieldErrors.email}
+        premium={premium}
+      >
         <Input
           id="email"
           name="email"
@@ -147,7 +181,11 @@ export function ContactForm() {
           autoComplete="email"
           required
           aria-invalid={Boolean(fieldErrors.email)}
-          className="h-11"
+          className={cn(
+            "h-11",
+            premium &&
+              "border-[#C9AB72]/40 bg-white text-[#102C22] focus-visible:ring-[#C9AB72]/40"
+          )}
         />
       </Field>
 
@@ -156,6 +194,7 @@ export function ContactForm() {
         label="Course name"
         required
         error={fieldErrors.course_name}
+        premium={premium}
       >
         <Input
           id="course_name"
@@ -163,7 +202,11 @@ export function ContactForm() {
           autoComplete="organization"
           required
           aria-invalid={Boolean(fieldErrors.course_name)}
-          className="h-11"
+          className={cn(
+            "h-11",
+            premium &&
+              "border-[#C9AB72]/40 bg-white text-[#102C22] focus-visible:ring-[#C9AB72]/40"
+          )}
         />
       </Field>
 
@@ -172,6 +215,7 @@ export function ContactForm() {
         label="How many golfers are typically in your league or weekly group?"
         required
         error={fieldErrors.league_size}
+        premium={premium}
       >
         <Input
           id="league_size"
@@ -182,7 +226,11 @@ export function ContactForm() {
           inputMode="numeric"
           required
           aria-invalid={Boolean(fieldErrors.league_size)}
-          className="h-11"
+          className={cn(
+            "h-11",
+            premium &&
+              "border-[#C9AB72]/40 bg-white text-[#102C22] focus-visible:ring-[#C9AB72]/40"
+          )}
         />
       </Field>
 
@@ -190,12 +238,17 @@ export function ContactForm() {
         id="biggest_headache"
         label="What's your biggest headache with league nights right now?"
         error={fieldErrors.biggest_headache}
+        premium={premium}
       >
         <Textarea
           id="biggest_headache"
           name="biggest_headache"
           rows={4}
-          className="min-h-24 resize-y"
+          className={cn(
+            "min-h-24 resize-y",
+            premium &&
+              "border-[#C9AB72]/40 bg-white text-[#102C22] focus-visible:ring-[#C9AB72]/40"
+          )}
         />
       </Field>
 
@@ -212,13 +265,21 @@ export function ContactForm() {
         type="submit"
         disabled={status === "submitting"}
         className={cn(
-          "cta-pill h-12 w-full rounded-full border-0 text-base font-semibold text-white hover:brightness-105 sm:w-auto sm:px-8"
+          "h-12 w-full rounded-full border-0 text-base font-semibold hover:brightness-105 sm:w-auto sm:px-8",
+          premium
+            ? "bg-[#C9AB72] text-[#101211]"
+            : "cta-pill text-white"
         )}
       >
         {status === "submitting" ? "Sending…" : "Get more info"}
       </Button>
 
-      <p className="text-sm text-muted-foreground">
+      <p
+        className={cn(
+          "text-sm",
+          premium ? "text-[#102C22]/65" : "text-muted-foreground"
+        )}
+      >
         We&apos;ll only email you about FairCard. No spam.
       </p>
     </form>
@@ -231,16 +292,24 @@ function Field({
   required,
   error,
   children,
+  premium,
 }: {
   id: string;
   label: string;
   required?: boolean;
   error?: string;
   children: React.ReactNode;
+  premium?: boolean;
 }) {
   return (
     <div className="space-y-2">
-      <Label htmlFor={id} className="text-sm font-medium text-foreground">
+      <Label
+        htmlFor={id}
+        className={cn(
+          "text-sm font-medium",
+          premium ? "text-[#102C22]" : "text-foreground"
+        )}
+      >
         {label}
         {required ? <span className="text-destructive"> *</span> : null}
       </Label>
