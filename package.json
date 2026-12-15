@@ -7,7 +7,10 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsx --test \"src/**/*.test.ts\""
+    "test": "tsx --test \"src/**/*.test.ts\"",
+    "seed:fcg-test": "node scripts/fcg-test-seed/seed.mjs",
+    "seed:fcg-test:cleanup": "node scripts/fcg-test-seed/cleanup.mjs",
+    "seed:fcg-test:local": "node scripts/fcg-test-seed/local-harness.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
