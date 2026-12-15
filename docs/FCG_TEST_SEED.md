@@ -3,8 +3,8 @@
 Reusable, idempotent seed + cleanup for the **FCG Test** clubhouse  
 (`ce70ca28-5ef8-43a4-ade3-6186daa26072`).
 
-**Status (2026-12-15):** Implemented and verified **locally only**.  
-**Not applied to production Supabase.** No production insert was performed.
+**Status (2026-12-15):** Implemented, verified locally, and **applied to production FCG Test**  
+(`ce70ca28-5ef8-43a4-ade3-6186daa26072`) after operator approval. Existing **TEST 1** league was preserved.
 
 Preserves C0–C8 posture: does not use Owner Portal / `faircard_admin` writes, does not change `ADMIN_DATA_MODE`, does not send email, and does not create subscriptions or real customer accounts.
 
@@ -45,10 +45,11 @@ Preserves C0–C8 posture: does not use Owner Portal / `faircard_admin` writes, 
 
 | Script | Purpose |
 |---|---|
-| `scripts/fcg-test-seed/seed.mjs` | Idempotent seed |
+| `scripts/fcg-test-seed/seed.mjs` | Idempotent seed (preferred when `DATABASE_URL` is available) |
 | `scripts/fcg-test-seed/cleanup.mjs` | Removes only seed-marked rows |
 | `scripts/fcg-test-seed/local-harness.mjs` | Local clubhouse + seed + re-seed + cleanup verification |
 | `scripts/fcg-test-seed/scoring.mjs` | Stroke-play / differential helpers aligned with Hub |
+| `scripts/fcg-test-seed/emit-sql.mjs` | Emits equivalent SQL for privileged SQL runners (e.g. Supabase MCP) when no Hub `DATABASE_URL` is present |
 
 ### Markers (cleanup keys)
 
@@ -68,13 +69,19 @@ node scripts/fcg-test-seed/local-harness.mjs
 
 Local result: 40 golfers, 35/5 handicap split, 32 league / 24 tournament enrollments, 4 weeks, 121 scorecards (incl. incomplete/missing edge cases), 476 historical rounds; re-seed stayed at 40 golfers; cleanup removed all seed rows.
 
-### Production (not run — requires your explicit approval later)
+### Production (applied 2026-12-15)
+
+Preflight: ops snapshot tables `_ops_backup_20261215_fcg_test_seed_*` plus project `ACTIVE_HEALTHY` managed backups; clubhouse ID/name check; join-code collision check; seed/cleanup scoped to seed markers only.
 
 ```bash
 export DATABASE_URL="postgres://…service_role_or_superuser…"
 export FCG_TEST_CLUBHOUSE_ID=ce70ca28-5ef8-43a4-ade3-6186daa26072
 export CONFIRM_FCG_TEST_SEED=1
 node scripts/fcg-test-seed/seed.mjs
+
+# Or, without DATABASE_URL:
+FCG_TEST_MANAGER_ID=<fcgtest manager uuid> node scripts/fcg-test-seed/emit-sql.mjs > seed.sql
+# apply seed.sql via a privileged SQL runner in ordered chunks
 
 # Cleanup later:
 export CONFIRM_FCG_TEST_CLEANUP=1
@@ -86,6 +93,7 @@ node scripts/fcg-test-seed/cleanup.mjs
 1. Prefer a connection that can `DELETE` from `issued_join_codes` and briefly disable the `handicap_history` delete trigger during cleanup (service_role alone cannot delete registry codes or history rows).
 2. Seed does **not** modify the existing `TEST 1` league.
 3. Do not point Owner Portal / `faircard_admin` at these writes.
+4. Post-seed counts (production): 40 golfers (35 approved / 5 pending), 40 memberships, 32 league / 24 tournament enrollments, 4 weeks, 121 scorecards, 476 historical rounds, 1 seed layout, TEST 1 preserved.
 
 ---
 
