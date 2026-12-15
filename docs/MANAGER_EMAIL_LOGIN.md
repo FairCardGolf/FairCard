@@ -4,10 +4,11 @@
 
 | Item | Status |
 |---|---|
-| Hub SQL `20260423_manager_email_login.sql` | Prepared — **not applied to production** |
-| Owner Portal SQL `20260423_admin_visible_managers_names.sql` | Prepared — **not applied to production** |
-| App changes (Hub + Owner Portal) | Implemented on branch `cursor/email-only-login-02a8` |
-| Production deploy | **Blocked** pending owner approval after local report |
+| Hub SQL `manager_email_login` | **Applied** to production |
+| Owner Portal SQL `admin_visible_managers_names` | **Applied** to production |
+| Pre-migrate fingerprint backup | `_ops_backup_20260423_managers_pre_email_login` |
+| App changes (Hub + Owner Portal) | Branch `cursor/email-only-login-02a8` → production deploy |
+| Owner Portal / `ADMIN_DATA_MODE` / C4–C8 | Untouched / isolated / paused |
 
 ## Behavior
 
