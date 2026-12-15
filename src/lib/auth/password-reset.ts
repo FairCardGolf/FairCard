@@ -28,22 +28,51 @@ function escapeHtml(value: string) {
     .replaceAll("'", "&#39;");
 }
 
-export function buildPasswordResetUrl(request: Request, token: string) {
+/** Official production Manager Hub origin for reset links. */
+export const OFFICIAL_APP_ORIGIN = "https://www.faircardgolf.com";
+
+export function resolveAppOrigin(request: Request) {
   const configured =
     process.env.APP_URL?.trim() ||
     process.env.NEXT_PUBLIC_APP_URL?.trim() ||
-    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "");
-  const origin =
-    configured ||
-    request.headers.get("origin") ||
-    (() => {
-      try {
-        return new URL(request.url).origin;
-      } catch {
-        return "http://localhost:3000";
-      }
-    })();
-  const url = new URL("/reset-password", origin);
+    "";
+  if (configured) {
+    try {
+      return new URL(configured).origin;
+    } catch {
+      /* fall through */
+    }
+  }
+  // Prefer the official FairCard domain over ephemeral *.vercel.app hosts.
+  if (process.env.VERCEL_ENV === "production") {
+    return OFFICIAL_APP_ORIGIN;
+  }
+  const headerOrigin = request.headers.get("origin");
+  if (headerOrigin) {
+    try {
+      return new URL(headerOrigin).origin;
+    } catch {
+      /* fall through */
+    }
+  }
+  try {
+    const requestOrigin = new URL(request.url).origin;
+    if (
+      process.env.NODE_ENV === "production" &&
+      /\.vercel\.app$/i.test(new URL(requestOrigin).host)
+    ) {
+      return OFFICIAL_APP_ORIGIN;
+    }
+    return requestOrigin;
+  } catch {
+    return process.env.NODE_ENV === "production"
+      ? OFFICIAL_APP_ORIGIN
+      : "http://localhost:3000";
+  }
+}
+
+export function buildPasswordResetUrl(request: Request, token: string) {
+  const url = new URL("/reset-password", resolveAppOrigin(request));
   url.searchParams.set("token", token);
   return url.toString();
 }
@@ -278,73 +307,60 @@ export async function lookupPasswordResetToken(
 /**
  * Consume a valid reset token, rotate password, bump session version,
  * invalidate other reset tokens, and notify by email.
+ *
+ * Token consumption is atomic: UPDATE … WHERE used_at IS NULL AND not expired
+ * must affect exactly one row before the password hash is rotated. A concurrent
+ * reuse attempt sees zero rows and fails closed.
  */
 export async function completeManagerPasswordReset(options: {
   token: string;
   newPassword: string;
 }) {
-  const lookup = await lookupPasswordResetToken(options.token);
-  if (!lookup.ok) {
-    const messages = {
-      invalid: "This reset link is invalid.",
-      expired: "This reset link has expired. Request a new one.",
-      used: "This reset link has already been used. Request a new one.",
-    } as const;
-    throw new Error(messages[lookup.reason]);
-  }
-
   const supabase = getSupabaseAdmin();
   if (!supabase) throw new Error("Database unavailable.");
 
+  const token = options.token.trim();
+  if (!token || token.length < 20) {
+    throw new Error("This reset link is invalid.");
+  }
+
+  const tokenHash = hashPasswordResetToken(token);
   const password_hash = await hashPassword(options.newPassword);
-  const now = new Date().toISOString();
 
-  const { data: current, error: currentError } = await supabase
-    .from("managers")
-    .select("session_version")
-    .eq("id", lookup.managerId)
-    .maybeSingle();
-  if (currentError || !current) {
+  const { data: consumed, error: consumeError } = await supabase.rpc(
+    "consume_manager_password_reset",
+    {
+      p_token_hash: tokenHash,
+      p_password_hash: password_hash,
+    }
+  );
+
+  if (consumeError) {
+    console.error("completeManagerPasswordReset rpc:", consumeError);
     throw new Error("Could not update password.");
   }
 
-  const nextVersion = Number(current.session_version ?? 1) + 1;
-
-  const { error: updateError } = await supabase
-    .from("managers")
-    .update({
-      password_hash,
-      session_version: nextVersion,
-      password_changed_at: now,
-      updated_at: now,
-    })
-    .eq("id", lookup.managerId);
-
-  if (updateError) {
-    console.error("completeManagerPasswordReset password:", updateError);
-    throw new Error("Could not update password.");
+  const row = Array.isArray(consumed) ? consumed[0] : consumed;
+  if (!row?.manager_id) {
+    const prior = await lookupPasswordResetToken(token);
+    if (prior.ok === false && prior.reason === "expired") {
+      throw new Error("This reset link has expired. Request a new one.");
+    }
+    if (prior.ok === false && prior.reason === "used") {
+      throw new Error(
+        "This reset link has already been used. Request a new one."
+      );
+    }
+    throw new Error("This reset link is invalid.");
   }
-
-  const { error: useError } = await supabase
-    .from("manager_password_reset_tokens")
-    .update({ used_at: now })
-    .eq("id", lookup.tokenId)
-    .is("used_at", null);
-
-  if (useError) {
-    console.error("completeManagerPasswordReset mark used:", useError);
-  }
-
-  await supabase
-    .from("manager_password_reset_tokens")
-    .update({ used_at: now })
-    .eq("manager_id", lookup.managerId)
-    .is("used_at", null);
 
   await sendManagerPasswordChangedEmail({
-    email: lookup.email,
-    username: lookup.username,
+    email: String(row.email),
+    username: String(row.username),
   });
 
-  return { username: lookup.username, email: lookup.email };
+  return {
+    username: String(row.username),
+    email: String(row.email),
+  };
 }

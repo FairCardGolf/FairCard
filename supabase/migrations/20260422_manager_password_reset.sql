@@ -60,4 +60,73 @@ end $$;
 grant select, insert, update, delete on table public.manager_password_reset_tokens
   to service_role;
 
+-- Atomic claim + password rotate (single transaction). Returns one row on success.
+create or replace function public.consume_manager_password_reset(
+  p_token_hash text,
+  p_password_hash text
+)
+returns table (
+  manager_id uuid,
+  username text,
+  email text
+)
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_token_id uuid;
+  v_manager_id uuid;
+begin
+  if p_token_hash is null or p_token_hash !~ '^[0-9a-f]{64}$' then
+    return;
+  end if;
+  if p_password_hash is null or length(p_password_hash) < 20 then
+    return;
+  end if;
+
+  update public.manager_password_reset_tokens t
+     set used_at = now()
+   where t.token_hash = p_token_hash
+     and t.used_at is null
+     and t.expires_at > now()
+  returning t.id, t.manager_id into v_token_id, v_manager_id;
+
+  if v_token_id is null then
+    return;
+  end if;
+
+  update public.managers m
+     set password_hash = p_password_hash,
+         session_version = coalesce(m.session_version, 1) + 1,
+         password_changed_at = now(),
+         updated_at = now()
+   where m.id = v_manager_id;
+
+  update public.manager_password_reset_tokens t
+     set used_at = coalesce(t.used_at, now())
+   where t.manager_id = v_manager_id
+     and t.used_at is null;
+
+  return query
+    select m.id, m.username, m.email
+      from public.managers m
+     where m.id = v_manager_id;
+end;
+$$;
+
+revoke all on function public.consume_manager_password_reset(text, text) from public;
+revoke all on function public.consume_manager_password_reset(text, text) from anon;
+revoke all on function public.consume_manager_password_reset(text, text) from authenticated;
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'faircard_admin') then
+    execute 'revoke all on function public.consume_manager_password_reset(text, text) from faircard_admin';
+  end if;
+exception
+  when undefined_object then null;
+end $$;
+
+grant execute on function public.consume_manager_password_reset(text, text) to service_role;
+
 commit;

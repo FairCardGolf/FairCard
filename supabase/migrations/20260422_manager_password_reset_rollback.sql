@@ -3,6 +3,8 @@
 
 begin;
 
+drop function if exists public.consume_manager_password_reset(text, text);
+
 drop table if exists public.manager_password_reset_tokens;
 
 alter table public.managers
