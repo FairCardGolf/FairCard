@@ -1,36 +1,25 @@
 # Manager Hub password recovery
 
-Prepared for production approval. **Do not apply the SQL migration or deploy until approved.**
+## Production status
 
-## Login investigation (FCG Test / `fcgtest`)
-
-| Check | Result |
+| Item | Status |
 |---|---|
-| Account exists | Yes — username `fcgtest`, clubhouse **FCG Test** |
-| Email verified | Yes |
-| Password hash present | Yes — bcrypt (`$2b$`), length 60 |
-| Production login API | Healthy — wrong password returns generic `Incorrect username or password.` |
-| Auth outage / lockout / missing hash | Not observed |
+| SQL migration `manager_password_reset` | **Applied** (`20261215020344`) |
+| App deploy | **Live** on `www.faircardgolf.com` (commit `51b226b`) |
+| `fcgtest` password | **Unchanged** (fingerprint match vs preflight backup) |
+| Owner Portal / `ADMIN_DATA_MODE` / C4–C8 | Untouched / paused |
 
-**Conclusion:** The Manager Hub authentication system is functioning. The failed login is consistent with an **incorrect password** (or using email/course name instead of username). Passwords were not read or modified during investigation.
+## Preflight results (before apply)
 
-## What this change adds
+1. Backup: created locked fingerprint table `_ops_backup_20260422_managers_pre_pw_reset` (1 row). Supabase project `ACTIVE_HEALTHY`.
+2. Existing accounts/passwords unchanged before and after migration.
+3. Atomic consume via `consume_manager_password_reset(token_hash, password_hash)`.
+4. Session invalidation via `managers.session_version` checked in `getSession()` (all Hub layouts).
+5. Reset links prefer `https://www.faircardgolf.com`.
+6. Resend already used for verification emails; forgot-password API returns branded-flow generic confirmation.
+7. Rate limits use existing `rate_limit_buckets` (+ Sec-Fetch-Site on mutations).
+8. `faircard_admin` has no SELECT/INSERT/EXECUTE on reset tokens/function.
 
-1. Login: Forgot password link, show/hide password, generic errors, username hint  
-2. `/forgot-password` + `POST /api/auth/forgot-password` (generic confirmation; Resend email)  
-3. `/reset-password?token=` + reset APIs (30-minute single-use hashed tokens)  
-4. Settings change password: current + new + confirm; bumps `session_version` (invalidates other sessions); confirmation email  
-5. Rate limits on forgot/reset; `Sec-Fetch-Site` mutation guard  
-6. Migration `20260422_manager_password_reset.sql` — `session_version`, `password_changed_at`, `manager_password_reset_tokens` (no Owner Portal grants)
+## Manual owner test
 
-## Local test results
-
-- Unit tests: **111/111 PASS** (includes password policy, token hashing, JWT `session_version`)  
-- SQL workflow (migrate → reset → invalidate tokens → rollback → reapply): **PASS**  
-- `npm run build`: **PASS** (routes `/forgot-password`, `/reset-password` present)
-
-## Not done until approval
-
-- Apply migration on Supabase project `sbvhjfjrthnopnlagrkf`  
-- Deploy Manager Hub to production  
-- Owner Portal / MFA / `ADMIN_DATA_MODE` / C4–C8: untouched / paused  
+Use Forgot password with the FCG Test manager email yourself. Do not rely on automated password changes.
