@@ -1,4 +1,8 @@
 import { createHash, randomBytes } from "crypto";
+import {
+  managerGreetingName,
+  normalizeManagerEmail,
+} from "@/lib/auth/manager-identity";
 import { hashPassword } from "@/lib/auth/passwords";
 import { RESEND_FROM, isResendConfigured } from "@/lib/email";
 import { getSupabaseAdmin } from "@/lib/supabase";
@@ -77,13 +81,13 @@ export function buildPasswordResetUrl(request: Request, token: string) {
   return url.toString();
 }
 
-export function normalizeManagerEmail(raw: string) {
-  return raw.trim().toLowerCase();
-}
+export { normalizeManagerEmail };
 
 export async function sendManagerPasswordResetEmail(options: {
   email: string;
   username: string;
+  firstName?: string;
+  lastName?: string;
   resetUrl: string;
 }) {
   if (!isResendConfigured()) {
@@ -94,9 +98,15 @@ export async function sendManagerPasswordResetEmail(options: {
     return { sent: false as const, reason: "not_configured" as const };
   }
 
+  const greeting = managerGreetingName({
+    firstName: options.firstName,
+    lastName: options.lastName,
+    email: options.email,
+  });
+
   const resend = new Resend(apiKey);
   const text = [
-    `Hi ${options.username},`,
+    `Hi ${greeting},`,
     "",
     "We received a request to reset your FairCard Manager Hub password.",
     "",
@@ -111,7 +121,7 @@ export async function sendManagerPasswordResetEmail(options: {
 
   const html = `
     <div style="font-family: Arial, Helvetica, sans-serif; line-height: 1.5; color: #1a3c34;">
-      <p>Hi ${escapeHtml(options.username)},</p>
+      <p>Hi ${escapeHtml(greeting)},</p>
       <p>We received a request to reset your <strong>FairCard Manager Hub</strong> password.</p>
       <p style="margin: 24px 0;">
         <a href="${escapeHtml(options.resetUrl)}"
@@ -145,6 +155,8 @@ export async function sendManagerPasswordResetEmail(options: {
 export async function sendManagerPasswordChangedEmail(options: {
   email: string;
   username: string;
+  firstName?: string;
+  lastName?: string;
 }) {
   if (!isResendConfigured()) {
     return { sent: false as const, reason: "not_configured" as const };
@@ -154,9 +166,15 @@ export async function sendManagerPasswordChangedEmail(options: {
     return { sent: false as const, reason: "not_configured" as const };
   }
 
+  const greeting = managerGreetingName({
+    firstName: options.firstName,
+    lastName: options.lastName,
+    email: options.email,
+  });
+
   const resend = new Resend(apiKey);
   const text = [
-    `Hi ${options.username},`,
+    `Hi ${greeting},`,
     "",
     "Your FairCard Manager Hub password was changed successfully.",
     "",
@@ -167,7 +185,7 @@ export async function sendManagerPasswordChangedEmail(options: {
 
   const html = `
     <div style="font-family: Arial, Helvetica, sans-serif; line-height: 1.5; color: #1a3c34;">
-      <p>Hi ${escapeHtml(options.username)},</p>
+      <p>Hi ${escapeHtml(greeting)},</p>
       <p>Your <strong>FairCard Manager Hub</strong> password was changed successfully.</p>
       <p style="font-size:13px;color:#556;">If you did not make this change, contact FairCard Golf support right away at
         <a href="mailto:admin@faircardgolf.com">admin@faircardgolf.com</a>.
@@ -206,7 +224,7 @@ export async function issueManagerPasswordReset(options: {
   const email = normalizeManagerEmail(options.email);
   const { data: manager, error } = await supabase
     .from("managers")
-    .select("id, username, email, email_verified_at")
+    .select("id, username, email, first_name, last_name, email_verified_at")
     .eq("email", email)
     .maybeSingle();
 
@@ -248,6 +266,8 @@ export async function issueManagerPasswordReset(options: {
   await sendManagerPasswordResetEmail({
     email: String(manager.email),
     username: String(manager.username),
+    firstName: String(manager.first_name ?? ""),
+    lastName: String(manager.last_name ?? ""),
     resetUrl,
   });
 
@@ -255,7 +275,15 @@ export async function issueManagerPasswordReset(options: {
 }
 
 export type ResetTokenLookup =
-  | { ok: true; managerId: string; tokenId: string; username: string; email: string }
+  | {
+      ok: true;
+      managerId: string;
+      tokenId: string;
+      username: string;
+      email: string;
+      firstName: string;
+      lastName: string;
+    }
   | { ok: false; reason: "invalid" | "expired" | "used" };
 
 export async function lookupPasswordResetToken(
@@ -286,7 +314,7 @@ export async function lookupPasswordResetToken(
 
   const { data: manager, error: managerError } = await supabase
     .from("managers")
-    .select("id, username, email")
+    .select("id, username, email, first_name, last_name")
     .eq("id", data.manager_id)
     .maybeSingle();
 
@@ -301,6 +329,8 @@ export async function lookupPasswordResetToken(
     tokenId: String(data.id),
     username: String(manager.username),
     email: String(manager.email),
+    firstName: String(manager.first_name ?? ""),
+    lastName: String(manager.last_name ?? ""),
   };
 }
 
@@ -364,3 +394,4 @@ export async function completeManagerPasswordReset(options: {
     email: String(row.email),
   };
 }
+

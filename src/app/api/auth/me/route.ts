@@ -9,8 +9,9 @@ export async function GET() {
   return NextResponse.json({
     ok: true,
     manager: {
-      username: session.username,
       email: session.email,
+      first_name: session.first_name ?? "",
+      last_name: session.last_name ?? "",
       course_name: session.course_name,
     },
   });

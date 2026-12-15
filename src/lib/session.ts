@@ -5,9 +5,12 @@ export const SESSION_DAYS = 14;
 
 export type ManagerSession = {
   id: string;
+  /** Legacy internal handle — retained for JWT compatibility; not a login id. */
   username: string;
   email: string;
   course_name: string;
+  first_name?: string;
+  last_name?: string;
   /** Must match managers.session_version; missing claim treated as 1. */
   session_version: number;
 };
@@ -42,6 +45,8 @@ export async function createSessionToken(manager: ManagerSession) {
     username: manager.username,
     email: manager.email,
     course_name: manager.course_name,
+    first_name: manager.first_name ?? "",
+    last_name: manager.last_name ?? "",
     session_version: manager.session_version,
   })
     .setProtectedHeader({ alg: "HS256" })
@@ -73,6 +78,10 @@ export async function verifySessionToken(
       username: payload.username,
       email: payload.email,
       course_name: payload.course_name,
+      first_name:
+        typeof payload.first_name === "string" ? payload.first_name : "",
+      last_name:
+        typeof payload.last_name === "string" ? payload.last_name : "",
       session_version,
     };
   } catch {

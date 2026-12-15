@@ -1,16 +1,21 @@
 import { NextResponse } from "next/server";
-import { hashPassword, isValidUsername, normalizeUsername } from "@/lib/auth";
+import { hashPassword } from "@/lib/auth";
 import {
   buildVerificationUrl,
   createEmailVerificationToken,
   sendManagerVerificationEmail,
   storeManagerVerificationToken,
 } from "@/lib/auth/email-verification";
+import {
+  allocateLegacyUsername,
+  isValidManagerEmail,
+  isValidPersonName,
+  normalizeManagerEmail,
+  normalizePersonName,
+} from "@/lib/auth/manager-identity";
 import { assertBodyWithinLimit, checkRateLimit, clientIpKey } from "@/lib/rate-limit";
 import { isSessionSecretConfigured } from "@/lib/session";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase";
-
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function POST(request: Request) {
   const tooLarge = assertBodyWithinLimit(request, 8_192);
@@ -18,7 +23,6 @@ export async function POST(request: Request) {
 
   const ip = clientIpKey(request);
 
-  // Layered rate limits for self-serve course manager registration.
   const ipHourly = await checkRateLimit(`auth-signup:ip:${ip}`, 3, 60 * 60_000);
   if (!ipHourly.ok) {
     return NextResponse.json(
@@ -68,7 +72,8 @@ export async function POST(request: Request) {
   }
 
   let body: {
-    username?: string;
+    first_name?: string;
+    last_name?: string;
     password?: string;
     email?: string;
     course_name?: string;
@@ -84,7 +89,6 @@ export async function POST(request: Request) {
     );
   }
 
-  // Honeypot: bots that fill hidden fields are rejected quietly.
   if (String(body.website ?? "").trim()) {
     return NextResponse.json({
       ok: true,
@@ -94,22 +98,26 @@ export async function POST(request: Request) {
     });
   }
 
-  const username = normalizeUsername(body.username ?? "");
+  const firstName = normalizePersonName(body.first_name ?? "");
+  const lastName = normalizePersonName(body.last_name ?? "");
   const password = body.password ?? "";
-  const email = (body.email ?? "").trim().toLowerCase();
+  const email = normalizeManagerEmail(body.email ?? "");
   const courseName = (body.course_name ?? "").trim();
 
   const fieldErrors: Record<string, string> = {};
-  if (!username) fieldErrors.username = "Username is required.";
-  else if (!isValidUsername(username)) {
-    fieldErrors.username =
-      "Use 3–32 characters: letters, numbers, and underscores only.";
+  if (!firstName) fieldErrors.first_name = "First name is required.";
+  else if (!isValidPersonName(firstName)) {
+    fieldErrors.first_name = "Enter a valid first name.";
+  }
+  if (!lastName) fieldErrors.last_name = "Last name is required.";
+  else if (!isValidPersonName(lastName)) {
+    fieldErrors.last_name = "Enter a valid last name.";
   }
   if (!password) fieldErrors.password = "Password is required.";
   else if (password.length < 8)
     fieldErrors.password = "Password must be at least 8 characters.";
   if (!email) fieldErrors.email = "Email is required.";
-  else if (!EMAIL_RE.test(email))
+  else if (!isValidManagerEmail(email))
     fieldErrors.email = "Enter a valid email address.";
   if (!courseName) fieldErrors.course_name = "Course name is required.";
   else if (courseName.length > 200)
@@ -151,8 +159,6 @@ export async function POST(request: Request) {
 
   const passwordHash = await hashPassword(password);
 
-  // Always create a dedicated clubhouse for this manager.
-  // Never attach to an existing clubhouse by matching course name.
   let clubhouseId: string | null = null;
   const { data: createdClubhouse, error: clubhouseError } = await supabase
     .from("clubhouses")
@@ -171,35 +177,66 @@ export async function POST(request: Request) {
 
   const issued = createEmailVerificationToken();
 
-  const insertPayload: Record<string, unknown> = {
-    username,
-    email,
-    course_name: courseName,
-    password_hash: passwordHash,
-    email_verified_at: null,
-    email_verification_token_hash: issued.tokenHash,
-    email_verification_expires_at: issued.expiresAt,
-  };
-  if (clubhouseId) insertPayload.clubhouse_id = clubhouseId;
+  let data:
+    | {
+        id: string;
+        username: string;
+        email: string;
+        course_name: string;
+        first_name: string;
+        last_name: string;
+      }
+    | null = null;
+  let lastError: { code?: string; message?: string } | null = null;
 
-  const { data, error } = await supabase
-    .from("managers")
-    .insert(insertPayload)
-    .select("id, username, email, course_name")
-    .single();
+  // Retry a few times if a generated legacy username collides.
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const username = allocateLegacyUsername(email);
+    const insertPayload: Record<string, unknown> = {
+      username,
+      email,
+      course_name: courseName,
+      first_name: firstName,
+      last_name: lastName,
+      password_hash: passwordHash,
+      email_verified_at: null,
+      email_verification_token_hash: issued.tokenHash,
+      email_verification_expires_at: issued.expiresAt,
+    };
+    if (clubhouseId) insertPayload.clubhouse_id = clubhouseId;
 
-  if (error) {
-    // Roll back orphaned clubhouse if manager insert failed
+    const result = await supabase
+      .from("managers")
+      .insert(insertPayload)
+      .select("id, username, email, course_name, first_name, last_name")
+      .single();
+
+    if (!result.error && result.data) {
+      data = result.data;
+      lastError = null;
+      break;
+    }
+    lastError = result.error;
+    if (result.error?.code === "23505") {
+      const msg = (result.error.message ?? "").toLowerCase();
+      if (msg.includes("email")) break; // email taken — stop retrying
+      // username collision — retry with a new legacy handle
+      continue;
+    }
+    break;
+  }
+
+  if (!data) {
     if (clubhouseId) {
       await supabase.from("clubhouses").delete().eq("id", clubhouseId);
     }
-    if (error.code === "23505") {
-      const message = error.message.toLowerCase().includes("email")
-        ? "That email is already registered."
-        : "That username is already taken.";
-      return NextResponse.json({ ok: false, message }, { status: 409 });
+    if (lastError?.code === "23505") {
+      return NextResponse.json(
+        { ok: false, message: "That email is already registered." },
+        { status: 409 }
+      );
     }
-    console.error("Manager signup error:", error);
+    console.error("Manager signup error:", lastError);
     return NextResponse.json(
       { ok: false, message: "Could not create your account. Please try again." },
       { status: 500 }
@@ -219,7 +256,6 @@ export async function POST(request: Request) {
     }
   }
 
-  // Do not issue a Manager Hub session until email is verified.
   try {
     await storeManagerVerificationToken({
       managerId: data.id,
@@ -234,6 +270,8 @@ export async function POST(request: Request) {
   const emailResult = await sendManagerVerificationEmail({
     email: data.email,
     username: data.username,
+    firstName: data.first_name,
+    lastName: data.last_name,
     courseName: data.course_name,
     verifyUrl,
   });
@@ -251,8 +289,9 @@ export async function POST(request: Request) {
     message:
       "Account created. Check your email to verify and activate Manager Hub access.",
     manager: {
-      username: data.username,
       email: data.email,
+      first_name: data.first_name,
+      last_name: data.last_name,
       course_name: data.course_name,
     },
   });

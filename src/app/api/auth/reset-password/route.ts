@@ -58,7 +58,7 @@ export async function GET(request: Request) {
     }
     return NextResponse.json({
       ok: true,
-      username: lookup.username,
+      email: lookup.email,
     });
   } catch {
     return NextResponse.json(
@@ -145,12 +145,12 @@ export async function POST(request: Request) {
     });
     const redirect = new URLSearchParams({
       reset: "1",
-      username: result.username,
+      email: result.email,
     });
     return NextResponse.json({
       ok: true,
-      message: `Password updated. Sign in as ${result.username} with your new password.`,
-      username: result.username,
+      message: `Password updated. Sign in with ${result.email} and your new password.`,
+      email: result.email,
       redirectTo: `/login?${redirect.toString()}`,
     });
   } catch (error) {
