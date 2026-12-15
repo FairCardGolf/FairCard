@@ -30,7 +30,7 @@ export default async function HubLayout({
     redirect("/dashboard/register-clubhouse");
   }
 
-  const displayName = displayManagerName(session.username);
+  const displayName = displayManagerName(session);
   const [notifications, unreadCount] = await Promise.all([
     listNotificationsForManager(session, 20),
     countUnreadNotifications(session),

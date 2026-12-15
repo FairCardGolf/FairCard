@@ -12,7 +12,10 @@ import { cn } from "@/lib/utils";
 type Mode = "login" | "signup";
 
 type FieldErrors = Partial<
-  Record<"username" | "password" | "email" | "course_name", string>
+  Record<
+    "email" | "password" | "first_name" | "last_name" | "course_name",
+    string
+  >
 >;
 
 export function ManagerAuthForm() {
@@ -28,15 +31,15 @@ export function ManagerAuthForm() {
       ? searchParams.get("message")
       : null
   );
-  const resetUsername = searchParams.get("username")?.trim() || null;
+  const resetEmail = searchParams.get("email")?.trim() || null;
   const [successMessage, setSuccessMessage] = useState<string | null>(
     searchParams.get("reset") === "1"
-      ? resetUsername
-        ? `Password updated. Sign in as ${resetUsername} with your new password.`
-        : "Password updated. Sign in with your username (or email) and new password."
+      ? resetEmail
+        ? `Password updated. Sign in with ${resetEmail} and your new password.`
+        : "Password updated. Sign in with your email and new password."
       : null
   );
-  const [pendingUsername, setPendingUsername] = useState("");
+  const [pendingEmail, setPendingEmail] = useState("");
   const [pendingPassword, setPendingPassword] = useState("");
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -50,18 +53,19 @@ export function ManagerAuthForm() {
     const data = new FormData(form);
 
     const payload = {
-      username: String(data.get("username") ?? "").trim(),
-      password: String(data.get("password") ?? ""),
       email: String(data.get("email") ?? "").trim(),
+      password: String(data.get("password") ?? ""),
+      first_name: String(data.get("first_name") ?? "").trim(),
+      last_name: String(data.get("last_name") ?? "").trim(),
       course_name: String(data.get("course_name") ?? "").trim(),
-      website: String(data.get("website") ?? ""), // honeypot
+      website: String(data.get("website") ?? ""),
     };
 
     try {
       const endpoint = mode === "login" ? "/api/auth/login" : "/api/auth/signup";
       const body =
         mode === "login"
-          ? { username: payload.username, password: payload.password }
+          ? { email: payload.email, password: payload.password }
           : payload;
 
       const response = await fetch(endpoint, {
@@ -78,7 +82,7 @@ export function ManagerAuthForm() {
       };
 
       if (result.needsVerification) {
-        setPendingUsername(payload.username);
+        setPendingEmail(payload.email);
         setPendingPassword(payload.password);
         setSuccessMessage(
           result.message ??
@@ -93,7 +97,7 @@ export function ManagerAuthForm() {
         setFormError(
           result.message ??
             (mode === "login"
-              ? "Incorrect username/email or password."
+              ? "Incorrect email or password."
               : "Something went wrong. Please try again.")
         );
         setStatus("error");
@@ -109,7 +113,7 @@ export function ManagerAuthForm() {
   }
 
   async function resendVerification() {
-    if (!pendingUsername || !pendingPassword) return;
+    if (!pendingEmail || !pendingPassword) return;
     setStatus("submitting");
     setFormError(null);
     try {
@@ -117,7 +121,7 @@ export function ManagerAuthForm() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          username: pendingUsername,
+          email: pendingEmail,
           password: pendingPassword,
           resend_verification: true,
         }),
@@ -179,7 +183,6 @@ export function ManagerAuthForm() {
       </div>
 
       <form onSubmit={onSubmit} className="relative space-y-4" noValidate>
-        {/* Honeypot — leave empty */}
         <div
           className="absolute left-[-10000px] top-auto h-px w-px overflow-hidden"
           aria-hidden
@@ -194,27 +197,63 @@ export function ManagerAuthForm() {
           />
         </div>
 
+        {mode === "signup" ? (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field
+              id="first_name"
+              label="First name"
+              required
+              error={fieldErrors.first_name}
+            >
+              <Input
+                id="first_name"
+                name="first_name"
+                autoComplete="given-name"
+                required
+                className="h-11"
+                aria-invalid={Boolean(fieldErrors.first_name)}
+              />
+            </Field>
+            <Field
+              id="last_name"
+              label="Last name"
+              required
+              error={fieldErrors.last_name}
+            >
+              <Input
+                id="last_name"
+                name="last_name"
+                autoComplete="family-name"
+                required
+                className="h-11"
+                aria-invalid={Boolean(fieldErrors.last_name)}
+              />
+            </Field>
+          </div>
+        ) : null}
+
         <Field
-          id="username"
-          label={mode === "login" ? "Username or email" : "Username"}
+          id="email"
+          label="Email address"
           required
-          error={fieldErrors.username}
+          error={fieldErrors.email}
           hint={
-            mode === "signup"
-              ? "3–32 characters. Letters, numbers, and underscores."
-              : "After a password reset, you can sign in with either your username or the email that received the reset link."
+            mode === "login"
+              ? "Use the email registered to your manager account."
+              : "We send a free activation link — no administrator approval needed."
           }
         >
           <Input
-            id="username"
-            name="username"
-            autoComplete="username"
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="email"
             required
             className="h-11"
             defaultValue={
-              mode === "login" && resetUsername ? resetUsername : undefined
+              mode === "login" && resetEmail ? resetEmail : undefined
             }
-            aria-invalid={Boolean(fieldErrors.username)}
+            aria-invalid={Boolean(fieldErrors.email)}
           />
         </Field>
 
@@ -247,24 +286,6 @@ export function ManagerAuthForm() {
 
         {mode === "signup" ? (
           <>
-            <Field
-              id="email"
-              label="Email"
-              required
-              error={fieldErrors.email}
-              hint="We send a free activation link — no administrator approval needed."
-            >
-              <Input
-                id="email"
-                name="email"
-                type="email"
-                autoComplete="email"
-                required
-                className="h-11"
-                aria-invalid={Boolean(fieldErrors.email)}
-              />
-            </Field>
-
             <Field
               id="course_name"
               label="Course name"
@@ -312,7 +333,7 @@ export function ManagerAuthForm() {
             role="status"
           >
             <p>{successMessage}</p>
-            {status === "verify" && pendingUsername ? (
+            {status === "verify" && pendingEmail ? (
               <button
                 type="button"
                 onClick={resendVerification}

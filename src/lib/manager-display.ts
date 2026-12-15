@@ -1,11 +1,28 @@
+import { managerDisplayName } from "@/lib/auth/manager-identity";
+
 /** Display helpers for manager hub (no sample data). */
 
-export function displayManagerName(username: string) {
-  return username
-    .split(/[_\s]+/)
-    .filter(Boolean)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
+export function displayManagerName(
+  input:
+    | string
+    | {
+        firstName?: string | null;
+        lastName?: string | null;
+        first_name?: string | null;
+        last_name?: string | null;
+        email?: string | null;
+        username?: string | null;
+      }
+) {
+  if (typeof input === "string") {
+    return managerDisplayName({ username: input });
+  }
+  return managerDisplayName({
+    firstName: input.firstName ?? input.first_name,
+    lastName: input.lastName ?? input.last_name,
+    email: input.email,
+    username: input.username,
+  });
 }
 
 export function initialsFromName(name: string) {

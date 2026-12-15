@@ -56,7 +56,7 @@ export async function getSession(): Promise<ManagerSession | null> {
 
   const { data, error } = await supabase
     .from("managers")
-    .select("session_version")
+    .select("session_version, first_name, last_name, email, course_name, username")
     .eq("id", session.id)
     .maybeSingle();
 
@@ -77,13 +77,22 @@ export async function getSession(): Promise<ManagerSession | null> {
   if (currentVersion !== session.session_version) {
     return null;
   }
-  return session;
+  return {
+    ...session,
+    username: String(data.username ?? session.username),
+    email: String(data.email ?? session.email),
+    course_name: String(data.course_name ?? session.course_name),
+    first_name: String(data.first_name ?? session.first_name ?? ""),
+    last_name: String(data.last_name ?? session.last_name ?? ""),
+  };
 }
 
+/** @deprecated Prefer normalizeManagerEmail — username is legacy-only. */
 export function normalizeUsername(raw: string) {
   return raw.trim().toLowerCase();
 }
 
+/** @deprecated Username is no longer a login identifier. */
 export function isValidUsername(username: string) {
   return /^[a-z0-9_]{3,32}$/.test(username);
 }

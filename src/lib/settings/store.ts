@@ -940,7 +940,7 @@ export async function confirmManagerEmailChange(
   const { data } = await supabase
     .from("managers")
     .select(
-      "id, username, email, course_name, session_version, pending_email, pending_email_token_hash, pending_email_expires_at"
+      "id, username, email, course_name, first_name, last_name, session_version, pending_email, pending_email_token_hash, pending_email_expires_at"
     )
     .eq("id", session.id)
     .maybeSingle();
@@ -980,6 +980,8 @@ export async function confirmManagerEmailChange(
     username: String(data.username),
     email: newEmail,
     course_name: String(data.course_name),
+    first_name: String(data.first_name ?? ""),
+    last_name: String(data.last_name ?? ""),
     session_version: Number(data.session_version ?? 1),
   };
 }
@@ -998,7 +1000,9 @@ export async function changeManagerPassword(
   const supabase = requireSupabase();
   const { data } = await supabase
     .from("managers")
-    .select("password_hash, session_version, email, username")
+    .select(
+      "password_hash, session_version, email, username, first_name, last_name, course_name"
+    )
     .eq("id", session.id)
     .maybeSingle();
   if (!data || !(await verifyPassword(currentPassword, data.password_hash))) {
@@ -1027,6 +1031,8 @@ export async function changeManagerPassword(
   await sendManagerPasswordChangedEmail({
     email: String(data.email ?? session.email),
     username: String(data.username ?? session.username),
+    firstName: String(data.first_name ?? session.first_name ?? ""),
+    lastName: String(data.last_name ?? session.last_name ?? ""),
   });
 
   const clubhouse = await resolveClubhouseForManager(session);
@@ -1042,6 +1048,11 @@ export async function changeManagerPassword(
 
   return {
     ...session,
+    username: String(data.username ?? session.username),
+    email: String(data.email ?? session.email),
+    course_name: String(data.course_name ?? session.course_name),
+    first_name: String(data.first_name ?? session.first_name ?? ""),
+    last_name: String(data.last_name ?? session.last_name ?? ""),
     session_version: nextVersion,
   };
 }

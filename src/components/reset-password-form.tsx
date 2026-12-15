@@ -13,7 +13,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
   const router = useRouter();
   const [checking, setChecking] = useState(true);
   const [tokenOk, setTokenOk] = useState(false);
-  const [username, setUsername] = useState<string | null>(null);
+  const [email, setEmail] = useState<string | null>(null);
   const [tokenMessage, setTokenMessage] = useState<string | null>(null);
   const [status, setStatus] = useState<"idle" | "submitting" | "error">("idle");
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -33,7 +33,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
         );
         const result = (await response.json()) as {
           ok?: boolean;
-          username?: string;
+          email?: string;
           message?: string;
         };
         if (cancelled) return;
@@ -44,7 +44,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
           );
         } else {
           setTokenOk(true);
-          setUsername(result.username ?? null);
+          setEmail(result.email ?? null);
         }
       } catch {
         if (!cancelled) {
@@ -125,9 +125,10 @@ export function ResetPasswordForm({ token }: { token: string }) {
 
   return (
     <form onSubmit={onSubmit} className="space-y-4" noValidate>
-      {username ? (
+      {email ? (
         <p className="text-sm text-muted-foreground">
-          Resetting password for <span className="font-semibold text-foreground">{username}</span>
+          Resetting password for{" "}
+          <span className="font-semibold text-foreground">{email}</span>
         </p>
       ) : null}
 

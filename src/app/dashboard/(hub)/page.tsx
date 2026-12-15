@@ -21,7 +21,7 @@ export default async function DashboardPage() {
 
   return (
     <DashboardHome
-      displayName={displayManagerName(session.username)}
+      displayName={displayManagerName(session)}
       courseName={session.course_name}
       data={data}
     />

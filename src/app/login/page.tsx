@@ -50,7 +50,7 @@ export default async function LoginPage() {
               Manager Login
             </h1>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground sm:text-base">
-              Sign in with your username, or create a free account for your
+              Sign in with your email address, or create a free account for your
               course. New accounts activate after email verification.
             </p>
           </div>

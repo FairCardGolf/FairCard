@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "crypto";
+import { managerGreetingName } from "@/lib/auth/manager-identity";
 import { RESEND_FROM, isResendConfigured } from "@/lib/email";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { Resend } from "resend";
@@ -50,6 +51,8 @@ export function buildVerificationUrl(request: Request, token: string) {
 export async function sendManagerVerificationEmail(options: {
   email: string;
   username: string;
+  firstName?: string;
+  lastName?: string;
   courseName: string;
   verifyUrl: string;
 }) {
@@ -61,9 +64,15 @@ export async function sendManagerVerificationEmail(options: {
     return { sent: false as const, reason: "not_configured" as const };
   }
 
+  const greeting = managerGreetingName({
+    firstName: options.firstName,
+    lastName: options.lastName,
+    email: options.email,
+  });
+
   const resend = new Resend(apiKey);
   const text = [
-    `Hi ${options.username},`,
+    `Hi ${greeting},`,
     "",
     "Welcome to FairCard Manager Hub.",
     "",
@@ -80,7 +89,7 @@ export async function sendManagerVerificationEmail(options: {
 
   const html = `
     <div style="font-family: Arial, Helvetica, sans-serif; line-height: 1.5; color: #1a3c34;">
-      <p>Hi ${escapeHtml(options.username)},</p>
+      <p>Hi ${escapeHtml(greeting)},</p>
       <p>Welcome to <strong>FairCard Manager Hub</strong>.</p>
       <p>Confirm your email to activate your free manager account for <strong>${escapeHtml(options.courseName)}</strong>.</p>
       <p style="margin: 24px 0;">
@@ -145,7 +154,7 @@ export async function verifyManagerEmailToken(token: string) {
   const { data, error } = await supabase
     .from("managers")
     .select(
-      "id, username, email, course_name, email_verified_at, email_verification_expires_at"
+      "id, username, email, course_name, first_name, last_name, email_verified_at, email_verification_expires_at"
     )
     .eq("email_verification_token_hash", tokenHash)
     .maybeSingle();
@@ -174,7 +183,9 @@ export async function verifyManagerEmailToken(token: string) {
     })
     .eq("id", data.id)
     .eq("email_verification_token_hash", tokenHash)
-    .select("id, username, email, course_name, email_verified_at, session_version")
+    .select(
+      "id, username, email, course_name, first_name, last_name, email_verified_at, session_version"
+    )
     .single();
 
   if (updateError || !updated) {
@@ -217,6 +228,8 @@ export async function resendManagerVerification(options: {
   managerId: string;
   email: string;
   username: string;
+  firstName?: string;
+  lastName?: string;
   courseName: string;
   request: Request;
 }) {
@@ -230,6 +243,8 @@ export async function resendManagerVerification(options: {
   return sendManagerVerificationEmail({
     email: options.email,
     username: options.username,
+    firstName: options.firstName,
+    lastName: options.lastName,
     courseName: options.courseName,
     verifyUrl,
   });

@@ -1154,11 +1154,9 @@ function StaffSection({
                 <p className="font-semibold text-slate-900">
                   {m.firstName || m.lastName
                     ? `${m.firstName} ${m.lastName}`.trim()
-                    : m.username}
+                    : m.email}
                 </p>
-                <p className="text-sm text-slate-600">
-                  {m.email} · {m.username}
-                </p>
+                <p className="text-sm text-slate-600">{m.email}</p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {canManage && m.role !== "owner" ? (
@@ -1288,7 +1286,7 @@ function AccountSection({
           </label>
         </div>
         <p className="mt-2 text-xs text-slate-500">
-          Username {account.username} · Current email {account.email}
+          Current email {account.email}
           {account.pendingEmail
             ? ` · Pending verification: ${account.pendingEmail}`
             : ""}

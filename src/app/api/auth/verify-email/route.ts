@@ -48,6 +48,10 @@ export async function GET(request: Request) {
       username: String(manager.username),
       email: String(manager.email),
       course_name: String(manager.course_name),
+      first_name: String(
+        (manager as { first_name?: string }).first_name ?? ""
+      ),
+      last_name: String((manager as { last_name?: string }).last_name ?? ""),
       session_version: Number(
         (manager as { session_version?: number }).session_version ?? 1
       ),

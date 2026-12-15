@@ -1,11 +1,10 @@
 import { NextResponse } from "next/server";
-import {
-  createSessionToken,
-  normalizeUsername,
-  setSessionCookie,
-  verifyPassword,
-} from "@/lib/auth";
+import { createSessionToken, setSessionCookie, verifyPassword } from "@/lib/auth";
 import { resendManagerVerification } from "@/lib/auth/email-verification";
+import {
+  isValidManagerEmail,
+  normalizeManagerEmail,
+} from "@/lib/auth/manager-identity";
 import { assertBodyWithinLimit, checkRateLimit, clientIpKey } from "@/lib/rate-limit";
 import { refuseCrossSiteMutation } from "@/lib/security/same-origin";
 import { isSessionSecretConfigured } from "@/lib/session";
@@ -47,7 +46,13 @@ export async function POST(request: Request) {
     );
   }
 
-  let body: { username?: string; password?: string; resend_verification?: boolean };
+  let body: {
+    email?: string;
+    /** @deprecated Accepted only to ignore legacy clients; not used for lookup. */
+    username?: string;
+    password?: string;
+    resend_verification?: boolean;
+  };
   try {
     body = await request.json();
   } catch {
@@ -57,20 +62,30 @@ export async function POST(request: Request) {
     );
   }
 
-  const identifier = normalizeUsername(body.username ?? "");
+  // Prefer email; fall back to legacy `username` field if it looks like an email.
+  const rawEmail = body.email ?? body.username ?? "";
+  const email = normalizeManagerEmail(rawEmail);
   const password = body.password ?? "";
 
-  if (!identifier || !password) {
+  if (!email || !password) {
     return NextResponse.json(
       {
         ok: false,
-        message: "Username (or email) and password are required.",
+        message: "Email and password are required.",
         fieldErrors: {
-          ...(identifier ? {} : { username: "Username or email is required." }),
+          ...(email ? {} : { email: "Email is required." }),
           ...(password ? {} : { password: "Password is required." }),
         },
       },
       { status: 400 }
+    );
+  }
+
+  if (!isValidManagerEmail(email)) {
+    // Same generic failure as wrong password — avoid account enumeration.
+    return NextResponse.json(
+      { ok: false, message: "Incorrect email or password." },
+      { status: 401 }
     );
   }
 
@@ -82,18 +97,13 @@ export async function POST(request: Request) {
     );
   }
 
-  // Password reset is email-based; accept username OR email at login.
-  const looksLikeEmail = identifier.includes("@");
-  let query = supabase
+  const { data, error } = await supabase
     .from("managers")
     .select(
-      "id, username, email, course_name, password_hash, email_verified_at, session_version"
-    );
-  query = looksLikeEmail
-    ? query.eq("email", identifier)
-    : query.eq("username", identifier);
-
-  const { data, error } = await query.maybeSingle();
+      "id, username, email, course_name, first_name, last_name, password_hash, email_verified_at, session_version"
+    )
+    .eq("email", email)
+    .maybeSingle();
 
   if (error) {
     console.error("Manager login lookup error:", error);
@@ -105,7 +115,7 @@ export async function POST(request: Request) {
 
   if (!data || !(await verifyPassword(password, data.password_hash))) {
     return NextResponse.json(
-      { ok: false, message: "Incorrect username or password." },
+      { ok: false, message: "Incorrect email or password." },
       { status: 401 }
     );
   }
@@ -117,6 +127,8 @@ export async function POST(request: Request) {
         managerId: data.id,
         email: data.email,
         username: data.username,
+        firstName: String(data.first_name ?? ""),
+        lastName: String(data.last_name ?? ""),
         courseName: data.course_name,
         request,
       });
@@ -146,6 +158,8 @@ export async function POST(request: Request) {
     username: data.username,
     email: data.email,
     course_name: data.course_name,
+    first_name: String(data.first_name ?? ""),
+    last_name: String(data.last_name ?? ""),
     session_version: Number(data.session_version ?? 1),
   });
   await setSessionCookie(token);
@@ -153,8 +167,9 @@ export async function POST(request: Request) {
   return NextResponse.json({
     ok: true,
     manager: {
-      username: data.username,
       email: data.email,
+      first_name: String(data.first_name ?? ""),
+      last_name: String(data.last_name ?? ""),
       course_name: data.course_name,
     },
   });
