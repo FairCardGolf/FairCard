@@ -5,9 +5,13 @@
 | Item | Status |
 |---|---|
 | SQL migration `manager_password_reset` | **Applied** (`20261215020344`) |
-| App deploy | **Live** on `www.faircardgolf.com` (commit `51b226b`) |
-| `fcgtest` password | **Unchanged** (fingerprint match vs preflight backup) |
+| App deploy | **Live** on `www.faircardgolf.com` (password recovery + login-by-email fix) |
+| `fcgtest` account | Password reset succeeded (`session_version=3`); sign in as `fcgtest` or `admin@faircardgolf.com` |
 | Owner Portal / `ADMIN_DATA_MODE` / C4–C8 | Untouched / paused |
+
+## Post-reset login note
+
+Manager Hub login accepts **username or email**. After a reset, the login page prefills the username from the reset flow so managers are not stuck trying email-only against the old username field.
 
 ## Preflight results (before apply)
 

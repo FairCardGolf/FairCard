@@ -28,9 +28,12 @@ export function ManagerAuthForm() {
       ? searchParams.get("message")
       : null
   );
+  const resetUsername = searchParams.get("username")?.trim() || null;
   const [successMessage, setSuccessMessage] = useState<string | null>(
     searchParams.get("reset") === "1"
-      ? "Password updated. Sign in with your new password."
+      ? resetUsername
+        ? `Password updated. Sign in as ${resetUsername} with your new password.`
+        : "Password updated. Sign in with your username (or email) and new password."
       : null
   );
   const [pendingUsername, setPendingUsername] = useState("");
@@ -90,7 +93,7 @@ export function ManagerAuthForm() {
         setFormError(
           result.message ??
             (mode === "login"
-              ? "Incorrect username or password."
+              ? "Incorrect username/email or password."
               : "Something went wrong. Please try again.")
         );
         setStatus("error");
@@ -193,13 +196,13 @@ export function ManagerAuthForm() {
 
         <Field
           id="username"
-          label="Username"
+          label={mode === "login" ? "Username or email" : "Username"}
           required
           error={fieldErrors.username}
           hint={
             mode === "signup"
               ? "3–32 characters. Letters, numbers, and underscores."
-              : "Use your manager username (not email)."
+              : "After a password reset, you can sign in with either your username or the email that received the reset link."
           }
         >
           <Input
@@ -208,6 +211,9 @@ export function ManagerAuthForm() {
             autoComplete="username"
             required
             className="h-11"
+            defaultValue={
+              mode === "login" && resetUsername ? resetUsername : undefined
+            }
             aria-invalid={Boolean(fieldErrors.username)}
           />
         </Field>

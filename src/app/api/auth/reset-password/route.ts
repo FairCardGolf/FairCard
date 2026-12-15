@@ -139,11 +139,19 @@ export async function POST(request: Request) {
   }
 
   try {
-    await completeManagerPasswordReset({ token, newPassword: password });
+    const result = await completeManagerPasswordReset({
+      token,
+      newPassword: password,
+    });
+    const redirect = new URLSearchParams({
+      reset: "1",
+      username: result.username,
+    });
     return NextResponse.json({
       ok: true,
-      message: "Password updated. You can sign in with your new password.",
-      redirectTo: "/login?reset=1",
+      message: `Password updated. Sign in as ${result.username} with your new password.`,
+      username: result.username,
+      redirectTo: `/login?${redirect.toString()}`,
     });
   } catch (error) {
     return NextResponse.json(
