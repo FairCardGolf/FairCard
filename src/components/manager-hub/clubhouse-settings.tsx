@@ -273,8 +273,8 @@ export function ClubhouseSettings({
           onConfirmEmail={(token) =>
             run(() => confirmEmailChangeAction(token))
           }
-          onChangePassword={(current, next) =>
-            run(() => changePasswordAction(current, next))
+          onChangePassword={(current, next, confirm) =>
+            run(() => changePasswordAction(current, next, confirm))
           }
         />
       ) : null}
@@ -1239,7 +1239,11 @@ function AccountSection({
   }) => void;
   onRequestEmail: (email: string, password: string) => void;
   onConfirmEmail: (token: string) => void;
-  onChangePassword: (current: string, next: string) => void;
+  onChangePassword: (
+    current: string,
+    next: string,
+    confirm: string
+  ) => void;
 }) {
   const [firstName, setFirstName] = useState(account.firstName);
   const [lastName, setLastName] = useState(account.lastName);
@@ -1249,6 +1253,7 @@ function AccountSection({
   const [verifyToken, setVerifyToken] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
   const [nextPassword, setNextPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
 
   return (
     <div className="space-y-5">
@@ -1346,10 +1351,14 @@ function AccountSection({
         </div>
       </Card>
 
-      <Card title="Change password">
-        <div className="grid gap-3 sm:grid-cols-2">
+      <Card
+        title="Change password"
+        body="Enter your current password, then choose a new one (at least 8 characters)."
+      >
+        <div className="grid gap-3">
           <input
             type="password"
+            autoComplete="current-password"
             className="h-11 rounded-xl border border-slate-200 px-3"
             placeholder="Current password"
             value={currentPassword}
@@ -1357,16 +1366,27 @@ function AccountSection({
           />
           <input
             type="password"
+            autoComplete="new-password"
             className="h-11 rounded-xl border border-slate-200 px-3"
             placeholder="New password"
             value={nextPassword}
             onChange={(e) => setNextPassword(e.target.value)}
           />
+          <input
+            type="password"
+            autoComplete="new-password"
+            className="h-11 rounded-xl border border-slate-200 px-3"
+            placeholder="Confirm new password"
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+          />
         </div>
         <button
           type="button"
           disabled={pending}
-          onClick={() => onChangePassword(currentPassword, nextPassword)}
+          onClick={() =>
+            onChangePassword(currentPassword, nextPassword, confirmPassword)
+          }
           className="mt-3 inline-flex h-10 items-center rounded-xl bg-slate-900 px-3 text-sm font-semibold text-white disabled:opacity-50"
         >
           Update password

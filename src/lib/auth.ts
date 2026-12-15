@@ -1,5 +1,6 @@
-import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
+import { hashPassword, verifyPassword } from "@/lib/auth/passwords";
+import { getSupabaseAdmin } from "@/lib/supabase";
 import {
   SESSION_COOKIE,
   SESSION_DAYS,
@@ -13,15 +14,9 @@ export {
   createSessionToken,
   verifySessionToken,
   type ManagerSession,
+  hashPassword,
+  verifyPassword,
 };
-
-export async function hashPassword(password: string) {
-  return bcrypt.hash(password, 12);
-}
-
-export async function verifyPassword(password: string, passwordHash: string) {
-  return bcrypt.compare(password, passwordHash);
-}
 
 export async function setSessionCookie(token: string) {
   const jar = await cookies();
@@ -45,11 +40,44 @@ export async function clearSessionCookie() {
   });
 }
 
+/**
+ * Read the signed session cookie and confirm session_version still matches DB.
+ * Password reset/change bumps session_version and invalidates older JWTs.
+ */
 export async function getSession(): Promise<ManagerSession | null> {
   const jar = await cookies();
   const token = jar.get(SESSION_COOKIE)?.value;
   if (!token) return null;
-  return verifySessionToken(token);
+  const session = await verifySessionToken(token);
+  if (!session) return null;
+
+  const supabase = getSupabaseAdmin();
+  if (!supabase) return null;
+
+  const { data, error } = await supabase
+    .from("managers")
+    .select("session_version")
+    .eq("id", session.id)
+    .maybeSingle();
+
+  if (error) {
+    // Pre-migration environments: column missing — keep existing sessions valid.
+    if (
+      error.code === "42703" ||
+      /session_version|column .* does not exist/i.test(error.message ?? "")
+    ) {
+      return session;
+    }
+    console.error("getSession session_version:", error.code ?? "error");
+    return null;
+  }
+  if (!data) return null;
+
+  const currentVersion = Number(data.session_version ?? 1);
+  if (currentVersion !== session.session_version) {
+    return null;
+  }
+  return session;
 }
 
 export function normalizeUsername(raw: string) {

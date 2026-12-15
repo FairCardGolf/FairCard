@@ -280,11 +280,19 @@ export async function confirmEmailChangeAction(
 
 export async function changePasswordAction(
   currentPassword: string,
-  newPassword: string
+  newPassword: string,
+  confirmPassword: string
 ): Promise<SettingsActionResult> {
   try {
     const session = await requireSelf();
-    await changeManagerPassword(session, currentPassword, newPassword);
+    const updated = await changeManagerPassword(
+      session,
+      currentPassword,
+      newPassword,
+      confirmPassword
+    );
+    const jwt = await createSessionToken(updated);
+    await setSessionCookie(jwt);
     revalidateSettings();
     return { ok: true, message: "Password updated." };
   } catch (error) {

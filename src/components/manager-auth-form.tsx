@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { PasswordField } from "@/components/password-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -27,7 +28,11 @@ export function ManagerAuthForm() {
       ? searchParams.get("message")
       : null
   );
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(
+    searchParams.get("reset") === "1"
+      ? "Password updated. Sign in with your new password."
+      : null
+  );
   const [pendingUsername, setPendingUsername] = useState("");
   const [pendingPassword, setPendingPassword] = useState("");
 
@@ -82,7 +87,12 @@ export function ManagerAuthForm() {
 
       if (!response.ok || !result.ok) {
         setFieldErrors(result.fieldErrors ?? {});
-        setFormError(result.message ?? "Something went wrong. Please try again.");
+        setFormError(
+          result.message ??
+            (mode === "login"
+              ? "Incorrect username or password."
+              : "Something went wrong. Please try again.")
+        );
         setStatus("error");
         return;
       }
@@ -189,7 +199,7 @@ export function ManagerAuthForm() {
           hint={
             mode === "signup"
               ? "3–32 characters. Letters, numbers, and underscores."
-              : undefined
+              : "Use your manager username (not email)."
           }
         >
           <Input
@@ -209,16 +219,25 @@ export function ManagerAuthForm() {
           error={fieldErrors.password}
           hint={mode === "signup" ? "At least 8 characters." : undefined}
         >
-          <Input
+          <PasswordField
             id="password"
             name="password"
-            type="password"
             autoComplete={mode === "login" ? "current-password" : "new-password"}
             required
-            className="h-11"
             aria-invalid={Boolean(fieldErrors.password)}
           />
         </Field>
+
+        {mode === "login" ? (
+          <div className="-mt-1 flex justify-end">
+            <Link
+              href="/forgot-password"
+              className="text-sm font-medium text-fairway-dark underline-offset-2 hover:underline"
+            >
+              Forgot password?
+            </Link>
+          </div>
+        ) : null}
 
         {mode === "signup" ? (
           <>
