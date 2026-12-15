@@ -78,11 +78,9 @@ export function LeaguesList({
 
       {!databaseConfigured ? (
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          League storage needs your FairCard Supabase project. Set{" "}
-          <code className="font-mono text-xs">SUPABASE_URL</code> and{" "}
-          <code className="font-mono text-xs">SUPABASE_SERVICE_ROLE_KEY</code>{" "}
-          on the server, then run the leagues SQL migration. Secrets stay
-          server-side only.
+          League storage needs your FairCard Supabase project configured with
+          server-side database credentials, then the leagues SQL migration.
+          Secrets stay server-side only.
         </div>
       ) : null}
 

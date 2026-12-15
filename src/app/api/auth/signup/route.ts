@@ -14,10 +14,14 @@ import {
   normalizePersonName,
 } from "@/lib/auth/manager-identity";
 import { assertBodyWithinLimit, checkRateLimit, clientIpKey } from "@/lib/rate-limit";
+import { refuseCrossSiteMutation } from "@/lib/security/same-origin";
 import { isSessionSecretConfigured } from "@/lib/session";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase";
 
 export async function POST(request: Request) {
+  const crossSite = refuseCrossSiteMutation(request);
+  if (crossSite) return crossSite;
+
   const tooLarge = assertBodyWithinLimit(request, 8_192);
   if (tooLarge) return tooLarge;
 
