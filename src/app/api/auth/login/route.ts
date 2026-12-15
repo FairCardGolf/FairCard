@@ -57,16 +57,16 @@ export async function POST(request: Request) {
     );
   }
 
-  const username = normalizeUsername(body.username ?? "");
+  const identifier = normalizeUsername(body.username ?? "");
   const password = body.password ?? "";
 
-  if (!username || !password) {
+  if (!identifier || !password) {
     return NextResponse.json(
       {
         ok: false,
-        message: "Username and password are required.",
+        message: "Username (or email) and password are required.",
         fieldErrors: {
-          ...(username ? {} : { username: "Username is required." }),
+          ...(identifier ? {} : { username: "Username or email is required." }),
           ...(password ? {} : { password: "Password is required." }),
         },
       },
@@ -82,13 +82,18 @@ export async function POST(request: Request) {
     );
   }
 
-  const { data, error } = await supabase
+  // Password reset is email-based; accept username OR email at login.
+  const looksLikeEmail = identifier.includes("@");
+  let query = supabase
     .from("managers")
     .select(
       "id, username, email, course_name, password_hash, email_verified_at, session_version"
-    )
-    .eq("username", username)
-    .maybeSingle();
+    );
+  query = looksLikeEmail
+    ? query.eq("email", identifier)
+    : query.eq("username", identifier);
+
+  const { data, error } = await query.maybeSingle();
 
   if (error) {
     console.error("Manager login lookup error:", error);
