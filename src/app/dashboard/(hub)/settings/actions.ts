@@ -33,7 +33,12 @@ import type {
 import { assertSameOriginMutation } from "@/lib/live-scoring/security";
 
 export type SettingsActionResult =
-  | { ok: true; message?: string; code?: string; verificationPrepared?: boolean }
+  | {
+      ok: true;
+      message?: string;
+      code?: string;
+      verificationSent?: boolean;
+    }
   | { ok: false; message: string };
 
 async function requireSettingsEditor() {
@@ -161,8 +166,7 @@ export async function inviteStaffAction(
     revalidateSettings();
     return {
       ok: true,
-      message:
-        "Invitation created. Email delivery requires Resend configuration.",
+      message: "Invitation recorded.",
     };
   } catch (error) {
     return {
@@ -241,10 +245,10 @@ export async function requestEmailChangeAction(
     revalidateSettings();
     return {
       ok: true,
-      verificationPrepared: result.verificationPrepared,
-      message: result.verificationPrepared
-        ? "Verification email prepared. Confirm with the link when delivered."
-        : "Pending email saved. Configure Resend to send verification emails.",
+      verificationSent: result.verificationSent,
+      message: result.verificationSent
+        ? "Verification email sent to the new address. Open the link to finish."
+        : "Pending email saved, but the verification email could not be sent. Configure Resend and try again.",
     };
   } catch (error) {
     return {

@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "crypto";
 import { managerGreetingName } from "@/lib/auth/manager-identity";
+import { resolveAppOrigin } from "@/lib/auth/password-reset";
 import { RESEND_FROM, isResendConfigured } from "@/lib/email";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { Resend } from "resend";
@@ -29,21 +30,14 @@ function escapeHtml(value: string) {
 }
 
 export function buildVerificationUrl(request: Request, token: string) {
-  const configured =
-    process.env.APP_URL?.trim() ||
-    process.env.NEXT_PUBLIC_APP_URL?.trim() ||
-    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "");
-  const origin =
-    configured ||
-    request.headers.get("origin") ||
-    (() => {
-      try {
-        return new URL(request.url).origin;
-      } catch {
-        return "http://localhost:3000";
-      }
-    })();
-  const url = new URL("/api/auth/verify-email", origin);
+  // Prefer APP_URL / official production origin — never trust client Origin alone.
+  const url = new URL("/api/auth/verify-email", resolveAppOrigin(request));
+  url.searchParams.set("token", token);
+  return url.toString();
+}
+
+export function buildEmailChangeConfirmUrl(request: Request, token: string) {
+  const url = new URL("/api/auth/confirm-email-change", resolveAppOrigin(request));
   url.searchParams.set("token", token);
   return url.toString();
 }
@@ -115,6 +109,69 @@ export async function sendManagerVerificationEmail(options: {
 
   if (result.error) {
     console.error("sendManagerVerificationEmail:", result.error);
+    return { sent: false as const, reason: "send_failed" as const };
+  }
+  return { sent: true as const };
+}
+
+export async function sendManagerEmailChangeEmail(options: {
+  email: string;
+  firstName?: string;
+  lastName?: string;
+  confirmUrl: string;
+}) {
+  if (!isResendConfigured()) {
+    return { sent: false as const, reason: "not_configured" as const };
+  }
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  if (!apiKey) {
+    return { sent: false as const, reason: "not_configured" as const };
+  }
+
+  const greeting = managerGreetingName({
+    firstName: options.firstName,
+    lastName: options.lastName,
+    email: options.email,
+  });
+
+  const resend = new Resend(apiKey);
+  const text = [
+    `Hi ${greeting},`,
+    "",
+    "Confirm this address as your new FairCard Manager Hub email.",
+    "",
+    `Confirm email change: ${options.confirmUrl}`,
+    "",
+    "This link expires in 24 hours. If you did not request this change, you can ignore this email.",
+    "",
+    "— The FairCard Golf team",
+  ].join("\n");
+
+  const html = `
+    <div style="font-family: Arial, Helvetica, sans-serif; line-height: 1.5; color: #1a3c34;">
+      <p>Hi ${escapeHtml(greeting)},</p>
+      <p>Confirm this address as your new <strong>FairCard Manager Hub</strong> email.</p>
+      <p style="margin: 24px 0;">
+        <a href="${escapeHtml(options.confirmUrl)}"
+           style="display:inline-block;background:#1a7a4c;color:#fff;padding:12px 18px;border-radius:999px;text-decoration:none;font-weight:600;">
+          Confirm email change
+        </a>
+      </p>
+      <p style="font-size:13px;color:#556;">This link expires in 24 hours. If you did not request this change, ignore this email.</p>
+      <p style="margin-top:24px;">— The FairCard Golf team</p>
+    </div>
+  `.trim();
+
+  const result = await resend.emails.send({
+    from: RESEND_FROM,
+    to: [options.email],
+    subject: "Confirm your new FairCard Manager Hub email",
+    text,
+    html,
+  });
+
+  if (result.error) {
+    console.error("sendManagerEmailChangeEmail:", result.error);
     return { sent: false as const, reason: "send_failed" as const };
   }
   return { sent: true as const };

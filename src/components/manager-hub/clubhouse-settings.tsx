@@ -1095,7 +1095,7 @@ function StaffSection({
     <div className="space-y-5">
       <Card
         title="Staff management"
-        body="All authorized clubhouse staff receive free Manager Hub access. Backend permission checks prevent privilege escalation."
+        body="All authorized clubhouse staff receive free Manager Hub access. Backend permission checks prevent privilege escalation. Email invitations are paused until the accept flow ships — teammates should create their own Manager Hub account first."
       >
         {!canManage ? (
           <p className="text-sm text-slate-600">
@@ -1331,10 +1331,14 @@ function AccountSection({
         >
           Request email change
         </button>
+        <p className="mt-3 text-xs text-slate-500">
+          We email a one-click confirmation link to the new address. You can also
+          paste the token from that email below if needed.
+        </p>
         <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]">
           <input
             className="h-11 rounded-xl border border-slate-200 px-3"
-            placeholder="Verification token"
+            placeholder="Verification token from email"
             value={verifyToken}
             onChange={(e) => setVerifyToken(e.target.value)}
           />

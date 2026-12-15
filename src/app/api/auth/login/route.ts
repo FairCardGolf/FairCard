@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createSessionToken, setSessionCookie, verifyPassword } from "@/lib/auth";
+import { burnPasswordCheck } from "@/lib/auth/passwords";
 import { resendManagerVerification } from "@/lib/auth/email-verification";
 import {
   isValidManagerEmail,
@@ -113,7 +114,14 @@ export async function POST(request: Request) {
     );
   }
 
-  if (!data || !(await verifyPassword(password, data.password_hash))) {
+  if (!data) {
+    await burnPasswordCheck(password);
+    return NextResponse.json(
+      { ok: false, message: "Incorrect email or password." },
+      { status: 401 }
+    );
+  }
+  if (!(await verifyPassword(password, data.password_hash))) {
     return NextResponse.json(
       { ok: false, message: "Incorrect email or password." },
       { status: 401 }

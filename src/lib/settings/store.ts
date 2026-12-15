@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomUUID } from "crypto";
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from "crypto";
 import type { ManagerSession } from "@/lib/session";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase";
 import {
@@ -33,7 +33,15 @@ import type {
   StaffRole,
 } from "@/lib/settings/types";
 import { hashPassword, verifyPassword } from "@/lib/auth/passwords";
-import { sendManagerPasswordChangedEmail } from "@/lib/auth/password-reset";
+import {
+  OFFICIAL_APP_ORIGIN,
+  resolveAppOrigin,
+  sendManagerPasswordChangedEmail,
+} from "@/lib/auth/password-reset";
+import {
+  buildEmailChangeConfirmUrl,
+  sendManagerEmailChangeEmail,
+} from "@/lib/auth/email-verification";
 import { validateManagerPassword } from "@/lib/auth/password-policy";
 
 function requireSupabase() {
@@ -47,6 +55,16 @@ function requireSupabase() {
 
 function sha256(value: string) {
   return createHash("sha256").update(value).digest("hex");
+}
+
+function hashesEqual(a: string, b: string) {
+  try {
+    const left = Buffer.from(a, "utf8");
+    const right = Buffer.from(b, "utf8");
+    return left.length === right.length && timingSafeEqual(left, right);
+  } catch {
+    return false;
+  }
 }
 
 export async function getClubhouseSettingsBundle(session: ManagerSession) {
@@ -668,8 +686,8 @@ export async function listStaff(
 
 export async function inviteStaff(
   session: ManagerSession,
-  email: string,
-  role: StaffRole
+  _email: string,
+  _role: StaffRole
 ): Promise<void> {
   const clubhouse = await resolveClubhouseForManager(session);
   if (!clubhouse) throw new Error("Clubhouse not found.");
@@ -677,40 +695,11 @@ export async function inviteStaff(
   if (myRole !== "owner") {
     throw new Error("Only the clubhouse owner can invite staff.");
   }
-  if (role === "owner") {
-    throw new Error(
-      "Ownership transfer requires a dedicated secure transfer process."
-    );
-  }
-
-  const normalized = email.trim().toLowerCase();
-  if (!normalized.includes("@")) throw new Error("Enter a valid email.");
-
-  const token = randomBytes(32).toString("hex");
-  const supabase = requireSupabase();
-  const { error } = await supabase.from("clubhouse_staff_invitations").insert({
-    clubhouse_id: clubhouse.id,
-    email: normalized,
-    role,
-    invited_by_manager_id: session.id,
-    status: "pending",
-    token_hash: sha256(token),
-    expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
-  });
-  if (error) {
-    if (error.code === "23505") {
-      throw new Error("A pending invitation already exists for that email.");
-    }
-    throw new Error("Could not create staff invitation.");
-  }
-
-  await recordClubhouseActivity(clubhouse.id, {
-    activityType: "staff_permission_changed",
-    title: "Staff invitation created",
-    summary: `Invited ${normalized} as ${role}. Email delivery requires Resend configuration.`,
-    managerId: session.id,
-    href: "/dashboard/settings?tab=staff",
-  });
+  // Invitations stored a token_hash but never emailed an accept URL. Keep the
+  // feature closed until a complete accept flow ships (avoids silent lockout).
+  throw new Error(
+    "Email staff invitations are not available yet. Ask the teammate to create a Manager Hub account, then grant them access from Active staff once they join this clubhouse."
+  );
 }
 
 export async function updateStaffRole(
@@ -871,11 +860,11 @@ export async function requestManagerEmailChange(
   session: ManagerSession,
   newEmail: string,
   currentPassword: string
-): Promise<{ verificationPrepared: boolean }> {
+): Promise<{ verificationSent: boolean }> {
   const supabase = requireSupabase();
   const { data } = await supabase
     .from("managers")
-    .select("password_hash, email")
+    .select("password_hash, email, first_name, last_name")
     .eq("id", session.id)
     .maybeSingle();
   if (!data || !(await verifyPassword(currentPassword, data.password_hash))) {
@@ -906,30 +895,43 @@ export async function requestManagerEmailChange(
     throw new Error("Could not start email change.");
   }
 
-  // Email delivery depends on Resend — token is stored hashed for verification API.
-  const verificationPrepared = Boolean(process.env.RESEND_API_KEY);
+  const originRequest = new Request(
+    process.env.APP_URL?.trim() ||
+      process.env.NEXT_PUBLIC_APP_URL?.trim() ||
+      OFFICIAL_APP_ORIGIN
+  );
+  // Touch resolveAppOrigin so APP_URL / production origin win over VERCEL_URL.
+  void resolveAppOrigin(originRequest);
+  const confirmUrl = buildEmailChangeConfirmUrl(originRequest, token);
+  const emailResult = await sendManagerEmailChangeEmail({
+    email,
+    firstName: String(data.first_name ?? ""),
+    lastName: String(data.last_name ?? ""),
+    confirmUrl,
+  });
+  const verificationSent = emailResult.sent;
 
   const clubhouse = await resolveClubhouseForManager(session);
   if (clubhouse) {
     await recordClubhouseActivity(clubhouse.id, {
       activityType: "account_security_changed",
       title: "Email change requested",
-      summary: verificationPrepared
-        ? "Verification email prepared."
+      summary: verificationSent
+        ? "Verification email sent to the new address."
         : "Pending email saved. Configure Resend to send verification messages.",
       managerId: session.id,
       href: "/dashboard/settings?tab=account",
     });
   }
 
-  // Never log plaintext email-change tokens (even when Resend is off).
-  if (!verificationPrepared) {
+  // Never log plaintext email-change tokens.
+  if (!verificationSent) {
     console.info(
       "[email-change] pending email stored hashed; configure Resend to deliver verification mail"
     );
   }
 
-  return { verificationPrepared };
+  return { verificationSent };
 }
 
 export async function confirmManagerEmailChange(
@@ -953,11 +955,12 @@ export async function confirmManagerEmailChange(
   ) {
     throw new Error("Verification link expired. Request a new email change.");
   }
-  if (sha256(token) !== String(data.pending_email_token_hash)) {
+  if (!hashesEqual(sha256(token), String(data.pending_email_token_hash))) {
     throw new Error("Invalid verification token.");
   }
 
   const newEmail = String(data.pending_email);
+  const nextVersion = Number(data.session_version ?? 1) + 1;
   const { error } = await supabase
     .from("managers")
     .update({
@@ -965,6 +968,7 @@ export async function confirmManagerEmailChange(
       pending_email: null,
       pending_email_token_hash: null,
       pending_email_expires_at: null,
+      session_version: nextVersion,
       updated_at: new Date().toISOString(),
     })
     .eq("id", session.id);
@@ -982,7 +986,63 @@ export async function confirmManagerEmailChange(
     course_name: String(data.course_name),
     first_name: String(data.first_name ?? ""),
     last_name: String(data.last_name ?? ""),
-    session_version: Number(data.session_version ?? 1),
+    session_version: nextVersion,
+  };
+}
+
+/** Confirm pending email change from the emailed one-click link (token only). */
+export async function confirmManagerEmailChangeByToken(token: string) {
+  const supabase = requireSupabase();
+  const tokenHash = sha256(token);
+  const { data } = await supabase
+    .from("managers")
+    .select(
+      "id, username, email, course_name, first_name, last_name, session_version, pending_email, pending_email_token_hash, pending_email_expires_at"
+    )
+    .eq("pending_email_token_hash", tokenHash)
+    .maybeSingle();
+  if (!data?.pending_email || !data.pending_email_token_hash) {
+    throw new Error("This email-change link is invalid or has already been used.");
+  }
+  if (
+    data.pending_email_expires_at &&
+    new Date(String(data.pending_email_expires_at)).getTime() < Date.now()
+  ) {
+    throw new Error("Verification link expired. Request a new email change.");
+  }
+  if (!hashesEqual(tokenHash, String(data.pending_email_token_hash))) {
+    throw new Error("This email-change link is invalid or has already been used.");
+  }
+
+  const newEmail = String(data.pending_email);
+  const nextVersion = Number(data.session_version ?? 1) + 1;
+  const { error } = await supabase
+    .from("managers")
+    .update({
+      email: newEmail,
+      pending_email: null,
+      pending_email_token_hash: null,
+      pending_email_expires_at: null,
+      session_version: nextVersion,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", data.id)
+    .eq("pending_email_token_hash", tokenHash);
+  if (error) {
+    if (error.code === "23505") {
+      throw new Error("That email is already registered.");
+    }
+    throw new Error("Could not confirm email change.");
+  }
+
+  return {
+    id: String(data.id),
+    username: String(data.username),
+    email: newEmail,
+    course_name: String(data.course_name),
+    first_name: String(data.first_name ?? ""),
+    last_name: String(data.last_name ?? ""),
+    session_version: nextVersion,
   };
 }
 

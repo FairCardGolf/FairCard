@@ -47,8 +47,11 @@ export function resolveAppOrigin(request: Request) {
       /* fall through */
     }
   }
-  // Prefer the official FairCard domain over ephemeral *.vercel.app hosts.
-  if (process.env.VERCEL_ENV === "production") {
+  // Production emailed links must never trust client Origin / VERCEL_URL.
+  if (
+    process.env.VERCEL_ENV === "production" ||
+    process.env.NODE_ENV === "production"
+  ) {
     return OFFICIAL_APP_ORIGIN;
   }
   const headerOrigin = request.headers.get("origin");
@@ -60,18 +63,9 @@ export function resolveAppOrigin(request: Request) {
     }
   }
   try {
-    const requestOrigin = new URL(request.url).origin;
-    if (
-      process.env.NODE_ENV === "production" &&
-      /\.vercel\.app$/i.test(new URL(requestOrigin).host)
-    ) {
-      return OFFICIAL_APP_ORIGIN;
-    }
-    return requestOrigin;
+    return new URL(request.url).origin;
   } catch {
-    return process.env.NODE_ENV === "production"
-      ? OFFICIAL_APP_ORIGIN
-      : "http://localhost:3000";
+    return "http://localhost:3000";
   }
 }
 

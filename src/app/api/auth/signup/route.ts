@@ -235,10 +235,13 @@ export async function POST(request: Request) {
       await supabase.from("clubhouses").delete().eq("id", clubhouseId);
     }
     if (lastError?.code === "23505") {
-      return NextResponse.json(
-        { ok: false, message: "That email is already registered." },
-        { status: 409 }
-      );
+      // Same response shape as a successful signup — avoid account enumeration.
+      return NextResponse.json({
+        ok: true,
+        needsVerification: true,
+        message:
+          "Account created. Check your email to verify and activate Manager Hub access.",
+      });
     }
     console.error("Manager signup error:", lastError);
     return NextResponse.json(
