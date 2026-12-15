@@ -32,7 +32,9 @@ import type {
   StaffMember,
   StaffRole,
 } from "@/lib/settings/types";
-import { hashPassword, verifyPassword } from "@/lib/auth";
+import { hashPassword, verifyPassword } from "@/lib/auth/passwords";
+import { sendManagerPasswordChangedEmail } from "@/lib/auth/password-reset";
+import { validateManagerPassword } from "@/lib/auth/password-policy";
 
 function requireSupabase() {
   if (!isSupabaseConfigured()) {
@@ -938,7 +940,7 @@ export async function confirmManagerEmailChange(
   const { data } = await supabase
     .from("managers")
     .select(
-      "id, username, email, course_name, pending_email, pending_email_token_hash, pending_email_expires_at"
+      "id, username, email, course_name, session_version, pending_email, pending_email_token_hash, pending_email_expires_at"
     )
     .eq("id", session.id)
     .maybeSingle();
@@ -978,32 +980,54 @@ export async function confirmManagerEmailChange(
     username: String(data.username),
     email: newEmail,
     course_name: String(data.course_name),
+    session_version: Number(data.session_version ?? 1),
   };
 }
 
 export async function changeManagerPassword(
   session: ManagerSession,
   currentPassword: string,
-  newPassword: string
-): Promise<void> {
-  if (newPassword.length < 8) {
-    throw new Error("New password must be at least 8 characters.");
+  newPassword: string,
+  confirmPassword: string
+): Promise<ManagerSession> {
+  const policyError = validateManagerPassword(newPassword);
+  if (policyError) throw new Error(policyError);
+  if (newPassword !== confirmPassword) {
+    throw new Error("New password and confirmation do not match.");
   }
   const supabase = requireSupabase();
   const { data } = await supabase
     .from("managers")
-    .select("password_hash")
+    .select("password_hash, session_version, email, username")
     .eq("id", session.id)
     .maybeSingle();
   if (!data || !(await verifyPassword(currentPassword, data.password_hash))) {
     throw new Error("Current password is incorrect.");
   }
   const password_hash = await hashPassword(newPassword);
+  const now = new Date().toISOString();
+  const nextVersion = Number(data.session_version ?? 1) + 1;
   const { error } = await supabase
     .from("managers")
-    .update({ password_hash, updated_at: new Date().toISOString() })
+    .update({
+      password_hash,
+      session_version: nextVersion,
+      password_changed_at: now,
+      updated_at: now,
+    })
     .eq("id", session.id);
   if (error) throw new Error("Could not update password.");
+
+  await supabase
+    .from("manager_password_reset_tokens")
+    .update({ used_at: now })
+    .eq("manager_id", session.id)
+    .is("used_at", null);
+
+  await sendManagerPasswordChangedEmail({
+    email: String(data.email ?? session.email),
+    username: String(data.username ?? session.username),
+  });
 
   const clubhouse = await resolveClubhouseForManager(session);
   if (clubhouse) {
@@ -1015,6 +1039,11 @@ export async function changeManagerPassword(
       href: "/dashboard/settings?tab=security",
     });
   }
+
+  return {
+    ...session,
+    session_version: nextVersion,
+  };
 }
 
 export async function getNotificationPreferences(

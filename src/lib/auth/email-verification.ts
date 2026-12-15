@@ -174,7 +174,7 @@ export async function verifyManagerEmailToken(token: string) {
     })
     .eq("id", data.id)
     .eq("email_verification_token_hash", tokenHash)
-    .select("id, username, email, course_name, email_verified_at")
+    .select("id, username, email, course_name, email_verified_at, session_version")
     .single();
 
   if (updateError || !updated) {

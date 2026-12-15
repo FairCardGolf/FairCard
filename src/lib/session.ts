@@ -8,6 +8,8 @@ export type ManagerSession = {
   username: string;
   email: string;
   course_name: string;
+  /** Must match managers.session_version; missing claim treated as 1. */
+  session_version: number;
 };
 
 /**
@@ -40,6 +42,7 @@ export async function createSessionToken(manager: ManagerSession) {
     username: manager.username,
     email: manager.email,
     course_name: manager.course_name,
+    session_version: manager.session_version,
   })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
@@ -60,11 +63,17 @@ export async function verifySessionToken(
     ) {
       return null;
     }
+    const session_version =
+      typeof payload.session_version === "number" &&
+      Number.isFinite(payload.session_version)
+        ? Math.trunc(payload.session_version)
+        : 1;
     return {
       id: payload.id,
       username: payload.username,
       email: payload.email,
       course_name: payload.course_name,
+      session_version,
     };
   } catch {
     return null;

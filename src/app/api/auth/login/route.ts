@@ -7,10 +7,14 @@ import {
 } from "@/lib/auth";
 import { resendManagerVerification } from "@/lib/auth/email-verification";
 import { assertBodyWithinLimit, checkRateLimit, clientIpKey } from "@/lib/rate-limit";
+import { refuseCrossSiteMutation } from "@/lib/security/same-origin";
 import { isSessionSecretConfigured } from "@/lib/session";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase";
 
 export async function POST(request: Request) {
+  const crossSite = refuseCrossSiteMutation(request);
+  if (crossSite) return crossSite;
+
   const tooLarge = assertBodyWithinLimit(request, 8_192);
   if (tooLarge) return tooLarge;
 
@@ -81,7 +85,7 @@ export async function POST(request: Request) {
   const { data, error } = await supabase
     .from("managers")
     .select(
-      "id, username, email, course_name, password_hash, email_verified_at"
+      "id, username, email, course_name, password_hash, email_verified_at, session_version"
     )
     .eq("username", username)
     .maybeSingle();
@@ -137,6 +141,7 @@ export async function POST(request: Request) {
     username: data.username,
     email: data.email,
     course_name: data.course_name,
+    session_version: Number(data.session_version ?? 1),
   });
   await setSessionCookie(token);
 

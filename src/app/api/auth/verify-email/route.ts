@@ -48,6 +48,9 @@ export async function GET(request: Request) {
       username: String(manager.username),
       email: String(manager.email),
       course_name: String(manager.course_name),
+      session_version: Number(
+        (manager as { session_version?: number }).session_version ?? 1
+      ),
     });
     await setSessionCookie(sessionToken);
 
