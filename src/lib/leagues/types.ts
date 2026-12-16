@@ -87,6 +87,8 @@ export type LeaguePairingPlayer = {
   player_id: string | null;
   team_slot: number | null;
   display_name: string | null;
+  partnership_id?: string | null;
+  partnership_snapshot_id?: string | null;
 };
 
 export type LeaguePairing = {

@@ -372,3 +372,85 @@ export async function publishPairingsAction(
     };
   }
 }
+
+export async function setLeaguePartnershipsAction(
+  leagueId: string,
+  partnershipIds: string[]
+): Promise<ActionResult> {
+  try {
+    const session = await requireLeagueManager();
+    const { setLeaguePartnershipSelections } = await import(
+      "@/lib/partners/store"
+    );
+    await setLeaguePartnershipSelections(session, leagueId, partnershipIds);
+    revalidatePath(`/dashboard/leagues/${leagueId}`);
+    return { ok: true };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Could not save partnership selections.",
+    };
+  }
+}
+
+export async function previewPartnerPairingsAction(
+  leagueId: string,
+  partnershipIds: string[]
+): Promise<
+  | { ok: true; preview: import("@/lib/partners/types").PartnerPairingPreview }
+  | { ok: false; message: string }
+> {
+  try {
+    const session = await requireLeagueManager();
+    const { previewPartnerPairingsForLeague } = await import(
+      "@/lib/partners/pairing-preview"
+    );
+    const preview = await previewPartnerPairingsForLeague(session, leagueId, {
+      partnershipIds,
+    });
+    return { ok: true, preview };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Could not preview partner pairings.",
+    };
+  }
+}
+
+export async function generatePartnerPairingsAction(
+  leagueId: string,
+  eventId: string,
+  options: {
+    firstTeeTime?: string;
+    intervalMinutes?: number;
+    overwrite?: boolean;
+    partnershipIds: string[];
+  }
+): Promise<ActionResult> {
+  try {
+    const session = await requireLeagueManager();
+    const { generatePairingsWithPartnerships } = await import(
+      "@/lib/leagues/pairings"
+    );
+    await generatePairingsWithPartnerships(session, leagueId, eventId, options);
+    revalidatePath(
+      `/dashboard/leagues/${leagueId}/events/${eventId}/pairings`
+    );
+    revalidatePath(`/dashboard/leagues/${leagueId}`);
+    return { ok: true };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Could not generate partner pairings.",
+    };
+  }
+}

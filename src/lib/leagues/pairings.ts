@@ -35,6 +35,10 @@ function mapPlayer(row: Record<string, unknown>): LeaguePairingPlayer {
         ? null
         : Number(row.team_slot),
     display_name: row.display_name ? String(row.display_name) : null,
+    partnership_id: row.partnership_id ? String(row.partnership_id) : null,
+    partnership_snapshot_id: row.partnership_snapshot_id
+      ? String(row.partnership_snapshot_id)
+      : null,
   };
 }
 
@@ -202,6 +206,152 @@ export async function generatePairingsForEvent(
     })
     .eq("id", eventId)
     .eq("league_id", leagueId);
+
+  const refreshed = await listPairingsForEvent(session, leagueId, eventId);
+  return refreshed.pairings;
+}
+
+/**
+ * Generate tee-time groups and assign selected partnership members.
+ * Requires a clean conflict/capacity preview. Creates membership snapshots
+ * so later partnership edits do not rewrite historical pairings.
+ */
+export async function generatePairingsWithPartnerships(
+  session: ManagerSession,
+  leagueId: string,
+  eventId: string,
+  options: {
+    firstTeeTime?: string;
+    intervalMinutes?: number;
+    overwrite?: boolean;
+    partnershipIds: string[];
+  }
+): Promise<LeaguePairing[]> {
+  const { previewPartnerPairingsForLeague } = await import(
+    "@/lib/partners/pairing-preview"
+  );
+  const preview = await previewPartnerPairingsForLeague(session, leagueId, {
+    partnershipIds: options.partnershipIds,
+  });
+  if (!preview.ok) {
+    throw new Error(
+      preview.message || "Resolve partnership conflicts before generating."
+    );
+  }
+
+  const partnerGroupCount = preview.groups.length;
+  const leftover = preview.unassignedGolferIds.length;
+  const { league } = await listPairingsForEvent(session, leagueId, eventId);
+  const groupSize = Math.max(1, league.default_group_size || 4);
+  const leftoverGroups = leftover > 0 ? Math.ceil(leftover / groupSize) : 0;
+  const groupCount = Math.max(partnerGroupCount + leftoverGroups, 1);
+
+  const pairings = await generatePairingsForEvent(session, leagueId, eventId, {
+    firstTeeTime: options.firstTeeTime,
+    intervalMinutes: options.intervalMinutes,
+    groupCount,
+    overwrite: options.overwrite,
+  });
+
+  const supabase = requireSupabase();
+  const now = new Date().toISOString();
+
+  for (let i = 0; i < preview.groups.length; i += 1) {
+    const group = preview.groups[i];
+    const pairing = pairings[i];
+    if (!pairing || !group.partnershipId) continue;
+
+    const clubhouseId = league.clubhouse_id;
+    if (!clubhouseId) {
+      throw new Error("League is missing clubhouse isolation.");
+    }
+    const snapshotId = randomUUID();
+    const { error: snapError } = await supabase
+      .from("clubhouse_partnership_member_snapshots")
+      .insert({
+        id: snapshotId,
+        partnership_id: group.partnershipId,
+        clubhouse_id: clubhouseId,
+        league_id: leagueId,
+        league_event_id: eventId,
+        member_key: [...group.golferIds].sort().join(","),
+        partnership_name: group.partnershipName || "Partnership",
+        created_at: now,
+      });
+    if (snapError) {
+      console.error("partnership snapshot:", snapError);
+      throw new Error("Could not freeze partnership membership for history.");
+    }
+
+    const nameParts = group.golferNames.map((full) => {
+      const bits = full.trim().split(/\s+/);
+      const last_name = bits.length > 1 ? bits[bits.length - 1] : bits[0] || "";
+      const first_name =
+        bits.length > 1 ? bits.slice(0, -1).join(" ") : "";
+      return { last_name, first_name };
+    });
+    await supabase.from("clubhouse_partnership_snapshot_members").insert(
+      group.golferIds.map((golferId, idx) => ({
+        snapshot_id: snapshotId,
+        golfer_id: golferId,
+        last_name: nameParts[idx]?.last_name || "",
+        first_name: nameParts[idx]?.first_name || "",
+      }))
+    );
+
+    await supabase
+      .from("league_pairings")
+      .update({
+        label: group.partnershipName,
+        updated_at: now,
+      })
+      .eq("id", pairing.id);
+
+    for (let j = 0; j < group.golferIds.length; j += 1) {
+      const { error: playerError } = await supabase
+        .from("league_pairing_players")
+        .insert({
+          id: randomUUID(),
+          pairing_id: pairing.id,
+          league_event_id: eventId,
+          player_id: group.golferIds[j],
+          display_name: group.golferNames[j],
+          partnership_id: group.partnershipId,
+          partnership_snapshot_id: snapshotId,
+        });
+      if (playerError) {
+        console.error("assign partnership player:", playerError);
+        throw new Error(
+          playerError.code === "23505"
+            ? "A golfer would be scheduled twice for this night."
+            : "Could not assign partnership golfers to tee times."
+        );
+      }
+    }
+  }
+
+  // Leftover enrolled golfers fill remaining groups without partnership tags.
+  let leftoverIdx = 0;
+  for (
+    let g = partnerGroupCount;
+    g < pairings.length && leftoverIdx < preview.unassignedGolferIds.length;
+    g += 1
+  ) {
+    const pairing = pairings[g];
+    const slice = preview.unassignedGolferIds.slice(
+      leftoverIdx,
+      leftoverIdx + groupSize
+    );
+    leftoverIdx += slice.length;
+    for (const golferId of slice) {
+      await supabase.from("league_pairing_players").insert({
+        id: randomUUID(),
+        pairing_id: pairing.id,
+        league_event_id: eventId,
+        player_id: golferId,
+      });
+    }
+  }
 
   const refreshed = await listPairingsForEvent(session, leagueId, eventId);
   return refreshed.pairings;

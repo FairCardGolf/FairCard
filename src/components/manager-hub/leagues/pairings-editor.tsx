@@ -12,17 +12,23 @@ import {
   removePairingPlayerAction,
   updatePairingGroupAction,
 } from "@/app/dashboard/leagues/actions";
+import { PartnersPairingsPanel } from "@/components/manager-hub/leagues/partners-pairings-panel";
 import { formatDisplayDate, formatDisplayTime } from "@/lib/leagues/schedule";
 import type { League, LeagueEvent, LeaguePairing } from "@/lib/leagues/types";
+import type { Partnership } from "@/lib/partners/types";
 
 export function PairingsEditor({
   league,
   event,
   pairings: initialPairings,
+  partnerships = [],
+  selectedPartnershipIds = [],
 }: {
   league: League;
   event: LeagueEvent;
   pairings: LeaguePairing[];
+  partnerships?: Partnership[];
+  selectedPartnershipIds?: string[];
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -174,6 +180,16 @@ export function PairingsEditor({
           </button>
         </div>
       </section>
+
+      <PartnersPairingsPanel
+        leagueId={league.id}
+        eventId={event.id}
+        firstTeeTime={firstTeeTime}
+        intervalMinutes={intervalMinutes}
+        partnerships={partnerships}
+        initialSelectedIds={selectedPartnershipIds}
+        hasExistingPairings={initialPairings.length > 0}
+      />
 
       <section className="space-y-3">
         {initialPairings.length === 0 ? (
