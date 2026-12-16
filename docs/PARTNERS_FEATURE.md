@@ -1,7 +1,7 @@
 # Partners feature (Manager Hub)
 
-**Branch:** `cursor/partners-feature-02a8`  
-**Status:** Implemented locally. **Not applied to production Supabase. Not deployed.**
+**Branch:** `cursor/partners-feature-02a8` (merged to `main`)  
+**Status:** Production migration applied. Manager Hub deploy follows merge to `main`.
 
 ## Summary
 
@@ -22,6 +22,13 @@ File: `supabase/migrations/20261216_clubhouse_partnerships.sql`
 
 Constraints: unique active `(clubhouse_id, member_key)`; FKs to clubhouses/golfers/leagues; RLS on; `service_role` only grants.
 
+### Production apply
+
+- Project `sbvhjfjrthnopnlagrkf` remained `ACTIVE_HEALTHY`.
+- Pre-migrate fingerprint: `_ops_backup_20261216_partners_pre_migrate_fingerprint` (locked like other ops backups).
+- Migration name: `clubhouse_partnerships` (`20261216_clubhouse_partnerships.sql`).
+- No production partnerships were created by this change.
+
 ## Security verification (design)
 
 - Clubhouse isolation via `resolveClubhouseForManager` + `clubhouse_id` filters
@@ -30,30 +37,32 @@ Constraints: unique active `(clubhouse_id, member_key)`; FKs to clubhouses/golfe
 - No Owner Portal / `faircard_admin` grants; `ADMIN_DATA_MODE` unchanged
 - No browser Supabase credentials; service_role server-only
 - Archived partnerships excluded from new pairing selection
+- C0–C8 protections preserved
 
-## Local automated tests
+## Automated gate tests (required before prod)
 
-- `npm test` — full Hub suite including `src/lib/partners/naming.test.ts` (pass)
-- `scripts/test-partners-local.mjs` — create 2/3 golfer sets, multi-membership, duplicate block, delete unused, archive with snapshot (pass on local Postgres)
+```bash
+DATABASE_URL=postgresql:///faircard_approve_ops_test?host=/var/run/postgresql \
+  node scripts/test-partners-gate.mjs
+```
 
-## Production deployment plan (awaiting approval)
+Also covered by unit tests:
 
-1. Backup / confirm PITR healthy  
-2. `apply_migration` `20261216_clubhouse_partnerships`  
-3. Deploy Manager Hub app build containing Partners UI  
-4. Smoke: create/edit/delete on FCG Test; preview partner pairings on TEST 1 / seed league  
-5. Confirm existing pairings/scores unchanged  
+- `src/lib/partners/naming.test.ts`
+- `src/lib/partners/evaluate-pairings.test.ts`
+
+Gate checks: alphabetical last-name sort, names-only display model, search preserves selection, >4 golfers, overlap blocks duplicate scheduling, capacity warning, unenrolled golfers not scheduled, edit/delete does not mutate historical pairing rows, two-clubhouse isolation, RLS/grants/unique index, classic pairings without partnerships.
 
 ## Rollback plan
 
-1. Redeploy previous Hub build (hides UI; tables remain)  
-2. Optional: stop using partner pairings generation  
-3. Do **not** drop tables if historical snapshots/pairing links exist  
-4. If needed, `UPDATE clubhouse_partnerships SET status='archived'` for bad data  
+1. Redeploy previous Hub build (hides UI; tables remain)
+2. Optional: stop using partner pairings generation
+3. Do **not** drop tables if historical snapshots/pairing links exist
+4. If needed, `UPDATE clubhouse_partnerships SET status='archived'` for bad data
 
 ## Limitations
 
-- Tournament pairings UI not yet partner-aware (league nights only)  
-- Leftover individual golfers after partner groups are filled into remaining tee slots without display names until manually labeled  
-- Partners CRUD is available to any verified clubhouse manager (not a new capability bit); pairings generation still requires `leagues.manage`  
-- Production migration / deploy blocked until explicit approval  
+- Tournament pairings UI is not partner-aware (league nights only)
+- Leftover individual golfers after partner groups are filled into remaining tee slots without display names until manually labeled
+- Partners CRUD is available to any verified clubhouse manager (not a new capability bit); pairings generation still requires `leagues.manage`
+- Production partnerships are created only by managers in Manager Hub (none created by ops)
