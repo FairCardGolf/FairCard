@@ -60,6 +60,6 @@ describe("competition lock independence", () => {
     const centralAfterLeagueFinalize = 9.4;
     assert.notEqual(leagueWeekFrozen, centralAfterLeagueFinalize);
     assert.equal(tournamentFrozen, 10.8);
-    assert.ok(tournamentFrozen !== centralAfterLeagueFinalize);
+    assert.notEqual(tournamentFrozen, centralAfterLeagueFinalize);
   });
 });

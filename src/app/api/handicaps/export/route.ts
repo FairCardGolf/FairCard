@@ -7,8 +7,6 @@ import { listGuestGolfersForManager } from "@/lib/guests/store";
 import { listHandicapGolfers } from "@/lib/handicaps/hub-store";
 import { formatHandicap } from "@/lib/handicaps/format";
 
-export const runtime = "nodejs";
-
 function csvSafe(value: string): string {
   // Prevent spreadsheet formula injection
   let v = value.replace(/"/g, '""');

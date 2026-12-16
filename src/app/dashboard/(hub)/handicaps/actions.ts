@@ -53,7 +53,7 @@ export async function manualAdjustHandicapAction(input: {
     revalidatePath("/dashboard/handicaps");
     revalidatePath("/dashboard/players");
     revalidatePath("/dashboard");
-    return { ok: true as const, ...result };
+    return { ok: true as const, result };
   } catch (err) {
     return {
       ok: false as const,
@@ -68,7 +68,7 @@ export async function startLeagueWeekAction(leagueId: string, eventId: string) {
     const result = await startLeagueWeek({ session, leagueId, eventId });
     revalidatePath(`/dashboard/leagues/${leagueId}`);
     revalidatePath("/dashboard/handicaps");
-    return { ok: true as const, ...result };
+    return result;
   } catch (err) {
     return {
       ok: false as const,

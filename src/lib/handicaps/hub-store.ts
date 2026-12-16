@@ -101,8 +101,6 @@ export async function getHandicapsSummary(
     activeTournamentLocks = count ?? 0;
   }
 
-  void leagueLocks;
-
   return {
     approvedGolfers: approved,
     pendingApprovals: pending.length,

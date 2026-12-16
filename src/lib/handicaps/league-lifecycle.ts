@@ -74,6 +74,7 @@ export async function startLeagueWeek(options: {
 
   const layout = await getPrimaryCourseLayout(options.session);
   const tee = layout?.tees?.[0] ?? null;
+  const coursePar = layout?.totals?.totalPar ?? null;
   const holes = (event.holes === 9 ? 9 : 18) as 9 | 18;
   const allowance = 100;
 
@@ -191,11 +192,11 @@ export async function startLeagueWeek(options: {
     const teeRatings =
       tee?.course_rating != null &&
       tee?.slope_rating != null &&
-      tee?.par != null
+      coursePar != null
         ? {
             course_rating: Number(tee.course_rating),
             slope_rating: Number(tee.slope_rating),
-            par: Number(tee.par),
+            par: Number(coursePar),
           }
         : null;
     if (teeRatings) {
