@@ -607,6 +607,8 @@ export async function assignSubstitute(options: {
   guestGolferId?: string | null;
   handicapSnapshot?: number | null;
   confirmHistorical?: boolean;
+  /** Required when confirming a retroactive (scored) substitute correction. */
+  correctionReason?: string;
 }): Promise<{ ok: true } | { ok: false; message: string }> {
   const { session } = options;
   const clubhouse = await requireClubhouse(session);
@@ -672,6 +674,17 @@ export async function assignSubstitute(options: {
       ok: false,
       message:
         "This week has existing scores. Confirm the retroactive substitute to transfer score ownership and recalculate affected handicaps.",
+    };
+  }
+  if (
+    (count ?? 0) > 0 &&
+    options.confirmHistorical &&
+    (!options.correctionReason || options.correctionReason.trim().length < 3)
+  ) {
+    return {
+      ok: false,
+      message:
+        "A correction reason is required for retroactive substitute handicap corrections.",
     };
   }
 
@@ -743,6 +756,7 @@ export async function assignSubstitute(options: {
           guestGolferId: options.guestGolferId ?? null,
           handicapSnapshot: handicapSnap,
           matchupParticipantId: options.matchupParticipantId,
+          reason: options.correctionReason,
         })
       : { transferred: 0, guestRoundId: null as string | null, notes: [] as string[] };
 
@@ -772,13 +786,9 @@ export async function assignSubstitute(options: {
 }
 
 /**
- * Transfer league scorecard ownership from the originally attributed golfer
- * to the actual substitute. Guest substitutes move totals into guest_golf_rounds.
- *
- * Limitation: FairCard Handicap recomputation uses golf_rounds differentials.
- * League scorecards are not automatically mirrored into golf_rounds today, so
- * this path corrects score ownership + playing_handicap on the scorecard but
- * does not silently invent a full chronological handicap rewrite.
+ * Transfer league scorecard ownership and chronologically correct FairCard
+ * Handicap history (void incorrect golf_rounds, recreate for the substitute,
+ * recalculate affected registered golfers). Competition locks are preserved.
  */
 async function transferScoreOwnershipForSubstitute(options: {
   session: ManagerSession;
@@ -790,136 +800,47 @@ async function transferScoreOwnershipForSubstitute(options: {
   guestGolferId: string | null;
   handicapSnapshot: number | null;
   matchupParticipantId: string;
+  reason?: string;
 }): Promise<{
   transferred: number;
   guestRoundId: string | null;
   notes: string[];
 }> {
-  const notes: string[] = [];
-  if (!options.originalGolferId) {
-    return {
-      transferred: 0,
-      guestRoundId: null,
-      notes: ["No original golfer on participant; nothing to transfer."],
-    };
-  }
-  const supabase = requireSupabase();
-  const { data: cards, error } = await supabase
-    .from("league_scorecards")
-    .select(
-      "id, golfer_id, gross_total, net_total, holes_completed, playing_handicap, status"
-    )
-    .eq("league_event_id", options.eventId)
-    .eq("golfer_id", options.originalGolferId);
-  if (error) {
-    console.error("transferScoreOwnership load:", error);
-    throw new Error("Could not load scorecards for substitute correction.");
-  }
-  if (!cards?.length) {
-    return {
-      transferred: 0,
-      guestRoundId: null,
-      notes: ["No scorecards found for the original golfer on this week."],
-    };
-  }
-
-  let transferred = 0;
-  let guestRoundId: string | null = null;
-  const event = (
-    await getLeagueForManager(options.session, options.leagueId)
-  )?.events?.find((e) => e.id === options.eventId);
-
-  for (const card of cards) {
-    if (options.replacementGolferId) {
-      const { data: existing } = await supabase
-        .from("league_scorecards")
-        .select("id")
-        .eq("league_event_id", options.eventId)
-        .eq("golfer_id", options.replacementGolferId)
-        .maybeSingle();
-      if (existing) {
-        throw new Error(
-          "Replacement golfer already has a scorecard this week. Resolve the duplicate before transferring ownership."
-        );
-      }
-      const { error: updErr } = await supabase
-        .from("league_scorecards")
-        .update({
-          golfer_id: options.replacementGolferId,
-          playing_handicap: options.handicapSnapshot,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", card.id)
-        .eq("league_event_id", options.eventId);
-      if (updErr) {
-        console.error("transferScoreOwnership update:", updErr);
-        throw new Error("Could not transfer scorecard ownership.");
-      }
-      transferred += 1;
-    } else if (options.guestGolferId) {
-      const guestRound = {
-        id: randomUUID(),
-        clubhouse_id: options.clubhouseId,
-        guest_golfer_id: options.guestGolferId,
-        league_id: options.leagueId,
-        league_event_id: options.eventId,
-        played_on: event?.event_date ?? new Date().toISOString().slice(0, 10),
-        holes: (event?.holes === 9 ? 9 : 18) as 9 | 18,
-        gross_score:
-          card.gross_total == null ? null : Math.round(Number(card.gross_total)),
-        net_score:
-          card.net_total == null ? null : Math.round(Number(card.net_total)),
-        handicap_used: options.handicapSnapshot,
-        notes: `Transferred from league scorecard ${card.id} (retroactive substitute).`,
-        created_by_manager_id: options.session.id,
-      };
-      const { error: guestErr } = await supabase
-        .from("guest_golf_rounds")
-        .insert(guestRound);
-      if (guestErr) {
-        console.error("transferScoreOwnership guest round:", guestErr);
-        throw new Error("Could not create guest round history.");
-      }
-      guestRoundId = guestRound.id;
-      // Remove incorrectly attributed registered scorecard (hole scores cascade).
-      const { error: delErr } = await supabase
-        .from("league_scorecards")
-        .delete()
-        .eq("id", card.id);
-      if (delErr) {
-        console.error("transferScoreOwnership delete card:", delErr);
-        throw new Error(
-          "Guest round saved but could not remove the original scorecard."
-        );
-      }
-      transferred += 1;
-      notes.push(
-        "Guest substitute: score moved to guest history; registered scorecard removed from original golfer."
-      );
-    }
-  }
-
-  notes.push(
-    "League score ownership updated. Chronological FairCard Handicap recompute from golf_rounds was not rewritten automatically because league scorecards are not mirrored into golf_rounds in the current architecture."
+  const { applyRetroactiveSubstituteCorrection } = await import(
+    "@/lib/handicaps/retroactive-correction"
   );
 
-  await supabase.from("league_schedule_corrections").insert({
-    id: randomUUID(),
-    clubhouse_id: options.clubhouseId,
-    league_id: options.leagueId,
-    league_event_id: options.eventId,
-    matchup_participant_id: options.matchupParticipantId,
-    correction_type: "transfer_score_ownership",
-    original_golfer_id: options.originalGolferId,
-    replacement_golfer_id: options.replacementGolferId,
-    guest_golfer_id: options.guestGolferId,
-    related_guest_round_id: guestRoundId,
-    summary: `Transferred ${transferred} scorecard(s) for retroactive substitute.`,
-    details: { notes },
-    manager_id: options.session.id,
+  // Preserve partnership ownership on the participant row (never rewrite).
+  const supabase = requireSupabase();
+  const { data: participant } = await supabase
+    .from("league_event_matchup_participants")
+    .select("partnership_id")
+    .eq("id", options.matchupParticipantId)
+    .maybeSingle();
+
+  const result = await applyRetroactiveSubstituteCorrection({
+    session: options.session,
+    clubhouseId: options.clubhouseId,
+    leagueId: options.leagueId,
+    eventId: options.eventId,
+    originalGolferId: options.originalGolferId,
+    replacementGolferId: options.replacementGolferId,
+    guestGolferId: options.guestGolferId,
+    handicapSnapshot: options.handicapSnapshot,
+    matchupParticipantId: options.matchupParticipantId,
+    partnershipId: participant?.partnership_id
+      ? String(participant.partnership_id)
+      : null,
+    reason:
+      options.reason?.trim() ||
+      "Retroactive substitute: transfer score ownership and recalculate handicaps",
   });
 
-  return { transferred, guestRoundId, notes };
+  return {
+    transferred: result.transferredScorecards,
+    guestRoundId: result.guestRoundId,
+    notes: result.notes,
+  };
 }
 
 export async function saveWeekMatchupTeeTimes(options: {

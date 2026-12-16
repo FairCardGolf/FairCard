@@ -62,6 +62,6 @@ Remain in `clubhouse_guest_golfers` / `guest_golf_rounds`. Never enter `golf_rou
 
 ## Known limitations
 
-1. Per-round tournament PH for **different courses/tees** table exists (`tournament_round_handicap_snapshots`); full multi-tee wiring beyond tournament-level tee is partial — frozen **index** is tournament-wide today; round PH currently follows registration lock unless round snapshots are populated.  
+1. Per-round tournament PH for different tees is wired: tournament-wide frozen index on Start; per-round PH snapshots; scoring + finalize processing use round tee ratings; `golf_rounds` only after full finalize.  
 2. Individual golfer handicap detail graph UI is scaffolded on the Handicaps page; history table + exports are live. Expand graph filters in a follow-up polish pass if needed.  
-3. Chronological retroactive substitute recompute after a **finalized** week should void/recreate `golf_rounds` then call the engine — ownership transfer exists; full re-finalize/retry path is the safe processor.  
+3. Chronological retroactive substitute corrections void/recreate `golf_rounds`, recalculate affected golfers, append result versions + audit, and never rewrite competition locks.  

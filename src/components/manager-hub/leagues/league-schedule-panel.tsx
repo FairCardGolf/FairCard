@@ -89,6 +89,7 @@ export function LeagueSchedulePanel({
   const [subGolferId, setSubGolferId] = useState("");
   const [subGuestId, setSubGuestId] = useState("");
   const [confirmHistorical, setConfirmHistorical] = useState(false);
+  const [correctionReason, setCorrectionReason] = useState("");
   const [weekDate, setWeekDate] = useState("");
   const [weekStart, setWeekStart] = useState("");
   const [weekInterval, setWeekInterval] = useState(7);
@@ -964,6 +965,18 @@ export function LeagueSchedulePanel({
               />
               Confirm if this week already has scores (retroactive correction)
             </label>
+            {confirmHistorical ? (
+              <label className="mt-3 block text-sm text-slate-700">
+                Correction reason (required)
+                <textarea
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                  rows={2}
+                  value={correctionReason}
+                  onChange={(e) => setCorrectionReason(e.target.value)}
+                  placeholder="Why is this score being reattributed?"
+                />
+              </label>
+            ) : null}
             <div className="mt-4 flex flex-wrap gap-2">
               <button
                 type="button"
@@ -977,6 +990,7 @@ export function LeagueSchedulePanel({
                       replacementGolferId: subGolferId || null,
                       guestGolferId: subGuestId || null,
                       confirmHistorical,
+                      correctionReason: correctionReason.trim() || undefined,
                     });
                     if (!result.ok) {
                       setMessage(result.message);
@@ -986,6 +1000,7 @@ export function LeagueSchedulePanel({
                     setSubGolferId("");
                     setSubGuestId("");
                     setConfirmHistorical(false);
+                    setCorrectionReason("");
                     refreshWeek(selectedEventId);
                   });
                 }}

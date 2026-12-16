@@ -60,6 +60,10 @@ function mapRound(row: Record<string, unknown>): TournamentRound {
       row.tee_interval_minutes == null ? null : Number(row.tee_interval_minutes),
     starting_hole: row.starting_hole == null ? null : Number(row.starting_hole),
     holes: row.holes == null ? null : (Number(row.holes) as 9 | 18),
+    course_rating:
+      row.course_rating == null ? null : Number(row.course_rating),
+    slope_rating: row.slope_rating == null ? null : Number(row.slope_rating),
+    tee_par: row.tee_par == null ? null : Number(row.tee_par),
     status: String(row.status) as TournamentRound["status"],
     groups_count_override:
       row.groups_count_override == null
@@ -363,6 +367,9 @@ export async function createTournamentForManager(
     tee_interval_minutes: r.tee_interval_minutes,
     starting_hole: r.starting_hole,
     holes: r.holes,
+    course_rating: r.course_rating ?? null,
+    slope_rating: r.slope_rating ?? null,
+    tee_par: r.tee_par ?? null,
     status: "scheduled",
     notes: "",
   }));
@@ -489,6 +496,9 @@ export async function updateTournamentForManager(
       tee_interval_minutes: r.tee_interval_minutes,
       starting_hole: r.starting_hole,
       holes: r.holes,
+      course_rating: r.course_rating ?? null,
+      slope_rating: r.slope_rating ?? null,
+      tee_par: r.tee_par ?? null,
       status: "scheduled",
       notes: "",
     }))

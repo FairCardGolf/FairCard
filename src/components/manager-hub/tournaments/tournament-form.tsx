@@ -41,6 +41,9 @@ function defaultRounds(
     tee_interval_minutes: interval,
     starting_hole: startingHole,
     holes,
+    course_rating: null,
+    slope_rating: null,
+    tee_par: null,
   }));
 }
 
@@ -86,6 +89,9 @@ function tournamentToForm(t: Tournament): FormState {
         tee_interval_minutes: r.tee_interval_minutes,
         starting_hole: r.starting_hole,
         holes: r.holes,
+        course_rating: r.course_rating ?? null,
+        slope_rating: r.slope_rating ?? null,
+        tee_par: r.tee_par ?? null,
       })) ??
       defaultRounds(
         t.rounds_count,
@@ -653,12 +659,19 @@ export function TournamentForm({
             <h3 className="text-sm font-bold text-slate-900">
               Per-round schedule
             </h3>
+            <p className="text-xs text-slate-500">
+              Each round can use its own date, start time, tee, hole count, and
+              optional course rating / slope / par. Playing handicaps are
+              computed from the tournament-wide frozen FairCard index and that
+              round&apos;s tee. Handicap history updates only after the entire
+              tournament is finalized.
+            </p>
             {form.rounds.map((round) => (
               <div
                 key={round.round_number}
-                className="grid gap-3 rounded-xl border border-slate-200 p-3 sm:grid-cols-2"
+                className="grid gap-3 rounded-xl border border-slate-200 p-3 sm:grid-cols-2 lg:grid-cols-3"
               >
-                <p className="sm:col-span-2 text-sm font-semibold text-slate-800">
+                <p className="sm:col-span-2 lg:col-span-3 text-sm font-semibold text-slate-800">
                   Round {round.round_number}
                 </p>
                 <label className="block text-xs font-semibold text-slate-600">
@@ -705,6 +718,23 @@ export function TournamentForm({
                   </select>
                 </label>
                 <label className="block text-xs font-semibold text-slate-600">
+                  Holes
+                  <select
+                    className={fieldClass}
+                    value={round.holes ?? form.holes}
+                    onChange={(e) =>
+                      patchRound(
+                        round.round_number,
+                        "holes",
+                        Number(e.target.value) as 9 | 18
+                      )
+                    }
+                  >
+                    <option value={18}>18</option>
+                    <option value={9}>9</option>
+                  </select>
+                </label>
+                <label className="block text-xs font-semibold text-slate-600">
                   Start style
                   <select
                     className={fieldClass}
@@ -720,6 +750,55 @@ export function TournamentForm({
                     <option value="tee_times">Tee times</option>
                     <option value="shotgun">Shotgun</option>
                   </select>
+                </label>
+                <label className="block text-xs font-semibold text-slate-600">
+                  Course rating (optional)
+                  <input
+                    type="number"
+                    step="0.1"
+                    className={fieldClass}
+                    placeholder="Uses tournament default"
+                    value={round.course_rating ?? ""}
+                    onChange={(e) =>
+                      patchRound(
+                        round.round_number,
+                        "course_rating",
+                        e.target.value === "" ? null : Number(e.target.value)
+                      )
+                    }
+                  />
+                </label>
+                <label className="block text-xs font-semibold text-slate-600">
+                  Slope (optional)
+                  <input
+                    type="number"
+                    className={fieldClass}
+                    placeholder="Uses tournament default"
+                    value={round.slope_rating ?? ""}
+                    onChange={(e) =>
+                      patchRound(
+                        round.round_number,
+                        "slope_rating",
+                        e.target.value === "" ? null : Number(e.target.value)
+                      )
+                    }
+                  />
+                </label>
+                <label className="block text-xs font-semibold text-slate-600">
+                  Tee par (optional)
+                  <input
+                    type="number"
+                    className={fieldClass}
+                    placeholder="Uses tournament default"
+                    value={round.tee_par ?? ""}
+                    onChange={(e) =>
+                      patchRound(
+                        round.round_number,
+                        "tee_par",
+                        e.target.value === "" ? null : Number(e.target.value)
+                      )
+                    }
+                  />
                 </label>
               </div>
             ))}

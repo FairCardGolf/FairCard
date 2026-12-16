@@ -76,6 +76,6 @@ describe("Results honesty guards", () => {
   it("documents unsupported season points and payouts", () => {
     assert.match(SEASON_POINTS_LIMITATION, /place-point/i);
     assert.match(PAYOUTS_LIMITATION, /never invents/i);
-    assert.match(CORRECTIONS_LIMITATION, /locked/i);
+    assert.match(CORRECTIONS_LIMITATION, /snapshots are never rewritten/i);
   });
 });

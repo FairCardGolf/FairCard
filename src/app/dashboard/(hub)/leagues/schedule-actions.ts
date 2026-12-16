@@ -108,6 +108,7 @@ export async function assignSubstituteAction(input: {
   guestGolferId?: string | null;
   handicapSnapshot?: number | null;
   confirmHistorical?: boolean;
+  correctionReason?: string;
 }) {
   try {
     const session = await requireManager();

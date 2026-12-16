@@ -199,6 +199,24 @@ export async function startTournamentForManager(
     .eq("id", tournamentId);
   if (startError) throw new Error("Could not mark tournament as started.");
 
+  // Materialize per-round playing handicaps from the frozen tournament index.
+  // Does not change golfers.faircard_handicap; golf_rounds wait until finalize.
+  try {
+    const refreshed = await getTournamentForManager(session, tournamentId);
+    const { ensureTournamentRoundHandicapSnapshots } = await import(
+      "@/lib/tournaments/round-handicaps"
+    );
+    for (const round of refreshed?.rounds ?? []) {
+      await ensureTournamentRoundHandicapSnapshots(
+        session,
+        tournamentId,
+        round.id
+      );
+    }
+  } catch (roundSnapErr) {
+    console.error("tournament round handicap snapshots:", roundSnapErr);
+  }
+
   return { lockedCount, netReady };
 }
 

@@ -5,6 +5,7 @@ import { resolveClubhouseForManager } from "@/lib/clubhouse/resolve";
 import { computeFairCardDifferential } from "@/lib/scoring/faircard-handicap";
 import { formatCountsForIndividualHandicap } from "@/lib/scoring/index";
 import { getTournamentForManager } from "@/lib/tournaments/store";
+import { resolveRoundTeeRatings } from "@/lib/tournaments/round-handicaps";
 import type { TournamentFormat } from "@/lib/tournaments/types";
 import { recalculateGolferFairCardHandicap } from "@/lib/handicaps/engine";
 
@@ -17,6 +18,8 @@ function requireSupabase() {
 /**
  * Process eligible locked tournament scorecards into golf_rounds and
  * recalculate FairCard Handicap estimates. Idempotent per scorecard.
+ * Each individual tournament round becomes its own golf_rounds row.
+ * Does not run until the entire tournament is finalized.
  * Scramble / alternate-shot team scores are never processed.
  */
 export async function processEligibleTournamentHandicaps(
@@ -63,8 +66,6 @@ export async function processEligibleTournamentHandicaps(
     throw new Error("Could not load scorecards for handicap processing.");
   }
 
-  const ratingsReady =
-    tournament.course_rating != null && tournament.slope_rating != null;
   let processed = 0;
   let skipped = 0;
   let blockedWithoutRatings = 0;
@@ -102,27 +103,57 @@ export async function processEligibleTournamentHandicaps(
       continue;
     }
 
-    const holes = (tournament.holes === 9 ? 9 : 18) as 9 | 18;
-    let differential: number | null = null;
+    const round =
+      tournament.rounds?.find((r) => r.id === card.tournament_round_id) ?? null;
+    const tee = round ? resolveRoundTeeRatings(tournament, round) : null;
+    const holes = ((round?.holes ?? tournament.holes) === 9 ? 9 : 18) as 9 | 18;
 
-    if (!ratingsReady) {
+    let differential: number | null = null;
+    let frozenIndex: number | null = null;
+    let playingHandicap: number | null = null;
+
+    const { data: roundSnap } = await supabase
+      .from("tournament_round_handicap_snapshots")
+      .select("frozen_handicap_index, playing_handicap")
+      .eq("tournament_round_id", card.tournament_round_id)
+      .eq("golfer_id", card.golfer_id)
+      .maybeSingle();
+    if (roundSnap) {
+      frozenIndex =
+        roundSnap.frozen_handicap_index == null
+          ? null
+          : Number(roundSnap.frozen_handicap_index);
+      playingHandicap =
+        roundSnap.playing_handicap == null
+          ? null
+          : Number(roundSnap.playing_handicap);
+    } else {
+      const { data: lock } = await supabase
+        .from("tournament_handicap_snapshots")
+        .select("tournament_handicap, playing_handicap")
+        .eq("tournament_id", tournamentId)
+        .eq("golfer_id", card.golfer_id)
+        .maybeSingle();
+      frozenIndex =
+        lock?.tournament_handicap == null
+          ? null
+          : Number(lock.tournament_handicap);
+      playingHandicap =
+        lock?.playing_handicap == null ? null : Number(lock.playing_handicap);
+    }
+
+    if (!tee) {
       blockedWithoutRatings += 1;
-      // Still record the round history without differential / handicap update
+      // Still record round history without differential / handicap update
     } else {
       const diff = computeFairCardDifferential({
         adjustedGross: Number(card.gross_total),
-        courseRating: tournament.course_rating!,
-        slopeRating: tournament.slope_rating!,
+        courseRating: tee.course_rating,
+        slopeRating: tee.slope_rating,
         holes,
       });
       if (diff.ok) differential = diff.differential;
     }
-
-    const { data: round } = await supabase
-      .from("tournament_rounds")
-      .select("round_date")
-      .eq("id", card.tournament_round_id)
-      .maybeSingle();
 
     const { error: roundError } = await supabase.from("golf_rounds").insert({
       id: randomUUID(),
@@ -136,8 +167,12 @@ export async function processEligibleTournamentHandicaps(
       gross_score: Number(card.gross_total),
       net_score: card.net_total == null ? null : Number(card.net_total),
       score_differential: differential,
-      course_rating: tournament.course_rating ?? null,
-      slope_rating: tournament.slope_rating ?? null,
+      course_rating: tee?.course_rating ?? null,
+      slope_rating: tee?.slope_rating ?? null,
+      frozen_handicap_index: frozenIndex,
+      playing_handicap: playingHandicap,
+      counts_for_handicap: differential != null,
+      ineligibility_reason: differential == null ? "missing_tee_ratings" : "",
     });
 
     if (roundError) {

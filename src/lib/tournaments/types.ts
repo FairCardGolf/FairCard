@@ -99,6 +99,10 @@ export type TournamentRoundInput = {
   tee_interval_minutes: number | null;
   starting_hole: number | null;
   holes: 9 | 18 | null;
+  /** Optional per-round ratings; null inherits tournament-level tee ratings */
+  course_rating?: number | null;
+  slope_rating?: number | null;
+  tee_par?: number | null;
 };
 
 export type TournamentRound = TournamentRoundInput & {
