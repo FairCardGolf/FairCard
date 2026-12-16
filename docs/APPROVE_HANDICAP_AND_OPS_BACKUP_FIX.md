@@ -1,6 +1,6 @@
 # Approve handicap RPC + ops backup lockdown
 
-**Status:** Implemented and verified **locally only**. **Not applied to production.**
+**Status:** Applied to production Supabase (`20261216015133`, `20261216015136`) and verified.
 
 ## 1. `faircard_approve_membership_handicap` ambiguity
 
