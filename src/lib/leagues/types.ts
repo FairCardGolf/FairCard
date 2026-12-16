@@ -140,6 +140,8 @@ export type League = {
   registered_players: number;
   /** Permanent clubhouse UUID — used for authorization, never course name. */
   clubhouse_id: string | null;
+  /** Optional notes/rules printed on the full-season schedule. */
+  schedule_notes: string;
   events?: LeagueEvent[];
 };
 

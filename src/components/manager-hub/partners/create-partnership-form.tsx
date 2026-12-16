@@ -1,12 +1,17 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { GolferPicker } from "@/components/manager-hub/partners/golfer-picker";
 import { createPartnershipAction } from "@/app/dashboard/(hub)/partners/actions";
 import type { PartnershipGolfer } from "@/lib/partners/types";
 
+/**
+ * Create Partners must always start empty when the page is opened.
+ * A remount key forces GolferPicker (including search) to reset even if
+ * Next.js soft-navigation reuses the client tree.
+ */
 export function CreatePartnershipForm({
   golfers,
 }: {
@@ -15,7 +20,20 @@ export function CreatePartnershipForm({
   const router = useRouter();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [message, setMessage] = useState<string | null>(null);
+  const [pickerKey, setPickerKey] = useState(0);
   const [pending, startTransition] = useTransition();
+
+  function resetForm() {
+    setSelectedIds([]);
+    setMessage(null);
+    setPickerKey((k) => k + 1);
+  }
+
+  useEffect(() => {
+    resetForm();
+    // Fresh open only — do not depend on golfers list refreshes mid-create.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function onSubmit() {
     setMessage(null);
@@ -29,6 +47,7 @@ export function CreatePartnershipForm({
         setMessage(result.message);
         return;
       }
+      resetForm();
       router.push(
         result.id ? `/dashboard/partners/${result.id}` : "/dashboard/partners"
       );
@@ -62,6 +81,7 @@ export function CreatePartnershipForm({
       ) : null}
 
       <GolferPicker
+        key={pickerKey}
         golfers={golfers}
         selectedIds={selectedIds}
         onChange={setSelectedIds}
@@ -78,6 +98,7 @@ export function CreatePartnershipForm({
         </button>
         <Link
           href="/dashboard/partners"
+          onClick={resetForm}
           className="inline-flex h-11 items-center rounded-xl border border-slate-200 px-5 text-sm font-semibold text-slate-700"
         >
           Cancel
