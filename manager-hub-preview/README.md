@@ -1,12 +1,23 @@
 # FairCard Manager Hub Preview (isolated)
 
-Interactive sample-data preview for Manager Hub review. **Not connected to production FairCard / Supabase.**
+Private sample-data Manager Hub for personal testing before production approval.
+
+## Isolation guarantees
+
+- This app **does not bind** `SUPABASE_URL` or `SUPABASE_SERVICE_ROLE_KEY`.
+- Startup refuses production Supabase credentials if they appear in the environment.
+- Data lives only in the app’s own Postgres (published) or local PGlite (dev).
+- Mutations write to `preview_audit` in that isolated database only.
+- Production Vercel env vars, the live FairCard website, and Owner Portal are not modified by this app.
 
 ## Safe access
 
-1. Open the private published app from the Grok Build app pill (sign in with your Cursor account).
-2. Confirm removal of production `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` from the main Hub publish if the secure form asks — that keeps preview mutations off production.
-3. Walk the tabs: Partners, Schedule, Guests, Start/Finalize, Tournaments, Handicaps, Exports.
-4. Use the Overview checklist to mark items you personally verified.
+1. Open the private app from the Grok Build app pill.
+2. Sign in with your Cursor account (private app gate — no FairCard production password or MFA).
+3. Walk Overview → Partners → Schedule → Guests → Start/Finalize → Tournaments → Handicaps → Exports → Isolation.
+4. Confirm the Isolation tab shows production Supabase credentials as absent/blocked.
 
-No production password, MFA, or privileged credentials are required for this preview.
+## Seeded fictional data
+
+- Twin Oaks Preview Clubhouse: 40 golfers, 5 pending approvals, 20 partnerships, 16-week men’s league, guests, substitutes, two-day 36-hole + multi-tee tournaments, history, processing issues.
+- Cedar Ridge Preview Clubhouse: second isolated clubhouse with its own golfers/guests/league/tournament.

@@ -1,36 +1,68 @@
 -- READ-ONLY production backfill assessment for league → golf_rounds.
--- DO NOT run INSERT/UPDATE/DELETE. DO NOT apply migrations from this file.
--- Intended for a read-only session against a production replica / approved RO role.
---
--- Replace :clubhouse_id filters if scoping to one clubhouse.
+-- SAFETY: This file contains SELECT statements only.
+-- DO NOT run INSERT/UPDATE/DELETE/DDL from this file.
+-- DO NOT apply migrations. DO NOT execute a backfill.
+-- Prefer: BEGIN; SET TRANSACTION READ ONLY; … ; ROLLBACK;
 
 -- 1) League scorecard inventory
 select
   count(*)::int as league_scorecard_count,
   count(*) filter (where status in ('approved','locked','reviewed','submitted'))::int
     as completed_scorecard_count,
+  -- Production league cards currently use status 'submitted' (not approved/locked).
   count(*) filter (
     where scoring_mode = 'individual'
-      and status in ('approved','locked','reviewed')
+      and status in ('submitted','approved','locked','reviewed')
       and golfer_id is not null
       and gross_total is not null
   )::int as potentially_eligible_count,
   count(*) filter (
-    where scoring_mode <> 'individual'
-      or golfer_id is null
-      or gross_total is null
-      or status not in ('approved','locked','reviewed')
+    where not (
+      scoring_mode = 'individual'
+      and status in ('submitted','approved','locked','reviewed')
+      and golfer_id is not null
+      and gross_total is not null
+    )
   )::int as ineligible_or_incomplete_count
 from public.league_scorecards;
 
--- 2) Missing course rating / slope on league event snapshots (post-migration)
+-- 2) Eligible cards not yet mirrored by (golfer_id, league_event_id) into golf_rounds
+-- (league_scorecard_id column may not exist until central handicap migration).
+select count(*)::int as submitted_not_mirrored_by_event_golfer
+from public.league_scorecards ls
+where ls.scoring_mode = 'individual'
+  and ls.status in ('submitted','approved','locked','reviewed')
+  and ls.golfer_id is not null
+  and ls.gross_total is not null
+  and not exists (
+    select 1 from public.golf_rounds gr
+    where gr.golfer_id = ls.golfer_id
+      and gr.league_event_id = ls.league_event_id
+      and gr.status = 'completed'
+  );
+
+-- 3) Affected golfers for proposed inserts
+select count(distinct ls.golfer_id)::int as golfers_missing_round_link
+from public.league_scorecards ls
+where ls.scoring_mode = 'individual'
+  and ls.status in ('submitted','approved','locked','reviewed')
+  and ls.golfer_id is not null
+  and ls.gross_total is not null
+  and not exists (
+    select 1 from public.golf_rounds gr
+    where gr.golfer_id = ls.golfer_id
+      and gr.league_event_id = ls.league_event_id
+      and gr.status = 'completed'
+  );
+
+-- 4) Missing course rating / slope on league event snapshots (if table exists)
 select
   count(*)::int as snapshots_total,
   count(*) filter (where course_rating is null or slope_rating is null)::int
     as snapshots_missing_ratings
 from public.league_event_handicap_snapshots;
 
--- 3) Potential duplicate active golf_rounds for a league scorecard
+-- 5) Potential duplicate active golf_rounds for a league scorecard
 select league_scorecard_id, count(*)::int as active_rounds
 from public.golf_rounds
 where league_scorecard_id is not null
@@ -38,26 +70,23 @@ where league_scorecard_id is not null
 group by 1
 having count(*) > 1;
 
--- 4) Affected golfers (eligible completed individual cards without an active golf_round)
-select count(distinct ls.golfer_id)::int as golfers_missing_round_link
-from public.league_scorecards ls
-left join public.golf_rounds gr
-  on gr.league_scorecard_id = ls.id
- and gr.voided_at is null
-where ls.scoring_mode = 'individual'
-  and ls.status in ('approved','locked','reviewed')
-  and ls.golfer_id is not null
-  and ls.gross_total is not null
-  and gr.id is null;
+-- 6) Existing golf_rounds linked to league scorecards
+select count(*)::int as existing_league_linked_rounds
+from public.golf_rounds
+where league_scorecard_id is not null
+  and voided_at is null;
 
--- 5) Existing historical competition result versions (preservation check)
+-- 7) Historical competition result versions (preservation)
 select
   count(*)::int as result_versions,
   count(*) filter (where competition_type = 'league')::int as league_versions,
   count(*) filter (where competition_type = 'tournament')::int as tournament_versions
 from public.competition_result_versions;
 
--- Dry-run note: proposed inserts = potentially_eligible_count minus rows that
--- already have an active golf_rounds link. Proposed handicap changes require
--- chronological recompute per golfer after insert — report deltas in a staging
--- dry-run, never mutate production without explicit approval.
+-- 8) Column presence probe (read-only metadata)
+select column_name
+from information_schema.columns
+where table_schema = 'public'
+  and table_name = 'golf_rounds'
+  and column_name in ('league_scorecard_id','voided_at','score_differential')
+order by 1;

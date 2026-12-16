@@ -145,14 +145,22 @@ Implemented in `src/lib/handicaps/retroactive-correction.ts` and wired from subs
 
 ## 8. Preview access instructions
 
-**App:** private Grok Build publish of `manager-hub-preview/` (slug suggested: `manager-hub-preview`).
+**App:** private Grok Build publish of `manager-hub-preview/` (slug `manager-hub-preview`).
 
-1. Open the app pill in Grok Build and sign in with your Cursor account (private app).
-2. Do **not** use production manager password / MFA — this preview is sample data.
-3. Confirm removal of production `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` from the main Hub publish if the secure form is waiting — that prevents accidental production mutations from the published root Hub.
-4. Walk tabs + Overview checklist for every item you listed (Partners through exports).
+### Isolation confirmation
+- Preview app **does not bind** `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY`.
+- Runtime refuses production Supabase credentials if present.
+- Data/mutations use only the app’s own Postgres (published) or local PGlite (dev).
+- Production Vercel env vars, live website, and Owner Portal were **not** modified.
 
-Mutations in the preview are fixture/local only. They are **not** production writes.
+### How to open
+1. Confirm the publish proposal in Grok Build (choose **private**).
+2. Open the app from the **Manager Hub Preview** pill / Publish dialog (Cursor sign-in only).
+3. Do **not** use FairCard production manager password or MFA.
+4. Walk Overview → Partners → Schedule → Guests → Start/Finalize → Tournaments → Handicaps → Exports → Isolation.
+
+### Seeded fictional data
+Twin Oaks (40 golfers, 5 pending HCP, 20 partnerships, 16-week league, active frozen week 7, reg+guest subs, two-day 36-hole + multi-tee tournaments, history, processing issues) and Cedar Ridge (second isolated clubhouse).
 
 ---
 
@@ -179,22 +187,35 @@ Mutations in the preview are fixture/local only. They are **not** production wri
 6. Insert missing `golf_rounds` only; chronological recompute; **do not** rewrite historical nets by default  
 7. Rollback plan: stop job; void erroneous new rounds; restore from PITR if needed  
 
-### Read-only assessment status (this run)
+### Read-only assessment status (executed 2026-12-16)
+
+Method: Supabase SQL API on project `sbvhjfjrthnopnlagrkf` with `BEGIN; SET TRANSACTION READ ONLY; …; ROLLBACK;` and SELECT-only statements. **No writes. No migrations. No backfill.**
 
 | Metric | Production value |
 |---|---|
-| Existing league scorecard count | **Not queried** (no production RO session in this environment) |
-| Completed scorecard count | **Not queried** |
-| Eligible / ineligible counts | **Not queried** — use assessment SQL |
-| Missing course rating/slope | **Not queried** |
-| Potential duplicate round records | **Not queried** |
-| Affected golfers | **Not queried** |
-| Proposed handicap / round history changes | Requires staging dry-run after inventory |
-| Existing historical competition result preservation | Table `competition_result_versions` exists; inventory via assessment SQL |
-| Dry-run results | **Not executed against production** |
-| Backup / rollback plan | PITR + void new rounds; leave additive schema in place |
+| Existing league scorecard count | **121** |
+| Completed / submitted scorecard count | **109** (`status=submitted`) |
+| In progress | **12** |
+| Potentially eligible (individual + submitted + golfer + gross) | **109** |
+| Ineligible / incomplete (relative to that rule) | **12** |
+| Eligible not yet mirrored into `golf_rounds` by (golfer, league_event) | **109** |
+| Already mirrored by event/golfer | **0** |
+| `golf_rounds` with `league_event_id` | **0** |
+| Affected golfers (distinct) | **32** |
+| Existing `golf_rounds` total / completed | **476 / 463** |
+| Completed rounds with differentials | **463** |
+| Completed rounds missing course rating/slope | **0** |
+| Submitted cards missing playing handicap | **0** |
+| Duplicate (golfer, league_event) completed rounds | **0** |
+| `competition_result_versions` rows | **0** (table exists, empty) |
+| Central handicap / scheduling migration tables present? | **No** (`league_scorecard_id`, `voided_at`, guest/matchup/week snapshot tables absent) |
+| Golfers with FairCard HCP / official | **35 / 0** (40 golfers total) |
+| Proposed round history changes | **Up to 109 new `golf_rounds` inserts** after migrations, linked by new `league_scorecard_id` |
+| Proposed handicap changes | **Up to 32 golfers** may recalculate after insert; exact deltas require a staging dry-run of the engine (not executed) |
+| Key risks | Migrations must land before backfill; eligibility must treat `submitted` as complete; avoid double-insert if any future event-level mirrors appear; do not rewrite historical nets; backup/PITR first |
+| Backup / rollback plan | PITR + void any newly inserted rounds; leave additive schema in place |
 
-Local dry-run tooling and SQL are ready; production numbers require your RO access approval separately if credentials are not available to the agent.
+**Do not execute backfill until you explicitly approve after preview testing.**
 
 ---
 
