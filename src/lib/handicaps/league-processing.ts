@@ -44,7 +44,7 @@ export async function processEligibleLeagueHandicaps(options: {
     })
     .eq("league_event_id", options.eventId)
     .eq("scoring_mode", "individual")
-    .in("status", ["approved", "locked", "reviewed"])
+    .in("status", ["submitted", "approved", "locked", "reviewed"])
     .in("handicap_process_status", ["not_applicable", "error", "awaiting_ratings"]);
 
   const { data: cards, error } = await supabase

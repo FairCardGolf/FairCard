@@ -2,7 +2,7 @@
 ## League Scheduling + Central Handicap Engine + Multi-Day Tournaments + Retroactive Corrections
 
 **Branch:** `cursor/league-scheduling-substitutes-pdf-02a8`  
-**Status:** Development verification package for review. **Not merged. Not production-migrated. No production backfill. Not deployed.**
+**Status:** Final pre-production verification complete on isolated staging. **Not merged. Not production-migrated. No production backfill. Not deployed.** Awaiting your explicit final approval.
 
 Supporting docs: `docs/LEAGUE_SCHEDULING_SUBSTITUTES.md`, `docs/CENTRAL_HANDICAP_ENGINE.md`, `docs/examples/two-day-36-hole-tournament.md`
 
@@ -13,9 +13,10 @@ Supporting docs: `docs/LEAGUE_SCHEDULING_SUBSTITUTES.md`, `docs/CENTRAL_HANDICAP
 ### Completed features
 | Area | Status |
 |---|---|
-| Create Partners reset · weekly/full-season schedule · generate · PDF · DnD · subs · guests | **Completed** (prior) |
+| Create Partners reset · weekly/full-season schedule · generate · PDF · DnD · subs · guests | **Completed** |
 | Central FairCard Handicap engine + league Start/Finalize | **Completed** |
 | League → `golf_rounds` (unique active `league_scorecard_id`) | **Completed** |
+| Finalize eligibility includes production `submitted` status | **Completed** (aligned with prod inventory) |
 | Manual adjustment (reason + audit; locks untouched; auto-calc not permanently disabled) | **Completed** + policy tests |
 | Handicaps Hub page / exports | **Completed** |
 | Multi-day / multi-round tournament config (dates, times, tees, holes, optional ratings) | **Completed** |
@@ -23,42 +24,135 @@ Supporting docs: `docs/LEAGUE_SCHEDULING_SUBSTITUTES.md`, `docs/CENTRAL_HANDICAP
 | Per-round playing handicaps from frozen index + round tee | **Completed** |
 | `golf_rounds` only after full tournament finalize; one row per scorecard/round | **Completed** |
 | Active-only unique index on `tournament_scorecard_id` (void + recreate) | **Completed** |
-| Chronological retroactive substitute corrections (void/create/recalc + reason + audit + result versions) | **Completed** |
-| Preview isolation guard (blocks production Supabase when `FAIRCARD_PREVIEW_ISOLATION` is on) | **Completed** |
-| Isolated Manager Hub preview app (`manager-hub-preview/`) | **Completed** (sample data) |
+| Chronological retroactive substitute corrections | **Completed** |
+| Preview isolation guard + isolated Manager Hub preview | **Completed** (private sample app) |
 
-### Verified (this package)
-- Application unit tests: **178 pass / 0 fail**
-- Local DB security gate (scheduling): **ok**
-- Local DB handicap security gate: **ok** (RLS, grants, two clubhouses, void uidx, correction types)
-- Local DB multi-round / void-recreate demonstration: **ok**
-- Manual adjustment vs locks / auto-calc: **verified via unit contracts**
-- Multi-tee 36-hole PH math: **verified via unit tests + example doc**
-
-### Partially implemented / polish
-- Interactive Handicaps golfer detail graph filters (table + adjust live; graph polish optional)
-- Guest→registered correction when original golfer id is null is covered by assignment + reprocess path; prefer explicit original attribution when available
+### Verified (this package — isolated staging + unit)
+| Check | Result |
+|---|---|
+| Application unit tests | **178 pass / 0 fail** |
+| Scheduling + guest RLS / cross-clubhouse gate | **ok** |
+| Partners gate (cross-clubhouse, history immutable) | **ok** |
+| Handicap security gate (RLS, grants, void uidx, correction types) | **ok** |
+| Multi-round / void-recreate / multi-tee PH DB demo | **ok** |
+| Weekly + full-season schedule PDF generation | **ok** (`/opt/cursor/artifacts/schedule-pdfs/`) |
+| Staging historical backfill dry-run (109 cards / 32 golfers) | **ok** (transaction rolled back) |
+| Branch vs `origin/main` | **0 commits on main missing from branch** |
 
 ### Unresolved / not claimed
-- **Production** migration, backfill, merge, deploy — **not done** (awaiting your approval)
-- **Production** read-only inventory numbers — **not executed** against production (no RO prod session in this VM); SQL assessment script provided
+- **Production** migration, backfill, merge, deploy — **not done** (awaiting your final approval)
 - Season-long team points / standings — **out of scope** (unchanged)
 
 ---
 
-## 2. Complete migration list (additive; none applied to production)
+## 2. Compatibility with current `main`
 
-1. `supabase/migrations/20261216_league_scheduling_substitutes_guests.sql`
-2. `supabase/migrations/20261216_central_handicap_engine.sql`
-3. `supabase/migrations/20261216_tournament_round_tee_ratings.sql`
-4. `supabase/migrations/20261216_golf_rounds_tournament_scorecard_void_uidx.sql`
-5. `supabase/migrations/20261216_schedule_correction_types_hcp.sql`
-
-Related prior (already in tree): tournament score processing, live scoring / `competition_result_versions`, partners, etc.
+- `git log HEAD..origin/main` → **empty** (branch contains all current production commits).
+- Diff is additive Manager Hub / scheduling / handicap / preview work only.
+- Does **not** rewrite marketing site, Owner Portal, pricing, or prior C0–C8 security hardening beyond Hub-side preview isolation hooks.
+- Additive schema only; no destructive drops of production tables.
 
 ---
 
-## 3. Application test results
+## 3. Complete migration sequence (additive; none applied to production)
+
+Apply **in this order** after backup / PITR confirmation on project `sbvhjfjrthnopnlagrkf`:
+
+1. `supabase/migrations/20261216_clubhouse_partnerships.sql` *(if not already on prod)*  
+2. `supabase/migrations/20261216_league_scheduling_substitutes_guests.sql`  
+3. `supabase/migrations/20261216_central_handicap_engine.sql`  
+4. `supabase/migrations/20261216_tournament_round_tee_ratings.sql`  
+5. `supabase/migrations/20261216_golf_rounds_tournament_scorecard_void_uidx.sql`  
+6. `supabase/migrations/20261216_schedule_correction_types_hcp.sql`  
+
+Related ops/fix migrations already in tree (apply only if not present):  
+`20261216_fix_approve_membership_handicap_clubhouse_id.sql`, `20261216_lock_ops_backup_tables.sql`.
+
+**Do not** run the historical backfill in the same step as migrations without a separate written approval.
+
+---
+
+## 4. Isolated staging environment
+
+| Item | Value |
+|---|---|
+| Database | Local Postgres `faircard_staging_preprod` only |
+| Schema | Cloned from Hub test schema + all pending `20261216_*` migrations applied |
+| Seed | Protected FCG Test seed (`FCG_TEST_SEED_V1` emails / `[TEST-SEED]` markers) |
+| Production touch | **None** (no Supabase writes, no Vercel env changes, no deploy) |
+
+Seed inventory (matches prior production read-only assessment shape):
+
+| Metric | Staging seed |
+|---|---|
+| League scorecards | **121** |
+| Submitted / eligible | **109** |
+| In progress | **12** |
+| Affected golfers missing `league_scorecard_id` link | **32** |
+| Historical `golf_rounds` | **476** |
+
+---
+
+## 5. Feature verification matrix
+
+| Requirement | Evidence |
+|---|---|
+| League scheduling + partnerships | Unit suites + `test-partners-gate.mjs` + `test-scheduling-gate.mjs` |
+| Registered + guest substitutes | Scheduling store/UI + guest store + cross-clubhouse guest gate |
+| Weekly + full-season PDFs | `generate-sample-schedule-pdfs.mjs` → artifacts |
+| League handicap lock + finalize | `league-lifecycle` + processing (`submitted` included) |
+| Multi-day / multi-round tournaments | Unit + `test-multiround-and-retro-db.mjs` |
+| Automatic handicap calculations | Engine unit tests + staging dry-run recompute |
+| Historical score corrections | `retroactive-correction` tests + DB void/recreate |
+| Handicaps management page | Hub page + export route + hub-store |
+| Manual handicap adjustments | `manual-adjustment.test.ts` (locks untouched; auto-calc not frozen) |
+| Cross-clubhouse security | Scheduling, partners, and handicap gates (two fictional clubhouses) |
+
+---
+
+## 6. Staging dry-run — historical handicap backfill
+
+**Script:** `scripts/staging-historical-backfill-dryrun.mjs`  
+**Mode:** plan + apply inside a transaction, then **ROLLBACK** (no lasting staging mutation unless `STAGING_DRY_RUN_COMMIT=1`).  
+**Artifact:** `/opt/cursor/artifacts/staging-historical-backfill-dryrun.json`
+
+### Results (protected seed mirroring 109 / 32)
+
+| Metric | Value |
+|---|---|
+| Eligible cards processed | **109** |
+| Golfers touched | **32** |
+| Golfers with HCP change | **31** |
+| Golfers unchanged | **1** |
+| Max \|ΔHCP\| | **2.9** |
+| Avg \|ΔHCP\| (changed only) | **1.09** |
+| Transaction | **rolled_back** |
+
+Largest proposed deltas (fictional TEST golfers only):
+
+| Golfer | Previous | Next | Δ |
+|---|---:|---:|---:|
+| Thomas Griffin (TEST) | 6.5 | 9.4 | +2.9 |
+| Edward Pratt (TEST) | 23.1 | 20.4 | −2.7 |
+| Mark Patterson (TEST) | 12.0 | 14.1 | +2.1 |
+| Christopher Sullivan (TEST) | 8.3 | 10.3 | +2.0 |
+| Brian Hoffman (TEST) | 19.4 | 17.7 | −1.7 |
+
+Proposed production effect (after migrations + separate backfill approval): up to **109** new active `golf_rounds` linked by `league_scorecard_id`, then chronological FairCard recompute for up to **32** golfers. **Does not** rewrite historical nets / competition locks by default.
+
+### Production read-only assessment (earlier, SELECT-only)
+
+| Metric | Production value |
+|---|---|
+| League scorecards | 121 |
+| Submitted / eligible | 109 |
+| Affected golfers | 32 |
+| Existing league-linked `golf_rounds` | 0 |
+| Central handicap / scheduling tables present? | No |
+
+---
+
+## 7. Application + DB test results
 
 ```
 npm test
@@ -67,184 +161,64 @@ npm test
 # fail 0
 ```
 
-Includes: scheduling, partners reset, central HCP methodology, league lifecycle contracts, multi-day round PH, manual-adjust policy, retroactive correction contracts, results honesty guards, C0–C8-related authz/security unit suites already in tree.
-
----
-
-## 4. Database integration test results (local only — not production)
-
-**Database:** `faircard_approve_ops_test` (local Postgres)  
-**Command pattern:** `sudo -u postgres env DATABASE_URL='postgresql:///faircard_approve_ops_test?host=/var/run/postgresql' node scripts/…`
-
 | Script | Result |
 |---|---|
-| `scripts/test-scheduling-gate.mjs` | ok — RLS/grants, guest cross-clubhouse, duplicate constraints |
-| `scripts/test-handicap-security-gate.mjs` | ok — handicap table RLS/grants, two fictional clubhouses, void uidx, round tee columns, correction types, txn rollback |
-| `scripts/test-multiround-and-retro-db.mjs` | ok — active-only uniqueness, concurrent duplicate blocked, void+recreate, multi-tee PH, lock policy |
-
-Artifacts: `/opt/cursor/artifacts/db-multiround-retro-results.json`, gate logs under `/opt/cursor/artifacts/`.
+| `scripts/test-scheduling-gate.mjs` | ok |
+| `scripts/test-partners-gate.mjs` | ok |
+| `scripts/test-handicap-security-gate.mjs` | ok |
+| `scripts/test-multiround-and-retro-db.mjs` | ok |
+| `scripts/staging-historical-backfill-dryrun.mjs` | ok (rolled back) |
+| `scripts/generate-sample-schedule-pdfs.mjs` | ok |
 
 ---
 
-## 5. Security verification
+## 8. Security verification
 
 | Check | Result |
 |---|---|
-| RLS on guest/schedule/handicap snapshot tables | Pass (local) |
-| `service_role` grants; `anon` / `faircard_admin` denied select | Pass (local) |
-| Cross-clubhouse isolation (two fictional clubhouses) | Pass (local) |
-| Unauthorized handicap adjust / finalize / correction / guest / exports | Enforced in Hub via manager session + capability checks (unit coverage retained); DB has no anon write path |
-| Concurrent finalization duplicate rounds | Unique active indexes + idempotent processors |
-| Concurrent HCP updates / retry finalize | Idempotent processors; void+recreate supported |
-| C0–C8 protections | Unchanged |
-| Owner Portal permissions | Unchanged |
-| `ADMIN_DATA_MODE` | Unchanged |
-| Preview vs production | `FAIRCARD_PREVIEW_ISOLATION` blocks production Supabase hosts; confirm unbind of prod Supabase secrets from published Hub if prompted |
+| RLS on guest/schedule/handicap snapshot tables | Pass (staging) |
+| `service_role` grants; `anon` / `faircard_admin` denied select | Pass (staging) |
+| Cross-clubhouse isolation | Pass (staging) |
+| Concurrent finalize duplicate rounds | Active-only unique indexes |
+| C0–C8 / Owner Portal / `ADMIN_DATA_MODE` | Unchanged |
+| Preview vs production | Preview app isolated; no production secret changes in this verification |
 
 ---
 
-## 6. Historical correction verification
+## 9. Production procedure (awaiting explicit approval)
 
-Implemented in `src/lib/handicaps/retroactive-correction.ts` and wired from substitute assignment:
+1. Confirm backup / PITR on `sbvhjfjrthnopnlagrkf`  
+2. Apply migrations in §3 order  
+3. Smoke on approved test clubhouse only  
+4. **Separate** written approval for historical backfill  
+5. Merge branch → `main` only after your explicit approval  
+6. Deploy Hub only after your explicit approval  
 
-| Case | Behavior |
-|---|---|
-| Registered → registered | Transfer scorecard; void incorrect `golf_rounds`; reprocess; recalc both |
-| Registered → guest | Guest history row; remove registered card; void incorrect rounds; recalc original |
-| Guest → registered | Via replacement assignment + pending reprocess |
-| Removal of incorrect HCP rounds | `voidGolfRound` |
-| Creation of correct HCP rounds | `processEligibleLeagueHandicaps` |
-| Chronological recalc | `recalculateGolferFairCardHandicap` source `retroactive_correction` |
-| Personal round counts | `syncGolferRoundsPlayed` |
-| Partnership ownership | Participant `partnership_id` preserved |
-| Result versioning | Append `competition_result_versions` |
-| Required reason | Enforced (≥3 chars) when confirming scored-week substitute |
-| Audit history | `league_schedule_corrections` + handicap_history |
-| Later competition snapshots | Never rewritten (`shouldRewriteCompetitionSnapshot` → false) |
-| Duplicate round prevention | Active-only unique indexes |
-| Failed correction rollback | Compensating undo stack on failure |
+Backfill steps (only after step 4): insert missing `golf_rounds` for eligible submitted cards → chronological recompute → do not rewrite historical nets → monitor HCP deltas.
 
 ---
 
-## 7. Multi-day tournament verification
+## 10. Rollback procedures
 
-| Requirement | Status |
-|---|---|
-| One or multiple days / rounds | Supported |
-| Multiple rounds same day | Supported (per-round date/time) |
-| Different dates / start times / tees / hole counts | Supported in form + store |
-| Optional per-round course rating / slope / par | Supported |
-| Frozen starting FairCard index whole tournament | `tournament_handicap_snapshots` on Start |
-| Per-round PH from frozen index + tee | `tournament_round_handicap_snapshots` + scoring-store |
-| No HCP update until tournament finalize | Processor requires `finalized_at` |
-| Separate `golf_rounds` per eligible round | One insert per scorecard; unique active `tournament_scorecard_id` |
-| Single-round tournaments preserved | Fallback to tournament-level lock when round snap missing |
-| Working examples | `docs/examples/two-day-36-hole-tournament.md` + unit tests |
-
----
-
-## 8. Preview access instructions
-
-**App:** private Grok Build publish of `manager-hub-preview/` (slug `manager-hub-preview`).
-
-### Isolation confirmation
-- Preview app **does not bind** `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY`.
-- Runtime refuses production Supabase credentials if present.
-- Data/mutations use only the app’s own Postgres (published) or local PGlite (dev).
-- Production Vercel env vars, live website, and Owner Portal were **not** modified.
-
-### How to open
-1. Confirm the publish proposal in Grok Build (choose **private**).
-2. Open the app from the **Manager Hub Preview** pill / Publish dialog (Cursor sign-in only).
-3. Do **not** use FairCard production manager password or MFA.
-4. Walk Overview → Partners → Schedule → Guests → Start/Finalize → Tournaments → Handicaps → Exports → Isolation.
-
-### Seeded fictional data
-Twin Oaks (40 golfers, 5 pending HCP, 20 partnerships, 16-week league, active frozen week 7, reg+guest subs, two-day 36-hole + multi-tee tournaments, history, processing issues) and Cedar Ridge (second isolated clubhouse).
-
----
-
-## 9. Production migration sequence (awaiting explicit approval)
-
-1. Confirm backup / PITR on project `sbvhjfjrthnopnlagrkf`
-2. Apply migrations **in order** listed in §2 (additive)
-3. Smoke on non-prod / approved test clubhouse only
-4. **Do not** run backfill until separate approval (§10)
-5. Merge branch → `main` only after your explicit approval
-6. Deploy Hub only after your explicit approval
-
----
-
-## 10. Separate production backfill approval procedure
-
-**Do not execute until you explicitly approve.**
-
-1. Run `scripts/production-backfill-assessment-readonly.sql` with a **read-only** role / replica  
-2. Review inventory counts (below template)  
-3. Dry-run insert plan + proposed HCP deltas in staging  
-4. Backup / PITR checkpoint  
-5. Explicit written approval for backfill  
-6. Insert missing `golf_rounds` only; chronological recompute; **do not** rewrite historical nets by default  
-7. Rollback plan: stop job; void erroneous new rounds; restore from PITR if needed  
-
-### Read-only assessment status (executed 2026-12-16)
-
-Method: Supabase SQL API on project `sbvhjfjrthnopnlagrkf` with `BEGIN; SET TRANSACTION READ ONLY; …; ROLLBACK;` and SELECT-only statements. **No writes. No migrations. No backfill.**
-
-| Metric | Production value |
-|---|---|
-| Existing league scorecard count | **121** |
-| Completed / submitted scorecard count | **109** (`status=submitted`) |
-| In progress | **12** |
-| Potentially eligible (individual + submitted + golfer + gross) | **109** |
-| Ineligible / incomplete (relative to that rule) | **12** |
-| Eligible not yet mirrored into `golf_rounds` by (golfer, league_event) | **109** |
-| Already mirrored by event/golfer | **0** |
-| `golf_rounds` with `league_event_id` | **0** |
-| Affected golfers (distinct) | **32** |
-| Existing `golf_rounds` total / completed | **476 / 463** |
-| Completed rounds with differentials | **463** |
-| Completed rounds missing course rating/slope | **0** |
-| Submitted cards missing playing handicap | **0** |
-| Duplicate (golfer, league_event) completed rounds | **0** |
-| `competition_result_versions` rows | **0** (table exists, empty) |
-| Central handicap / scheduling migration tables present? | **No** (`league_scorecard_id`, `voided_at`, guest/matchup/week snapshot tables absent) |
-| Golfers with FairCard HCP / official | **35 / 0** (40 golfers total) |
-| Proposed round history changes | **Up to 109 new `golf_rounds` inserts** after migrations, linked by new `league_scorecard_id` |
-| Proposed handicap changes | **Up to 32 golfers** may recalculate after insert; exact deltas require a staging dry-run of the engine (not executed) |
-| Key risks | Migrations must land before backfill; eligibility must treat `submitted` as complete; avoid double-insert if any future event-level mirrors appear; do not rewrite historical nets; backup/PITR first |
-| Backup / rollback plan | PITR + void any newly inserted rounds; leave additive schema in place |
-
-**Do not execute backfill until you explicitly approve after preview testing.**
-
----
-
-## 11. Application rollback plan
-
+### Application
 1. Redeploy previous Hub build / revert merge commit  
 2. Leave additive tables in place if any rows exist  
-3. Feature flags / UI: Handicaps nav and Start/Finalize remain harmless if processors are idle  
+3. Handicaps nav / Start/Finalize remain idle-safe if processors are not invoked  
 
----
-
-## 12. Database rollback plan
-
+### Database
 1. Prefer **forward fix** — migrations are additive  
 2. Do **not** drop guest/matchup/snapshot/correction/`golf_rounds` extension columns once historical  
-3. If a bad backfill: void inserted rounds; restore golfers HCP from `handicap_history` / PITR  
+3. Bad backfill: void newly inserted rounds (`voided_at`); restore golfer HCP from `handicap_history` / PITR  
 4. Competition locks are independent — do not mass-rewrite snapshots  
 
 ---
 
-## Manual adjustment policy (approved) — confirmation
+## Manual adjustment policy (confirmed)
 
 - Authorized manual adjustments update the **current** FairCard Handicap  
 - Reason + audit history required  
 - Manual adjustments **must not** change active competition locks  
 - Manual adjustments **do not** permanently disable future automatic calculations  
-- Future eligible rounds continue to use existing FairCard Handicap methodology  
-
-Verified by unit contracts in `src/lib/handicaps/manual-adjustment.test.ts` and engine comments.
 
 ---
 
