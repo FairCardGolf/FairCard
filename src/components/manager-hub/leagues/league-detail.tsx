@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -10,17 +10,15 @@ import {
   Shuffle,
   Users,
 } from "lucide-react";
-import {
-  updateLeagueEventAction,
-} from "@/app/dashboard/leagues/actions";
 import { JoinCodeBadge } from "@/components/manager-hub/leagues/join-code-badge";
+import { LeagueSchedulePanel } from "@/components/manager-hub/leagues/league-schedule-panel";
 import { StatusBadge } from "@/components/manager-hub/status-badge";
 import {
   currentWeekFromEvents,
   formatDisplayDate,
   formatDisplayTime,
 } from "@/lib/leagues/schedule";
-import type { EventStatus, League } from "@/lib/leagues/types";
+import type { League } from "@/lib/leagues/types";
 import {
   COURSE_SIDE_LABELS,
   SCORING_FORMAT_LABELS,
@@ -66,7 +64,24 @@ function PlaceholderTab({
   );
 }
 
-export function LeagueDetail({ league }: { league: League }) {
+export function LeagueDetail({
+  league,
+  clubhouseGolfers = [],
+  guestGolfers = [],
+}: {
+  league: League;
+  clubhouseGolfers?: Array<{
+    id: string;
+    first_name: string;
+    last_name: string;
+  }>;
+  guestGolfers?: Array<{
+    id: string;
+    first_name: string;
+    last_name: string;
+    handicap: number | null;
+  }>;
+}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const initialTab = (searchParams.get("tab") as TabId) || "overview";
@@ -74,7 +89,6 @@ export function LeagueDetail({ league }: { league: League }) {
   const [tab, setTab] = useState<TabId>(
     TABS.some((t) => t.id === initialTab) ? initialTab : "overview"
   );
-  const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<string | null>(null);
   const joinCode = league.join_code;
 
@@ -94,27 +108,6 @@ export function LeagueDetail({ league }: { league: League }) {
     url.searchParams.set("tab", next);
     router.replace(`${url.pathname}?${url.searchParams.toString()}`, {
       scroll: false,
-    });
-  }
-
-  function updateEvent(
-    eventId: string,
-    patch: {
-      event_date?: string;
-      start_time?: string;
-      holes?: number;
-      status?: EventStatus;
-      notes?: string;
-    }
-  ) {
-    setMessage(null);
-    startTransition(async () => {
-      const result = await updateLeagueEventAction(league.id, eventId, patch);
-      if (!result.ok) {
-        setMessage(result.message);
-        return;
-      }
-      router.refresh();
     });
   }
 
@@ -340,123 +333,11 @@ export function LeagueDetail({ league }: { league: League }) {
       ) : null}
 
       {tab === "schedule" ? (
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <h2 className="text-lg font-bold text-slate-900">
-                Season schedule
-              </h2>
-              <p className="text-sm text-slate-600">
-                Adjust individual nights for holidays, rainouts, or
-                postponements. Completed nights keep their history.
-              </p>
-            </div>
-            {pending ? (
-              <p className="text-sm text-slate-500">Saving…</p>
-            ) : null}
-          </div>
-          <div className="overflow-x-auto">
-            <table className="min-w-full text-left text-sm">
-              <thead className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
-                <tr>
-                  <th className="px-2 py-2">Week</th>
-                  <th className="px-2 py-2">Date</th>
-                  <th className="px-2 py-2">Time</th>
-                  <th className="px-2 py-2">Holes</th>
-                  <th className="px-2 py-2">Golfers</th>
-                  <th className="px-2 py-2">Status</th>
-                  <th className="px-2 py-2">Notes</th>
-                </tr>
-              </thead>
-              <tbody>
-                {events.map((event) => (
-                  <tr
-                    key={event.id}
-                    className="border-b border-slate-100 last:border-0"
-                  >
-                    <td className="px-2 py-3 font-semibold text-slate-900">
-                      {event.week_number}
-                    </td>
-                    <td className="px-2 py-3">
-                      <input
-                        type="date"
-                        className="h-9 rounded-lg border border-slate-200 px-2"
-                        value={event.event_date}
-                        disabled={event.status === "completed"}
-                        onChange={(e) =>
-                          updateEvent(event.id, {
-                            event_date: e.target.value,
-                          })
-                        }
-                      />
-                    </td>
-                    <td className="px-2 py-3">
-                      <input
-                        type="time"
-                        className="h-9 rounded-lg border border-slate-200 px-2"
-                        value={event.start_time}
-                        disabled={event.status === "completed"}
-                        onChange={(e) =>
-                          updateEvent(event.id, {
-                            start_time: e.target.value,
-                          })
-                        }
-                      />
-                    </td>
-                    <td className="px-2 py-3">
-                      <select
-                        className="h-9 rounded-lg border border-slate-200 px-2"
-                        value={event.holes}
-                        disabled={event.status === "completed"}
-                        onChange={(e) =>
-                          updateEvent(event.id, {
-                            holes: Number(e.target.value),
-                          })
-                        }
-                      >
-                        <option value={9}>9</option>
-                        <option value={18}>18</option>
-                      </select>
-                    </td>
-                    <td className="px-2 py-3 text-slate-600">
-                      {event.participating_golfers}
-                    </td>
-                    <td className="px-2 py-3">
-                      <select
-                        className="h-9 rounded-lg border border-slate-200 px-2"
-                        value={event.status}
-                        onChange={(e) =>
-                          updateEvent(event.id, {
-                            status: e.target.value as EventStatus,
-                          })
-                        }
-                      >
-                        <option value="scheduled">Scheduled</option>
-                        <option value="postponed">Postponed</option>
-                        <option value="cancelled">Cancelled</option>
-                        <option value="completed">Completed</option>
-                      </select>
-                    </td>
-                    <td className="px-2 py-3">
-                      <input
-                        type="text"
-                        className="h-9 w-full min-w-[8rem] rounded-lg border border-slate-200 px-2"
-                        defaultValue={event.notes}
-                        key={`${event.id}-${event.updated_at}`}
-                        placeholder="Optional note"
-                        onBlur={(e) => {
-                          if (e.target.value !== event.notes) {
-                            updateEvent(event.id, { notes: e.target.value });
-                          }
-                        }}
-                      />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
+        <LeagueSchedulePanel
+          league={league}
+          clubhouseGolfers={clubhouseGolfers}
+          guestGolfers={guestGolfers}
+        />
       ) : null}
 
       {tab === "players" ? (

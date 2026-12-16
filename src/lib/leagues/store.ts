@@ -96,6 +96,7 @@ function mapLeagueRow(
     archived_at: row.archived_at ? String(row.archived_at) : null,
     registered_players,
     clubhouse_id: row.clubhouse_id ? String(row.clubhouse_id) : null,
+    schedule_notes: String(row.schedule_notes ?? ""),
   };
 }
 

@@ -58,4 +58,6 @@ next-env.d.ts
 tmp/
 temp/
 home-preview/node_modules/
+manager-hub-preview/node_modules/
+manager-hub-preview/.next/
 home-preview/.next/

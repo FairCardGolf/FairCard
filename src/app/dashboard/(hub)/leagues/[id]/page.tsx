@@ -2,6 +2,8 @@ import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { LeagueDetail } from "@/components/manager-hub/leagues/league-detail";
 import { getSession } from "@/lib/auth";
+import { listClubhousePlayersForManager } from "@/lib/clubhouse/golfers";
+import { listGuestGolfersForManager } from "@/lib/guests/store";
 import { getLeagueForManager } from "@/lib/leagues/store";
 
 export const instant = false;
@@ -20,6 +22,11 @@ export default async function LeagueDetailPage({
   const league = await getLeagueForManager(session, id);
   if (!league) notFound();
 
+  const [players, guests] = await Promise.all([
+    listClubhousePlayersForManager(session).catch(() => []),
+    listGuestGolfersForManager(session).catch(() => []),
+  ]);
+
   return (
     <Suspense
       fallback={
@@ -28,7 +35,20 @@ export default async function LeagueDetailPage({
         </div>
       }
     >
-      <LeagueDetail league={league} />
+      <LeagueDetail
+        league={league}
+        clubhouseGolfers={players.map((p) => ({
+          id: p.golfer.id,
+          first_name: p.golfer.first_name,
+          last_name: p.golfer.last_name,
+        }))}
+        guestGolfers={guests.map((g) => ({
+          id: g.id,
+          first_name: g.first_name,
+          last_name: g.last_name,
+          handicap: g.handicap,
+        }))}
+      />
     </Suspense>
   );
 }

@@ -84,28 +84,54 @@ export async function saveTournamentHoleScores(
     throw new Error("Team is required for team scorecards.");
   }
 
-  // Load playing handicap from registration when individual
+  // Per-round playing handicap from frozen tournament index + round tee.
+  // Falls back to registration lock for single-round / legacy rows.
   let playingHandicap: number | null = null;
   let netEnabled = false;
   if (options.golferId) {
-    const { data: reg } = await supabase
-      .from("tournament_registrations")
-      .select("playing_handicap, tournament_handicap, handicap_locked")
-      .eq("tournament_id", options.tournamentId)
-      .eq("golfer_id", options.golferId)
-      .maybeSingle();
-    playingHandicap =
-      reg?.playing_handicap != null
-        ? Number(reg.playing_handicap)
-        : reg?.tournament_handicap != null
-          ? Number(reg.tournament_handicap)
-          : null;
+    const { ensureTournamentRoundHandicapSnapshots, getRoundPlayingHandicap } =
+      await import("@/lib/tournaments/round-handicaps");
+    if (tournament.handicaps_locked_at) {
+      try {
+        await ensureTournamentRoundHandicapSnapshots(
+          session,
+          options.tournamentId,
+          options.roundId
+        );
+      } catch (snapErr) {
+        console.error("ensureTournamentRoundHandicapSnapshots:", snapErr);
+      }
+    }
+    const roundPh = await getRoundPlayingHandicap({
+      tournamentId: options.tournamentId,
+      roundId: options.roundId,
+      golferId: options.golferId,
+    });
+    playingHandicap = roundPh.playingHandicap;
+    if (playingHandicap == null) {
+      const { data: reg } = await supabase
+        .from("tournament_registrations")
+        .select("playing_handicap, tournament_handicap, handicap_locked")
+        .eq("tournament_id", options.tournamentId)
+        .eq("golfer_id", options.golferId)
+        .maybeSingle();
+      playingHandicap =
+        reg?.playing_handicap != null
+          ? Number(reg.playing_handicap)
+          : reg?.tournament_handicap != null
+            ? Number(reg.tournament_handicap)
+            : null;
+    }
+    const round = tournament.rounds?.find((r) => r.id === options.roundId);
+    const ratingsReady =
+      (round?.course_rating != null && round?.slope_rating != null) ||
+      (tournament.course_rating != null && tournament.slope_rating != null) ||
+      (roundPh.courseRating != null && roundPh.slopeRating != null);
     netEnabled =
       (tournament.scoring_basis === "net" ||
         tournament.scoring_basis === "combined") &&
       playingHandicap != null &&
-      tournament.course_rating != null &&
-      tournament.slope_rating != null;
+      ratingsReady;
   }
 
   let grossTotal: number | null = null;
