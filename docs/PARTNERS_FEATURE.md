@@ -1,7 +1,7 @@
 # Partners feature (Manager Hub)
 
-**Branch:** `cursor/partners-feature-02a8` (merged to `main`)  
-**Status:** Production migration applied. Manager Hub deploy follows merge to `main`.
+**Branch:** `cursor/partners-feature-02a8` (merged to `main` at `696e9a2`)  
+**Status:** Production migration applied. Manager Hub Git deploy for `696e9a2` completed (Vercel status success).
 
 ## Summary
 
