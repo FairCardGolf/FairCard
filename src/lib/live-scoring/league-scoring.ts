@@ -80,18 +80,40 @@ export async function saveLeagueHoleScores(
   }
 
   const supabase = requireSupabase();
-  const { data: golfer } = await supabase
-    .from("golfers")
-    .select("faircard_handicap, self_reported_handicap")
-    .eq("id", options.golferId)
+
+  // Competition lock: never use live FairCard Handicap after the week has started.
+  const { ensureLeagueWeekStarted } = await import(
+    "@/lib/handicaps/league-lifecycle"
+  );
+  await ensureLeagueWeekStarted({
+    session,
+    leagueId: options.leagueId,
+    eventId: options.eventId,
+  });
+
+  const { data: snap } = await supabase
+    .from("league_event_handicap_snapshots")
+    .select("playing_handicap, frozen_handicap_index")
+    .eq("league_event_id", options.eventId)
+    .eq("golfer_id", options.golferId)
     .maybeSingle();
 
-  const playingHandicap =
-    golfer?.faircard_handicap != null
-      ? Number(golfer.faircard_handicap)
-      : golfer?.self_reported_handicap != null
-        ? Number(golfer.self_reported_handicap)
-        : null;
+  let playingHandicap: number | null =
+    snap?.playing_handicap != null ? Number(snap.playing_handicap) : null;
+  const frozenIndex =
+    snap?.frozen_handicap_index != null
+      ? Number(snap.frozen_handicap_index)
+      : null;
+
+  if (playingHandicap == null && frozenIndex == null) {
+    throw new Error(
+      "No locked handicap snapshot for this golfer on this league week. Start the week or assign the golfer before scoring."
+    );
+  }
+  if (playingHandicap == null) {
+    // Gross-only fallback when ratings were missing at lock time — still freeze index.
+    playingHandicap = frozenIndex;
+  }
 
   // Net scoring requires course rating + slope — never invent them.
   const netEnabled =
@@ -164,6 +186,7 @@ export async function saveLeagueHoleScores(
     points_total: pointsTotal,
     holes_completed: holesCompleted,
     playing_handicap: playingHandicap,
+    frozen_handicap_index: frozenIndex,
     submitted_at: submitted ? new Date().toISOString() : null,
     updated_at: new Date().toISOString(),
   };

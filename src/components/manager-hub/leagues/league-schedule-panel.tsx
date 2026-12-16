@@ -22,6 +22,11 @@ import {
   saveWeekTeeTimesAction,
 } from "@/app/dashboard/(hub)/leagues/schedule-actions";
 import {
+  finalizeLeagueWeekAction,
+  previewFinalizeWeekAction,
+  startLeagueWeekAction,
+} from "@/app/dashboard/(hub)/handicaps/actions";
+import {
   formatDisplayDate,
   formatDisplayTime,
 } from "@/lib/leagues/schedule";
@@ -325,6 +330,90 @@ export function LeagueSchedulePanel({
             <RefreshCw className="h-4 w-4" />
             Generate Schedule
           </button>
+          {mode === "weekly" && selectedEventId ? (
+            <>
+              <button
+                type="button"
+                disabled={pending}
+                className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-800 disabled:opacity-50"
+                onClick={() => {
+                  startTransition(async () => {
+                    const result = await startLeagueWeekAction(
+                      league.id,
+                      selectedEventId
+                    );
+                    if (!result.ok) setMessage(result.message);
+                    else {
+                      setMessage(
+                        result.alreadyStarted
+                          ? "Week already started — handicaps locked."
+                          : `Week started. Locked ${result.lockedCount} handicap snapshot(s).`
+                      );
+                      router.refresh();
+                    }
+                  });
+                }}
+              >
+                Start Week
+              </button>
+              <button
+                type="button"
+                disabled={pending}
+                className="rounded-xl bg-fairway px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                onClick={() => {
+                  startTransition(async () => {
+                    const pre = await previewFinalizeWeekAction(
+                      league.id,
+                      selectedEventId
+                    );
+                    if (!pre.ok) {
+                      setMessage(pre.message);
+                      return;
+                    }
+                    const p = pre.preview;
+                    const summary = [
+                      `Expected scorecards: ${p.expectedScorecards}`,
+                      `Submitted: ${p.submittedScorecards}`,
+                      `Incomplete: ${p.incompleteScorecards}`,
+                      `Missing: ${p.missingScorecards}`,
+                      `Eligible HCP rounds: ${p.eligibleHandicapRounds}`,
+                      `Substitutes: ${p.substituteRounds}`,
+                      `Guests: ${p.guestRounds}`,
+                      p.outstandingIssues.length
+                        ? `Issues: ${p.outstandingIssues.join("; ")}`
+                        : "No outstanding blockers",
+                    ].join("\n");
+                    setPreview(summary);
+                    if (!p.canFinalize) {
+                      setMessage("Week is not ready to finalize. Review the preview.");
+                      return;
+                    }
+                    if (
+                      !window.confirm(
+                        `${summary}\n\nFinalize this league week and process eligible handicap rounds?`
+                      )
+                    ) {
+                      return;
+                    }
+                    const result = await finalizeLeagueWeekAction(
+                      league.id,
+                      selectedEventId,
+                      true
+                    );
+                    if (!result.ok) setMessage(result.message);
+                    else {
+                      setMessage(
+                        `Week finalized. Processed ${result.processed} round(s); updated ${result.updatedGolfers} golfer handicap(s).`
+                      );
+                      router.refresh();
+                    }
+                  });
+                }}
+              >
+                Finalize Week
+              </button>
+            </>
+          ) : null}
           {mode === "weekly" && selectedEventId ? (
             <>
               <a

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   CalendarDays,
+  Calculator,
   Flag,
   LayoutDashboard,
   LogOut,
@@ -32,6 +33,7 @@ const nav: NavItem[] = [
   { href: "/dashboard/tournaments", label: "Tournaments", icon: Trophy },
   { href: "/dashboard/players", label: "Players", icon: Users },
   { href: "/dashboard/partners", label: "Partners", icon: UsersRound },
+  { href: "/dashboard/handicaps", label: "Handicaps", icon: Calculator },
   { href: "/dashboard/scoring", label: "Scoring", icon: ClipboardList },
   { href: "/dashboard/standings", label: "Standings", icon: BarChart3 },
   { href: "/dashboard/results", label: "Results", icon: Medal },

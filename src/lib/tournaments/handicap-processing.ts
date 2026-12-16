@@ -2,14 +2,11 @@ import { randomUUID } from "crypto";
 import type { ManagerSession } from "@/lib/session";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { resolveClubhouseForManager } from "@/lib/clubhouse/resolve";
-import {
-  clampFairCardHandicap,
-  computeFairCardDifferential,
-  computeFairCardHandicapFromDifferentials,
-} from "@/lib/scoring/faircard-handicap";
+import { computeFairCardDifferential } from "@/lib/scoring/faircard-handicap";
 import { formatCountsForIndividualHandicap } from "@/lib/scoring/index";
 import { getTournamentForManager } from "@/lib/tournaments/store";
 import type { TournamentFormat } from "@/lib/tournaments/types";
+import { recalculateGolferFairCardHandicap } from "@/lib/handicaps/engine";
 
 function requireSupabase() {
   const supabase = getSupabaseAdmin();
@@ -86,11 +83,12 @@ export async function processEligibleTournamentHandicaps(
       continue;
     }
 
-    // Idempotency: skip if golf_round already exists for this scorecard
+    // Idempotency: skip if active golf_round already exists for this scorecard
     const { data: existingRound } = await supabase
       .from("golf_rounds")
       .select("id")
       .eq("tournament_scorecard_id", card.id)
+      .is("voided_at", null)
       .maybeSingle();
     if (existingRound) {
       await supabase
@@ -183,13 +181,15 @@ export async function processEligibleTournamentHandicaps(
 
   let updatedGolfers = 0;
   for (const golferId of touchedGolfers) {
-    const updated = await recalculateGolferFairCardHandicap(
+    const updated = await recalculateGolferFairCardHandicap({
       session,
       golferId,
-      clubhouse.id,
-      `Tournament ${tournament.name} eligible rounds`
-    );
-    if (updated) updatedGolfers += 1;
+      clubhouseId: clubhouse.id,
+      reason: `Tournament ${tournament.name} eligible rounds`,
+      source: "tournament_finalization",
+      relatedTournamentId: tournamentId,
+    });
+    if (updated.updated) updatedGolfers += 1;
   }
 
   return {
@@ -235,68 +235,4 @@ export async function getTournamentHandicapProcessSummary(
   return { processed, pending, skipped, errors };
 }
 
-async function recalculateGolferFairCardHandicap(
-  session: ManagerSession,
-  golferId: string,
-  clubhouseId: string,
-  reason: string
-): Promise<boolean> {
-  const supabase = requireSupabase();
-  const { data: rounds } = await supabase
-    .from("golf_rounds")
-    .select("score_differential, played_on, created_at")
-    .eq("golfer_id", golferId)
-    .eq("status", "completed")
-    .not("score_differential", "is", null)
-    .order("played_on", { ascending: false })
-    .order("created_at", { ascending: false })
-    .limit(20);
-
-  const diffs = (rounds ?? []).map((r) => Number(r.score_differential));
-  const next = computeFairCardHandicapFromDifferentials(diffs, 8);
-  if (next == null) return false;
-  const clamped = clampFairCardHandicap(next);
-
-  const { data: golfer } = await supabase
-    .from("golfers")
-    .select("faircard_handicap, handicap_status")
-    .eq("id", golferId)
-    .maybeSingle();
-  if (!golfer) return false;
-
-  const previous =
-    golfer.faircard_handicap == null ? null : Number(golfer.faircard_handicap);
-  if (previous != null && previous === clamped) return false;
-
-  // Do not overwrite official handicaps via FairCard estimate
-  if (golfer.handicap_status === "official") return false;
-
-  const { error: histError } = await supabase.from("handicap_history").insert({
-    golfer_id: golferId,
-    clubhouse_id: clubhouseId,
-    previous_handicap: previous,
-    new_handicap: clamped,
-    manager_id: session.id,
-    reason,
-    source: "faircard_calculation",
-    scope: "global",
-  });
-  if (histError) {
-    console.error("handicap_history insert:", histError);
-    return false;
-  }
-
-  const { error: golferError } = await supabase
-    .from("golfers")
-    .update({
-      faircard_handicap: clamped,
-      handicap_status: "faircard_calculated",
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", golferId);
-  if (golferError) {
-    console.error("golfer handicap update:", golferError);
-    return false;
-  }
-  return true;
-}
+/* recalculateGolferFairCardHandicap imported from @/lib/handicaps/engine */
