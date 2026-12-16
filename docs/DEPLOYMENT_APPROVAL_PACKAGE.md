@@ -95,8 +95,10 @@ Gate script exercises Partners reset helpers, scheduling constraints, RLS/grants
 ## 16. Historical scores / handicaps
 
 - Retroactive substitute **transfers** `league_scorecards.golfer_id` (or moves totals to `guest_golf_rounds` for guests) and writes `league_schedule_corrections`.
-- Playing handicap on the transferred card uses the round’s handicap snapshot.
-- **Known limitation:** FairCard Handicap recalculation today is driven by `golf_rounds` differentials. League scorecards are not mirrored into `golf_rounds`, so this update does **not** silently invent a full chronological handicap rewrite. Ownership and audit are correct; full handicap pipeline wiring remains a follow-up if you want league rounds to drive FairCard Handicap the same way tournament processing does.
+- Playing handicap on the transferred card uses the round’s `handicap_snapshot` (not a blind “current handicap”).
+- This path is separate from Live Scoring’s `applyScoreCorrection` trail. Finalized-result hole edits remain hard-blocked there until a full competition recalc exists; substitute ownership transfer does not reopen that gate.
+- League scoring historically stamps **live** `faircard_handicap` onto `league_scorecards.playing_handicap` at save time (unlike tournaments, which freeze PH at start). Our substitute flow adds an explicit per-round snapshot on the matchup participant for the actual player.
+- **Known limitation:** FairCard Handicap recalculation is driven by `golf_rounds` differentials (tournament finalize → `processEligibleTournamentHandicaps`). League scorecards are not mirrored into `golf_rounds`, so this update does **not** silently invent a full chronological handicap rewrite. Ownership and audit are correct; wiring league rounds into that engine is a deliberate follow-up.
 
 ## 17. Known limitations
 
@@ -104,6 +106,7 @@ Gate script exercises Partners reset helpers, scheduling constraints, RLS/grants
 2. Starting-hole per-event bulk field is league-level today; week settings cover date/time/interval/holes.
 3. Tournament partnership scheduling intentionally out of scope.
 4. Season-long team standings intentionally out of scope (stable team numbers ready).
+5. Authenticated Manager Hub screenshots still need a signed-in manager session against your env; layout evidence currently includes labeled local fixtures plus generated PDFs.
 
 ## 18. Production deployment plan (awaiting your explicit approval)
 
