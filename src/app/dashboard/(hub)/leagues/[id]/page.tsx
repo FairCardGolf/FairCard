@@ -4,6 +4,7 @@ import { LeagueDetail } from "@/components/manager-hub/leagues/league-detail";
 import { getSession } from "@/lib/auth";
 import { listClubhousePlayersForManager } from "@/lib/clubhouse/golfers";
 import { listGuestGolfersForManager } from "@/lib/guests/store";
+import { listLeaguePlayers } from "@/lib/leagues/players";
 import { getLeagueForManager } from "@/lib/leagues/store";
 
 export const instant = false;
@@ -22,9 +23,10 @@ export default async function LeagueDetailPage({
   const league = await getLeagueForManager(session, id);
   if (!league) notFound();
 
-  const [players, guests] = await Promise.all([
+  const [players, guests, leaguePlayers] = await Promise.all([
     listClubhousePlayersForManager(session).catch(() => []),
     listGuestGolfersForManager(session).catch(() => []),
+    listLeaguePlayers(session, id).catch(() => []),
   ]);
 
   return (
@@ -48,6 +50,7 @@ export default async function LeagueDetailPage({
           last_name: g.last_name,
           handicap: g.handicap,
         }))}
+        leaguePlayers={leaguePlayers}
       />
     </Suspense>
   );

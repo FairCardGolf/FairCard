@@ -454,3 +454,138 @@ export async function generatePartnerPairingsAction(
     };
   }
 }
+
+export async function listLeagueEnrollmentCandidatesAction(leagueId: string) {
+  try {
+    const session = await requireLeagueManager();
+    const { listClubhouseCandidatesForLeague } = await import(
+      "@/lib/leagues/players"
+    );
+    const candidates = await listClubhouseCandidatesForLeague(
+      session,
+      leagueId
+    );
+    return { ok: true as const, candidates };
+  } catch (error) {
+    return {
+      ok: false as const,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Could not load clubhouse golfers.",
+      candidates: [] as import("@/lib/leagues/players").LeagueEnrollmentCandidate[],
+    };
+  }
+}
+
+export async function enrollLeaguePlayersAction(
+  leagueId: string,
+  golferIds: string[]
+): Promise<ActionResult & { enrolled?: number; skipped?: string[] }> {
+  try {
+    const session = await requireLeagueManager();
+    const { enrollGolfersInLeague } = await import("@/lib/leagues/players");
+    const result = await enrollGolfersInLeague(session, leagueId, golferIds);
+    revalidateLeague(leagueId);
+    return {
+      ok: true,
+      id: leagueId,
+      enrolled: result.enrolled,
+      skipped: result.skipped,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Could not enroll selected golfers.",
+    };
+  }
+}
+
+export async function assessLeaguePlayerRemovalAction(
+  leagueId: string,
+  golferId: string
+) {
+  try {
+    const session = await requireLeagueManager();
+    const { assessLeaguePlayerRemoval } = await import("@/lib/leagues/players");
+    const impact = await assessLeaguePlayerRemoval(
+      session,
+      leagueId,
+      golferId
+    );
+    return { ok: true as const, impact };
+  } catch (error) {
+    return {
+      ok: false as const,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Could not assess removal impact.",
+    };
+  }
+}
+
+export async function removeLeaguePlayerAction(
+  leagueId: string,
+  golferId: string,
+  confirmImpact = false
+): Promise<
+  ActionResult & {
+    impact?: import("@/lib/leagues/players").LeagueRemovalImpact;
+  }
+> {
+  try {
+    const session = await requireLeagueManager();
+    const { removeGolferFromLeague } = await import("@/lib/leagues/players");
+    const result = await removeGolferFromLeague(session, leagueId, golferId, {
+      confirmImpact,
+    });
+    if (!result.ok) {
+      return {
+        ok: false,
+        message: result.message,
+        impact: result.impact,
+      };
+    }
+    revalidateLeague(leagueId);
+    return { ok: true, id: leagueId };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Could not remove the golfer.",
+    };
+  }
+}
+
+export async function listGuestAssignmentTargetsAction(
+  leagueId: string,
+  eventId: string
+) {
+  try {
+    const session = await requireLeagueManager();
+    const { listGuestAssignmentTargets } = await import(
+      "@/lib/leagues/players"
+    );
+    const targets = await listGuestAssignmentTargets(
+      session,
+      leagueId,
+      eventId
+    );
+    return { ok: true as const, targets };
+  } catch (error) {
+    return {
+      ok: false as const,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Could not load schedule assignments.",
+      targets: [] as import("@/lib/leagues/players").GuestAssignmentTarget[],
+    };
+  }
+}
