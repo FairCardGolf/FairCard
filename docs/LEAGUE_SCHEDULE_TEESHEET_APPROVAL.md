@@ -36,22 +36,22 @@ Redesigned **Leagues → Manage League → Schedule** into a clubhouse-style wee
 
 ## 4–15. Screenshots
 
-Capture from the live app after publish, and from `/ui-fixtures/schedule` for layout demos. Label each image as **application** or **fixture**.
+**All images below are fixture demonstrations** from `/ui-fixtures/schedule` and `/ui-fixtures/appearance` (sample data, not a live clubhouse session). Live application screenshots against staging data can be captured after preview deploy if needed.
 
-Required captures:
-
-1. Redesigned weekly Schedule page  
-2. Empty weekly schedule  
-3. Manual golfer assignment dialog  
-4. Partnership selection dialog  
-5. Edit Schedule mode  
-6. Add Tee Time  
-7. Remove Tee Time confirmation (Keep / Shift)  
-8. Unassigned golfers section  
-9. Generate Schedule controls  
-10. Full Season Schedule  
-11. Scoring tab Start Week / Finalize Week  
-12. Light mode + Dark mode  
+| # | Subject | Path | Kind |
+|---|---------|------|------|
+| 4 | Redesigned weekly Schedule | `/opt/cursor/artifacts/schedule-teesheet/fixture-weekly-teesheet.png` | Fixture |
+| 5 | Empty weekly schedule | `/opt/cursor/artifacts/schedule-teesheet/fixture-empty-week.png` | Fixture |
+| 6 | Manual golfer assignment | `/opt/cursor/artifacts/schedule-teesheet/fixture-assign-golfer.png` | Fixture |
+| 7 | Partnership selection | `/opt/cursor/artifacts/schedule-teesheet/fixture-assign-partnership.png` | Fixture |
+| 8 | Edit Schedule mode | `/opt/cursor/artifacts/schedule-teesheet/fixture-edit-mode.png` | Fixture |
+| 9 | Add Tee Time (on weekly sheet) | `/opt/cursor/artifacts/schedule-teesheet/fixture-weekly-teesheet.png` | Fixture |
+| 10 | Remove Keep / Shift | `/opt/cursor/artifacts/schedule-teesheet/fixture-remove-options.png` | Fixture |
+| 11 | Unassigned golfers | `/opt/cursor/artifacts/schedule-teesheet/fixture-unassigned.png` | Fixture |
+| 12 | Generate / full page context | `/opt/cursor/artifacts/schedule-teesheet/fixture-full-page.png` | Fixture |
+| 13 | Full Season (selector on weekly sheet) | `/opt/cursor/artifacts/schedule-teesheet/fixture-weekly-teesheet.png` | Fixture |
+| 14 | Start / Finalize on Scoring | `/opt/cursor/artifacts/schedule-teesheet/fixture-scoring-controls.png` | Fixture |
+| 15 | Light / Dark | `/opt/cursor/artifacts/schedule-teesheet/fixture-light.png`, `fixture-dark.png` | Fixture |
 
 ## 16. Automated test results
 
@@ -62,13 +62,13 @@ npm test
 # fail 0
 ```
 
-Includes `src/lib/schedule/week-editor.test.ts` (unassigned helpers).
+Includes `src/lib/schedule/week-editor.test.ts` (unassigned helpers). Existing schedule unit suites (round-robin, duplicate-prevention, tee-time-adjust, display-names) remain green.
 
 ## 17. Production build verification
 
 ```
 npx tsc --noEmit   # clean
-npm run build      # verify on this branch before approval
+npm run build      # succeeded on this branch (Next.js 16.5.0, cacheComponents routes OK)
 ```
 
 ## 18. Security verification
