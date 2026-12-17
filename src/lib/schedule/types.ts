@@ -40,6 +40,8 @@ export type LeagueTeamNumber = {
   team_number: number;
   partnership_name: string;
   members: Array<{ id: string; first_name: string; last_name: string }>;
+  /** Division assignment when parent league uses divisions. */
+  division_id: string | null;
 };
 
 export type WeekScheduleView = {

@@ -12,7 +12,11 @@ import { listLeagueDivisions } from "@/lib/leagues/divisions";
 import { getLeaguePointsSettings } from "@/lib/leagues/points-settings";
 import type { CourseSide, League, LeagueInput, Weekday } from "@/lib/leagues/types";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase";
-import { generateWeeklySchedule } from "@/lib/leagues/schedule";
+import {
+  countScheduledOccurrences,
+  generateWeeklySchedule,
+  MAX_SCHEDULED_WEEKS,
+} from "@/lib/leagues/schedule";
 import {
   alternateSideForWeek,
   applyCourseSide,
@@ -45,7 +49,10 @@ export type CloneLeagueInput = {
   name: string;
   season_year: number;
   start_date: string;
-  scheduled_weeks: number;
+  /** Required end date — scheduled weeks are derived from the date range. */
+  end_date: string;
+  /** Derived / display only; server recalculates from start/end/day. */
+  scheduled_weeks?: number;
   recurring_day: Weekday;
   default_start_time: string;
   tee_interval_minutes: number;
@@ -120,7 +127,23 @@ export async function previewCloneLeague(
     throw new Error("Confirm a non-negative season prize pot.");
   }
   if (!input.name.trim()) throw new Error("New league name is required.");
-  if (input.scheduled_weeks < 1) throw new Error("Scheduled weeks must be at least 1.");
+  if (!input.end_date || !/^\d{4}-\d{2}-\d{2}$/.test(input.end_date)) {
+    throw new Error("End date is required.");
+  }
+  if (input.end_date < input.start_date) {
+    throw new Error("End date must be on or after the start date.");
+  }
+  const scheduledWeeks = countScheduledOccurrences({
+    startDate: input.start_date,
+    endDate: input.end_date,
+    recurringDay: input.recurring_day,
+    maxWeeks: MAX_SCHEDULED_WEEKS,
+  });
+  if (scheduledWeeks < 1) {
+    throw new Error(
+      "No scheduled nights fall on the selected day between these dates."
+    );
+  }
 
   if (input.copy.golfer_enrollment && (golferCount ?? 0) === 0) {
     warnings.push("No active golfers to enroll.");
@@ -142,7 +165,7 @@ export async function previewCloneLeague(
       name: input.name.trim(),
       season_year: input.season_year,
       start_date: input.start_date,
-      scheduled_weeks: input.scheduled_weeks,
+      scheduled_weeks: scheduledWeeks,
       recurring_day: input.recurring_day,
     },
     copy: input.copy,
@@ -153,7 +176,7 @@ export async function previewCloneLeague(
       golfers: golferCount ?? 0,
       partnerships: partnershipCount ?? 0,
       divisions: divisions.length,
-      schedule_weeks: source.scheduled_weeks,
+      schedule_weeks: scheduledWeeks,
     },
   };
 }
@@ -174,14 +197,20 @@ export async function cloneLeagueForManager(
   const supabase = requireSupabase();
 
   const copy = input.copy;
+  const scheduledWeeks = countScheduledOccurrences({
+    startDate: input.start_date,
+    endDate: input.end_date,
+    recurringDay: input.recurring_day,
+    maxWeeks: MAX_SCHEDULED_WEEKS,
+  });
   const leagueInput: LeagueInput = {
     name: input.name.trim(),
     description: source.description,
     season_year: input.season_year,
     status: "draft",
     start_date: input.start_date,
-    end_date: null,
-    scheduled_weeks: input.scheduled_weeks,
+    end_date: input.end_date,
+    scheduled_weeks: scheduledWeeks,
     recurring_day: input.recurring_day,
     default_start_time: input.default_start_time,
     holes: source.holes as 9 | 18,
@@ -219,8 +248,8 @@ export async function cloneLeagueForManager(
       recurringDay: input.recurring_day,
       startTime: input.default_start_time,
       holes: leagueInput.holes,
-      weekCount: input.scheduled_weeks,
-      endDate: null,
+      weekCount: scheduledWeeks,
+      endDate: input.end_date,
     });
     leagueInput.schedule_overrides = base.map((e) => {
       let side: CourseSide = leagueInput.course_side;

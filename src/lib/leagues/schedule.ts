@@ -44,9 +44,76 @@ export type ProposedEvent = {
   notes: string;
 };
 
+/** Supported league duration limit (inclusive). */
+export const MAX_SCHEDULED_WEEKS = 52;
+
+/**
+ * Count actual occurrences of `recurringDay` between start and end dates
+ * (inclusive), using clubhouse-local calendar dates (YYYY-MM-DD / UTC date-only).
+ * First occurrence is the selected weekday on or after startDate.
+ */
+export function countScheduledOccurrences(options: {
+  startDate: string;
+  endDate: string;
+  recurringDay: Weekday;
+  maxWeeks?: number;
+}): number {
+  return generateWeeklyScheduleFromDateRange({
+    startDate: options.startDate,
+    endDate: options.endDate,
+    recurringDay: options.recurringDay,
+    startTime: "12:00",
+    holes: 18,
+    maxWeeks: options.maxWeeks,
+  }).length;
+}
+
+/**
+ * Build weekly events from start/end + recurring weekday only.
+ * Does not accept a manual week count — weeks are derived from the date range.
+ */
+export function generateWeeklyScheduleFromDateRange(options: {
+  startDate: string;
+  endDate: string;
+  recurringDay: Weekday;
+  startTime: string;
+  holes: number;
+  maxWeeks?: number;
+}): ProposedEvent[] {
+  const maxWeeks = options.maxWeeks ?? MAX_SCHEDULED_WEEKS;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(options.startDate)) return [];
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(options.endDate)) return [];
+  if (options.endDate < options.startDate) return [];
+
+  const first = firstOccurrenceOnOrAfter(
+    options.startDate,
+    options.recurringDay
+  );
+  const end = parseDateOnly(options.endDate);
+  if (first > options.endDate) return [];
+
+  const events: ProposedEvent[] = [];
+  let cursor = parseDateOnly(first);
+
+  while (cursor <= end && events.length < maxWeeks) {
+    events.push({
+      week_number: events.length + 1,
+      event_date: formatDateOnly(cursor),
+      start_time: options.startTime,
+      holes: options.holes,
+      status: "scheduled",
+      notes: "",
+    });
+    cursor.setUTCDate(cursor.getUTCDate() + 7);
+  }
+
+  return events;
+}
+
 /**
  * Build a weekly schedule from start date + recurring weekday.
- * If endDate is provided, weeks are capped by that date; otherwise uses weekCount.
+ * Prefer endDate-driven generation when endDate is provided (ignores oversized
+ * weekCount). Otherwise uses weekCount alone.
  */
 export function generateWeeklySchedule(options: {
   startDate: string;
@@ -56,16 +123,30 @@ export function generateWeeklySchedule(options: {
   weekCount: number;
   endDate?: string | null;
 }): ProposedEvent[] {
+  if (options.endDate && /^\d{4}-\d{2}-\d{2}$/.test(options.endDate)) {
+    // Date range is authoritative — never inflate or truncate via weekCount.
+    return generateWeeklyScheduleFromDateRange({
+      startDate: options.startDate,
+      endDate: options.endDate,
+      recurringDay: options.recurringDay,
+      startTime: options.startTime,
+      holes: options.holes,
+      maxWeeks: MAX_SCHEDULED_WEEKS,
+    });
+  }
+
   const first = firstOccurrenceOnOrAfter(
     options.startDate,
     options.recurringDay
   );
-  const end = options.endDate ? parseDateOnly(options.endDate) : null;
   const events: ProposedEvent[] = [];
   let cursor = parseDateOnly(first);
+  const limit = Math.min(
+    Math.max(0, options.weekCount),
+    MAX_SCHEDULED_WEEKS
+  );
 
-  for (let week = 1; week <= options.weekCount; week += 1) {
-    if (end && cursor > end) break;
+  for (let week = 1; week <= limit; week += 1) {
     events.push({
       week_number: week,
       event_date: formatDateOnly(cursor),

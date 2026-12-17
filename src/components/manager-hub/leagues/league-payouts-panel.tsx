@@ -10,7 +10,9 @@ import {
 import {
   calculateWeeklyPayoutsAction,
   confirmPrizePotAction,
+  loadPointsSettingsAction,
   loadPrizePotAction,
+  savePointsSettingsAction,
 } from "@/app/dashboard/leagues/points-payout-actions";
 
 export function LeaguePayoutsPanel({ league }: { league: League }) {
@@ -28,6 +30,12 @@ export function LeaguePayoutsPanel({ league }: { league: League }) {
   const [flightCount, setFlightCount] = useState(2);
   const [place1, setPlace1] = useState(100);
   const [place2, setPlace2] = useState(50);
+  const [includeUnenrolledSubs, setIncludeUnenrolledSubs] = useState(false);
+  const [includeGuestSubs, setIncludeGuestSubs] = useState(false);
+  const [pointsRule, setPointsRule] = useState<"strokes_only" | "extra_hole_points">(
+    "strokes_only"
+  );
+  const [overallMatchPoint, setOverallMatchPoint] = useState(true);
   const [eventId, setEventId] = useState(events[0]?.id ?? "");
   const [liveResult, setLiveResult] = useState<{
     awardedDollars: number;
@@ -41,8 +49,27 @@ export function LeaguePayoutsPanel({ league }: { league: League }) {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const result = await loadPrizePotAction(league.id);
-      if (cancelled || !result.ok) return;
+      const [potResult, pointsResult] = await Promise.all([
+        loadPrizePotAction(league.id),
+        loadPointsSettingsAction(league.id, null),
+      ]);
+      if (cancelled) return;
+      if (pointsResult.ok && pointsResult.data) {
+        const settings = pointsResult.data as {
+          include_unenrolled_registered_subs?: boolean;
+          include_guest_subs?: boolean;
+          extra_hole_points_rule?: "strokes_only" | "extra_hole_points";
+          overall_match_point_enabled?: boolean;
+        };
+        setIncludeUnenrolledSubs(
+          settings.include_unenrolled_registered_subs === true
+        );
+        setIncludeGuestSubs(settings.include_guest_subs === true);
+        setPointsRule(settings.extra_hole_points_rule ?? "strokes_only");
+        setOverallMatchPoint(settings.overall_match_point_enabled !== false);
+      }
+      if (!potResult.ok) return;
+      const result = potResult;
       const pot = result.data as {
         total_pot_dollars: number;
         weekly_budget_dollars: number;
@@ -234,6 +261,59 @@ export function LeaguePayoutsPanel({ league }: { league: League }) {
           onClick={onConfirmPot}
         >
           {pending ? "Saving…" : "Confirm season prize pot"}
+        </button>
+      </div>
+
+      <div className="rounded-2xl border border-border bg-card p-5">
+        <h3 className="text-base font-bold text-foreground">
+          Individual flight eligibility
+        </h3>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Control which substitutes can earn individual flight payouts. Team
+          match points always stay with the original scheduled team.
+        </p>
+        <div className="mt-3 space-y-2">
+          <label className="flex items-center gap-2 text-sm text-muted-foreground">
+            <input
+              type="checkbox"
+              className="h-4 w-4 rounded border-border text-fairway"
+              checked={includeUnenrolledSubs}
+              onChange={(e) => setIncludeUnenrolledSubs(e.target.checked)}
+            />
+            Include registered substitutes who are not enrolled in this league
+          </label>
+          <label className="flex items-center gap-2 text-sm text-muted-foreground">
+            <input
+              type="checkbox"
+              className="h-4 w-4 rounded border-border text-fairway"
+              checked={includeGuestSubs}
+              onChange={(e) => setIncludeGuestSubs(e.target.checked)}
+            />
+            Include guest substitutes
+          </label>
+        </div>
+        <button
+          type="button"
+          disabled={pending}
+          className="mt-3 h-10 rounded-xl border border-border px-4 text-sm font-semibold disabled:opacity-50"
+          onClick={() => {
+            setMessage(null);
+            startTransition(async () => {
+              const result = await savePointsSettingsAction(league.id, {
+                extra_hole_points_rule: pointsRule,
+                overall_match_point_enabled: overallMatchPoint,
+                include_unenrolled_registered_subs: includeUnenrolledSubs,
+                include_guest_subs: includeGuestSubs,
+              });
+              setMessage(
+                result.ok
+                  ? (result.message ?? "Flight eligibility saved.")
+                  : result.message
+              );
+            });
+          }}
+        >
+          {pending ? "Saving…" : "Save eligibility settings"}
         </button>
       </div>
 

@@ -18,6 +18,20 @@ import type { LeaguePlayerRow } from "@/lib/leagues/players";
 import type { League } from "@/lib/leagues/types";
 import type { LeagueTeamNumber } from "@/lib/schedule/types";
 
+function golferMatchesQuery(player: LeaguePlayerRow, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  const full = `${player.firstName} ${player.lastName}`.toLowerCase();
+  const reverse = `${player.lastName} ${player.firstName}`.toLowerCase();
+  return (
+    player.firstName.toLowerCase().includes(q) ||
+    player.lastName.toLowerCase().includes(q) ||
+    full.includes(q) ||
+    reverse.includes(q) ||
+    player.playerCode.toLowerCase().includes(q)
+  );
+}
+
 export function LeagueDivisionsPanel({
   league,
   leaguePlayers,
@@ -32,22 +46,51 @@ export function LeagueDivisionsPanel({
   const router = useRouter();
   const [enabled, setEnabled] = useState(league.divisions_enabled);
   const [divisions, setDivisions] = useState(initialDivisions);
-  const [selectedId, setSelectedId] = useState(initialDivisions[0]?.id ?? "");
+  const [selectedId, setSelectedId] = useState(
+    initialDivisions.find((d) => !d.archived_at)?.id ?? ""
+  );
   const [message, setMessage] = useState<string | null>(null);
   const [newName, setNewName] = useState("");
-  const [renameValue, setRenameValue] = useState("");
-  const [startTime, setStartTime] = useState(
-    initialDivisions[0]?.default_start_time?.slice(0, 5) ??
-      league.default_start_time.slice(0, 5)
+  const [search, setSearch] = useState("");
+  const [editOpen, setEditOpen] = useState(false);
+  const [editName, setEditName] = useState("");
+  const [editStartTime, setEditStartTime] = useState(
+    league.default_start_time.slice(0, 5)
   );
-  const [teeInterval, setTeeInterval] = useState(
-    initialDivisions[0]?.tee_interval_minutes ?? league.tee_interval_minutes
-  );
+  const [editInterval, setEditInterval] = useState(league.tee_interval_minutes);
   const [pending, startTransition] = useTransition();
 
   const selected = useMemo(
     () => divisions.find((d) => d.id === selectedId) ?? null,
     [divisions, selectedId]
+  );
+
+  const activeDivisions = useMemo(
+    () => divisions.filter((d) => !d.archived_at),
+    [divisions]
+  );
+
+  const divisionNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const d of divisions) map.set(d.id, d.name);
+    return map;
+  }, [divisions]);
+
+  const sortedPlayers = useMemo(() => {
+    return [...leaguePlayers].sort((a, b) => {
+      const last = a.lastName.localeCompare(b.lastName, undefined, {
+        sensitivity: "base",
+      });
+      if (last !== 0) return last;
+      return a.firstName.localeCompare(b.firstName, undefined, {
+        sensitivity: "base",
+      });
+    });
+  }, [leaguePlayers]);
+
+  const filteredPlayers = useMemo(
+    () => sortedPlayers.filter((p) => golferMatchesQuery(p, search)),
+    [sortedPlayers, search]
   );
 
   function refresh() {
@@ -66,6 +109,18 @@ export function LeagueDivisionsPanel({
       }
       router.refresh();
     });
+  }
+
+  function openEdit(division: LeagueDivision) {
+    setSelectedId(division.id);
+    setEditName(division.name);
+    setEditStartTime(
+      (division.default_start_time || league.default_start_time).slice(0, 5)
+    );
+    setEditInterval(
+      division.tee_interval_minutes ?? league.tee_interval_minutes
+    );
+    setEditOpen(true);
   }
 
   function onToggleEnabled(next: boolean) {
@@ -123,8 +178,7 @@ export function LeagueDivisionsPanel({
         <div>
           <h2 className="text-lg font-bold text-foreground">Divisions</h2>
           <p className="text-sm text-muted-foreground">
-            Parent league: {league.name}. Each division keeps its own roster,
-            teams, schedule, and standings.
+            Assign golfers and teams. Edit division settings only when needed.
           </p>
         </div>
         <button
@@ -181,43 +235,44 @@ export function LeagueDivisionsPanel({
             Divisions
           </p>
           <ul className="mt-2 space-y-1">
-            {divisions.filter((d) => !d.archived_at).length === 0 ? (
+            {activeDivisions.length === 0 ? (
               <li className="px-2 py-3 text-sm text-muted-foreground">
                 No active divisions yet.
               </li>
             ) : (
-              divisions
-                .filter((d) => !d.archived_at)
-                .map((d) => (
-                  <li key={d.id}>
+              activeDivisions.map((d) => (
+                <li key={d.id}>
+                  <div
+                    className={
+                      selectedId === d.id
+                        ? "rounded-xl bg-fairway/10 ring-1 ring-fairway/40"
+                        : "rounded-xl hover:bg-muted"
+                    }
+                  >
                     <button
                       type="button"
-                      onClick={() => {
-                        setSelectedId(d.id);
-                        setRenameValue(d.name);
-                        setStartTime(
-                          (d.default_start_time || league.default_start_time).slice(
-                            0,
-                            5
-                          )
-                        );
-                        setTeeInterval(
-                          d.tee_interval_minutes ?? league.tee_interval_minutes
-                        );
-                      }}
-                      className={
-                        selectedId === d.id
-                          ? "w-full rounded-xl bg-fairway px-3 py-2 text-left text-sm font-semibold text-white"
-                          : "w-full rounded-xl px-3 py-2 text-left text-sm font-medium text-foreground hover:bg-muted"
-                      }
+                      onClick={() => setSelectedId(d.id)}
+                      className="w-full px-3 py-2 text-left"
                     >
-                      {d.name}
-                      <span className="mt-0.5 block text-xs opacity-80">
+                      <span className="block text-sm font-semibold text-foreground">
+                        {d.name}
+                      </span>
+                      <span className="mt-0.5 block text-xs text-muted-foreground">
                         {d.golfer_count} golfers · {d.team_count} teams
                       </span>
                     </button>
-                  </li>
-                ))
+                    <div className="px-3 pb-2">
+                      <button
+                        type="button"
+                        className="text-xs font-semibold text-fairway hover:underline"
+                        onClick={() => openEdit(d)}
+                      >
+                        Edit
+                      </button>
+                    </div>
+                  </div>
+                </li>
+              ))
             )}
           </ul>
           {divisions.some((d) => d.archived_at) ? (
@@ -262,243 +317,286 @@ export function LeagueDivisionsPanel({
         </aside>
 
         <div className="space-y-4">
-          {selected ? (
-            <>
-              <div className="rounded-2xl border border-border bg-card p-4">
+          <div className="rounded-2xl border border-border bg-card p-4">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
                 <h3 className="text-base font-bold text-foreground">
-                  {selected.name}
-                </h3>
-                <div className="mt-3 flex flex-wrap items-end gap-2">
-                  <label className="text-sm">
-                    <span className="mb-1 block text-muted-foreground">Rename</span>
-                    <input
-                      className="h-10 rounded-xl border border-border px-3"
-                      value={renameValue || selected.name}
-                      onChange={(e) => setRenameValue(e.target.value)}
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    disabled={pending}
-                    className="h-10 rounded-xl border border-border px-3 text-sm font-semibold"
-                    onClick={() => {
-                      startTransition(async () => {
-                        const result = await renameLeagueDivisionAction(
-                          league.id,
-                          selected.id,
-                          renameValue || selected.name
-                        );
-                        if (!result.ok) {
-                          setMessage(result.message);
-                          return;
-                        }
-                        setMessage("Division renamed.");
-                        refresh();
-                      });
-                    }}
-                  >
-                    Save name
-                  </button>
-                  <button
-                    type="button"
-                    disabled={pending}
-                    className="h-10 rounded-xl border border-rose-300 px-3 text-sm font-semibold text-rose-700"
-                    onClick={() => {
-                      if (
-                        !window.confirm(
-                          `Archive ${selected.name}? Historical records stay protected.`
-                        )
-                      ) {
-                        return;
-                      }
-                      startTransition(async () => {
-                        const result = await archiveLeagueDivisionAction(
-                          league.id,
-                          selected.id
-                        );
-                        if (!result.ok) {
-                          setMessage(result.message);
-                          return;
-                        }
-                        setMessage("Division archived.");
-                        refresh();
-                      });
-                    }}
-                  >
-                    Archive
-                  </button>
-                </div>
-
-                <div className="mt-4 flex flex-wrap items-end gap-2">
-                  <label className="text-sm">
-                    <span className="mb-1 block text-muted-foreground">
-                      Starting tee time
-                    </span>
-                    <input
-                      type="time"
-                      className="h-10 rounded-xl border border-border px-3"
-                      value={startTime}
-                      onChange={(e) => setStartTime(e.target.value)}
-                    />
-                  </label>
-                  <label className="text-sm">
-                    <span className="mb-1 block text-muted-foreground">
-                      Interval (min)
-                    </span>
-                    <input
-                      type="number"
-                      min={1}
-                      max={60}
-                      className="h-10 w-24 rounded-xl border border-border px-3"
-                      value={teeInterval}
-                      onChange={(e) =>
-                        setTeeInterval(Number(e.target.value) || 7)
-                      }
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    disabled={pending}
-                    className="h-10 rounded-xl bg-fairway px-3 text-sm font-semibold text-white"
-                    onClick={() => {
-                      startTransition(async () => {
-                        const result = await updateLeagueDivisionSettingsAction(
-                          league.id,
-                          selected.id,
-                          {
-                            default_start_time: startTime,
-                            tee_interval_minutes: teeInterval,
-                          }
-                        );
-                        if (!result.ok) {
-                          setMessage(result.message);
-                          return;
-                        }
-                        setMessage("Division tee settings saved.");
-                        refresh();
-                      });
-                    }}
-                  >
-                    Save tee settings
-                  </button>
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-border bg-card p-4">
-                <h4 className="text-sm font-semibold text-foreground">
                   Assign golfers
-                </h4>
-                <ul className="mt-3 max-h-64 space-y-2 overflow-auto">
-                  {leaguePlayers.length === 0 ? (
-                    <li className="text-sm text-muted-foreground">
-                      No enrolled golfers yet.
-                    </li>
-                  ) : (
-                    leaguePlayers.map((p) => (
-                      <li
-                        key={p.golferId}
-                        className="flex flex-wrap items-center justify-between gap-2 text-sm"
-                      >
-                        <span>
-                          {p.firstName} {p.lastName}{" "}
-                          <span className="text-muted-foreground">
-                            {p.playerCode}
+                </h3>
+                <p className="text-sm text-muted-foreground">
+                  {selected
+                    ? `Selected: ${selected.name}`
+                    : "Select a division, then assign golfers."}
+                </p>
+              </div>
+              <label className="text-sm">
+                <span className="sr-only">Search golfers</span>
+                <input
+                  className="h-10 min-w-[16rem] rounded-xl border border-border bg-background px-3"
+                  placeholder="Search name or Player ID"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              </label>
+            </div>
+            <ul className="mt-3 max-h-[28rem] space-y-2 overflow-auto">
+              {filteredPlayers.length === 0 ? (
+                <li className="text-sm text-muted-foreground">
+                  {leaguePlayers.length === 0
+                    ? "No enrolled golfers yet."
+                    : "No golfers match this search."}
+                </li>
+              ) : (
+                filteredPlayers.map((p) => (
+                  <li
+                    key={p.golferId}
+                    className="flex flex-wrap items-center justify-between gap-2 text-sm"
+                  >
+                    <span>
+                      {p.lastName}, {p.firstName}{" "}
+                      <span className="text-muted-foreground">
+                        {p.playerCode}
+                      </span>
+                      <span className="ml-2 text-xs text-muted-foreground">
+                        {p.divisionId
+                          ? divisionNameById.get(p.divisionId) ?? "Assigned"
+                          : "Unassigned"}
+                      </span>
+                    </span>
+                    <select
+                      className="h-9 rounded-lg border border-border px-2"
+                      value={p.divisionId ?? ""}
+                      onChange={(e) => {
+                        const value = e.target.value || null;
+                        startTransition(async () => {
+                          const result = await assignGolferToDivisionAction(
+                            league.id,
+                            p.golferId,
+                            value
+                          );
+                          if (!result.ok) {
+                            setMessage(result.message);
+                            return;
+                          }
+                          refresh();
+                        });
+                      }}
+                    >
+                      <option value="">Unassigned</option>
+                      {activeDivisions.map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.name}
+                        </option>
+                      ))}
+                    </select>
+                  </li>
+                ))
+              )}
+            </ul>
+          </div>
+
+          <div className="rounded-2xl border border-border bg-card p-4">
+            <h4 className="text-sm font-semibold text-foreground">
+              Assign partnerships / teams
+            </h4>
+            <ul className="mt-3 max-h-64 space-y-2 overflow-auto">
+              {teams.length === 0 ? (
+                <li className="text-sm text-muted-foreground">
+                  No partnerships selected for this league yet.
+                </li>
+              ) : (
+                teams.map((t) => {
+                  const memberDivisions = [
+                    ...new Set(
+                      t.members
+                        .map((m) => {
+                          const player = leaguePlayers.find(
+                            (p) => p.golferId === m.id
+                          );
+                          return player?.divisionId ?? null;
+                        })
+                        .filter(Boolean) as string[]
+                    ),
+                  ];
+                  const crossDivision = memberDivisions.length > 1;
+                  return (
+                    <li
+                      key={t.partnership_id}
+                      className="flex flex-wrap items-center justify-between gap-2 text-sm"
+                    >
+                      <span>
+                        #{t.team_number} {t.partnership_name}
+                        {crossDivision ? (
+                          <span className="ml-2 text-xs font-semibold text-amber-700 dark:text-amber-300">
+                            Members in different divisions — resolve before
+                            scheduling
                           </span>
-                        </span>
-                        <select
-                          className="h-9 rounded-lg border border-border px-2"
-                          defaultValue=""
-                          onChange={(e) => {
-                            const value = e.target.value || null;
-                            startTransition(async () => {
-                              const result = await assignGolferToDivisionAction(
+                        ) : null}
+                      </span>
+                      <select
+                        className="h-9 rounded-lg border border-border px-2"
+                        value={t.division_id ?? ""}
+                        onChange={(e) => {
+                          const value = e.target.value || null;
+                          startTransition(async () => {
+                            const result =
+                              await assignPartnershipToDivisionAction(
                                 league.id,
-                                p.golferId,
+                                t.partnership_id,
                                 value
                               );
-                              if (!result.ok) {
-                                setMessage(result.message);
-                                return;
-                              }
-                              refresh();
-                            });
-                          }}
-                        >
-                          <option value="">Unassigned</option>
-                          {divisions
-                            .filter((d) => !d.archived_at)
-                            .map((d) => (
-                              <option key={d.id} value={d.id}>
-                                {d.name}
-                              </option>
-                            ))}
-                        </select>
-                      </li>
-                    ))
-                  )}
-                </ul>
-              </div>
-
-              <div className="rounded-2xl border border-border bg-card p-4">
-                <h4 className="text-sm font-semibold text-foreground">
-                  Assign partnerships / teams
-                </h4>
-                <ul className="mt-3 max-h-64 space-y-2 overflow-auto">
-                  {teams.length === 0 ? (
-                    <li className="text-sm text-muted-foreground">
-                      No partnerships selected for this league yet.
-                    </li>
-                  ) : (
-                    teams.map((t) => (
-                      <li
-                        key={t.partnership_id}
-                        className="flex flex-wrap items-center justify-between gap-2 text-sm"
+                            if (!result.ok) {
+                              setMessage(result.message);
+                              return;
+                            }
+                            refresh();
+                          });
+                        }}
                       >
-                        <span>
-                          #{t.team_number} {t.partnership_name}
-                        </span>
-                        <select
-                          className="h-9 rounded-lg border border-border px-2"
-                          defaultValue=""
-                          onChange={(e) => {
-                            const value = e.target.value || null;
-                            startTransition(async () => {
-                              const result =
-                                await assignPartnershipToDivisionAction(
-                                  league.id,
-                                  t.partnership_id,
-                                  value
-                                );
-                              if (!result.ok) {
-                                setMessage(result.message);
-                                return;
-                              }
-                              refresh();
-                            });
-                          }}
-                        >
-                          <option value="">Unassigned</option>
-                          {divisions
-                            .filter((d) => !d.archived_at)
-                            .map((d) => (
-                              <option key={d.id} value={d.id}>
-                                {d.name}
-                              </option>
-                            ))}
-                        </select>
-                      </li>
-                    ))
-                  )}
-                </ul>
-              </div>
-            </>
-          ) : (
-            <div className="rounded-2xl border border-dashed border-border bg-card p-6 text-sm text-muted-foreground">
-              Create a division to manage rosters, tee times, and schedules.
-            </div>
-          )}
+                        <option value="">Unassigned</option>
+                        {activeDivisions.map((d) => (
+                          <option key={d.id} value={d.id}>
+                            {d.name}
+                          </option>
+                        ))}
+                      </select>
+                    </li>
+                  );
+                })
+              )}
+            </ul>
+          </div>
         </div>
       </div>
+
+      {editOpen && selected ? (
+        <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/40 p-4 sm:items-center">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="edit-division-title"
+            className="w-full max-w-lg rounded-2xl border border-border bg-card p-5 shadow-lg"
+          >
+            <h3
+              id="edit-division-title"
+              className="text-lg font-bold text-foreground"
+            >
+              Edit division
+            </h3>
+            <div className="mt-4 space-y-3">
+              <label className="block text-sm">
+                <span className="mb-1 block text-muted-foreground">
+                  Division name
+                </span>
+                <input
+                  className="h-10 w-full rounded-xl border border-border px-3"
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                />
+              </label>
+              <label className="block text-sm">
+                <span className="mb-1 block text-muted-foreground">
+                  Starting tee time
+                </span>
+                <input
+                  type="time"
+                  className="h-10 w-full rounded-xl border border-border px-3"
+                  value={editStartTime}
+                  onChange={(e) => setEditStartTime(e.target.value)}
+                />
+              </label>
+              <label className="block text-sm">
+                <span className="mb-1 block text-muted-foreground">
+                  Tee time interval (minutes)
+                </span>
+                <input
+                  type="number"
+                  min={1}
+                  max={60}
+                  className="h-10 w-full rounded-xl border border-border px-3"
+                  value={editInterval}
+                  onChange={(e) =>
+                    setEditInterval(Number(e.target.value) || 7)
+                  }
+                />
+              </label>
+            </div>
+            <div className="mt-5 flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={pending}
+                className="h-10 rounded-xl bg-fairway px-4 text-sm font-semibold text-white disabled:opacity-50"
+                onClick={() => {
+                  startTransition(async () => {
+                    const rename = await renameLeagueDivisionAction(
+                      league.id,
+                      selected.id,
+                      editName || selected.name
+                    );
+                    if (!rename.ok) {
+                      setMessage(rename.message);
+                      return;
+                    }
+                    const settings = await updateLeagueDivisionSettingsAction(
+                      league.id,
+                      selected.id,
+                      {
+                        default_start_time: editStartTime,
+                        tee_interval_minutes: editInterval,
+                      }
+                    );
+                    if (!settings.ok) {
+                      setMessage(settings.message);
+                      return;
+                    }
+                    setMessage("Division updated.");
+                    setEditOpen(false);
+                    refresh();
+                  });
+                }}
+              >
+                Save Changes
+              </button>
+              <button
+                type="button"
+                className="h-10 rounded-xl border border-border px-4 text-sm font-semibold"
+                onClick={() => setEditOpen(false)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={pending}
+                className="ml-auto h-10 rounded-xl border border-rose-300 px-4 text-sm font-semibold text-rose-700 disabled:opacity-50"
+                onClick={() => {
+                  if (
+                    !window.confirm(
+                      `Archive ${selected.name}? Historical records stay protected.`
+                    )
+                  ) {
+                    return;
+                  }
+                  startTransition(async () => {
+                    const result = await archiveLeagueDivisionAction(
+                      league.id,
+                      selected.id
+                    );
+                    if (!result.ok) {
+                      setMessage(result.message);
+                      return;
+                    }
+                    setMessage("Division archived.");
+                    setEditOpen(false);
+                    refresh();
+                  });
+                }}
+              >
+                Archive Division
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

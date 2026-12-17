@@ -25,6 +25,8 @@ export type LeaguePlayerRow = {
   eligibility: string;
   eligibilityStatus: "eligible" | "ineligible" | "pending";
   status: "active" | "left";
+  /** Permanent division assignment from league_memberships.division_id. */
+  divisionId: string | null;
 };
 
 export type LeagueEnrollmentCandidate = {
@@ -108,7 +110,9 @@ export async function listLeaguePlayers(
 
   const { data: memberships, error } = await supabase
     .from("league_memberships")
-    .select("id, player_id, golfer_id, eligibility_status, status, enrolled_at")
+    .select(
+      "id, player_id, golfer_id, eligibility_status, status, enrolled_at, division_id"
+    )
     .eq("league_id", leagueId)
     .or("status.eq.active,status.is.null")
     .order("enrolled_at", { ascending: true });
@@ -193,6 +197,7 @@ export async function listLeaguePlayers(
               : derived.label,
         eligibilityStatus: stored === "eligible" ? derived.status : stored,
         status: (m.status ? String(m.status) : "active") as "active" | "left",
+        divisionId: m.division_id ? String(m.division_id) : null,
       } satisfies LeaguePlayerRow;
     })
     .filter((row): row is LeaguePlayerRow => row !== null)

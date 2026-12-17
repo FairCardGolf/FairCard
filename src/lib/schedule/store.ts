@@ -146,6 +146,17 @@ export async function ensureLeagueTeamNumbers(
     nextNum += 1;
   }
 
+  const { data: teamRows } = await supabase
+    .from("league_teams")
+    .select("partnership_id, division_id")
+    .eq("league_id", leagueId);
+  const divisionByPartnership = new Map(
+    (teamRows ?? []).map((r) => [
+      String(r.partnership_id),
+      r.division_id ? String(r.division_id) : null,
+    ])
+  );
+
   return used
     .map((p) => ({
       partnership_id: p.id,
@@ -156,6 +167,7 @@ export async function ensureLeagueTeamNumbers(
         first_name: g.first_name,
         last_name: g.last_name,
       })),
+      division_id: divisionByPartnership.get(p.id) ?? null,
     }))
     .sort((a, b) => a.team_number - b.team_number);
 }

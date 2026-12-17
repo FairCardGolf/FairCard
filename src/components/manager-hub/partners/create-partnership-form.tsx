@@ -1,16 +1,17 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { GolferPicker } from "@/components/manager-hub/partners/golfer-picker";
 import { createPartnershipAction } from "@/app/dashboard/(hub)/partners/actions";
+import { buildPartnershipName } from "@/lib/partners/naming";
 import type { PartnershipGolfer } from "@/lib/partners/types";
 
 /**
- * Create Partners must always start empty when the page is opened.
- * A remount key forces GolferPicker (including search) to reset even if
- * Next.js soft-navigation reuses the client tree.
+ * Create Partners supports consecutive creations without leaving the page.
+ * After each success: clear selection, search, and preview; stay on this page.
+ * Done returns to Partners. Cancel is shown before the first success.
  */
 export function CreatePartnershipForm({
   golfers,
@@ -19,38 +20,52 @@ export function CreatePartnershipForm({
 }) {
   const router = useRouter();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
   const [pickerKey, setPickerKey] = useState(0);
+  const [createdCount, setCreatedCount] = useState(0);
   const [pending, startTransition] = useTransition();
 
-  function resetForm() {
+  function resetSelection() {
     setSelectedIds([]);
-    setMessage(null);
+    setError(null);
     setPickerKey((k) => k + 1);
   }
 
   useEffect(() => {
-    resetForm();
+    resetSelection();
+    setSuccess(null);
+    setCreatedCount(0);
     // Fresh open only — do not depend on golfers list refreshes mid-create.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const previewName = useMemo(() => {
+    if (selectedIds.length < 2) return "";
+    const selected = golfers.filter((g) => selectedIds.includes(g.id));
+    return buildPartnershipName(selected);
+  }, [golfers, selectedIds]);
+
   function onSubmit() {
-    setMessage(null);
+    setError(null);
+    setSuccess(null);
     if (selectedIds.length < 2) {
-      setMessage("Select at least two golfers.");
+      setError("Select at least two golfers.");
       return;
     }
+    const namePreview = previewName;
     startTransition(async () => {
       const result = await createPartnershipAction(selectedIds);
       if (!result.ok) {
-        setMessage(result.message);
+        setError(result.message);
+        // Preserve selection + search state for retry.
         return;
       }
-      resetForm();
-      router.push(
-        result.id ? `/dashboard/partners/${result.id}` : "/dashboard/partners"
+      setSuccess(
+        `${namePreview || "Partnership"} successfully created.`
       );
+      setCreatedCount((n) => n + 1);
+      resetSelection();
       router.refresh();
     });
   }
@@ -70,14 +85,34 @@ export function CreatePartnershipForm({
         </h1>
         <p className="mt-1 text-muted-foreground">
           Choose golfers from this clubhouse. The partnership name is created
-          automatically from last names.
+          automatically from last names. You can create multiple partnerships
+          without leaving this page.
         </p>
       </div>
 
-      {message ? (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
-          {message}
+      {success ? (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 dark:border-emerald-800/50 dark:bg-emerald-950/40 dark:text-emerald-200">
+          {success}
         </div>
+      ) : null}
+
+      {error ? (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-800/50 dark:bg-rose-950/40 dark:text-rose-200">
+          {error}
+        </div>
+      ) : null}
+
+      {createdCount > 0 ? (
+        <p className="text-sm text-muted-foreground">
+          Partnerships created this session: {createdCount}
+        </p>
+      ) : null}
+
+      {previewName ? (
+        <p className="text-sm text-muted-foreground">
+          Name preview:{" "}
+          <span className="font-semibold text-foreground">{previewName}</span>
+        </p>
       ) : null}
 
       <GolferPicker
@@ -94,15 +129,24 @@ export function CreatePartnershipForm({
           onClick={onSubmit}
           className="inline-flex h-11 items-center rounded-xl bg-fairway px-5 text-sm font-semibold text-white disabled:opacity-50"
         >
-          Create Partnership
+          {pending ? "Saving…" : "Create Partnership"}
         </button>
-        <Link
-          href="/dashboard/partners"
-          onClick={resetForm}
-          className="inline-flex h-11 items-center rounded-xl border border-border px-5 text-sm font-semibold text-muted-foreground"
-        >
-          Cancel
-        </Link>
+        {createdCount === 0 ? (
+          <Link
+            href="/dashboard/partners"
+            onClick={resetSelection}
+            className="inline-flex h-11 items-center rounded-xl border border-border px-5 text-sm font-semibold text-muted-foreground"
+          >
+            Cancel
+          </Link>
+        ) : (
+          <Link
+            href="/dashboard/partners"
+            className="inline-flex h-11 items-center rounded-xl border border-border px-5 text-sm font-semibold text-foreground"
+          >
+            Done
+          </Link>
+        )}
       </div>
     </div>
   );

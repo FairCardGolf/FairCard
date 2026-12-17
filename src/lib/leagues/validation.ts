@@ -1,4 +1,8 @@
 import {
+  countScheduledOccurrences,
+  MAX_SCHEDULED_WEEKS,
+} from "@/lib/leagues/schedule";
+import {
   COMPETITION_TYPES,
   COURSE_SIDE_MODES,
   COURSE_SIDES,
@@ -15,10 +19,15 @@ export type FieldErrors = Partial<Record<keyof LeagueInput | "form", string>>;
 
 export function validateLeagueInput(
   raw: Partial<LeagueInput>,
-  options?: { requireActiveFields?: boolean }
+  options?: {
+    requireActiveFields?: boolean;
+    /** Create always requires end date; edit requires it when season dates change. */
+    requireEndDate?: boolean;
+  }
 ): { ok: true; data: LeagueInput } | { ok: false; fieldErrors: FieldErrors } {
   const fieldErrors: FieldErrors = {};
   const requireActive = options?.requireActiveFields ?? raw.status !== "draft";
+  const requireEndDate = options?.requireEndDate ?? true;
 
   const name = (raw.name ?? "").trim();
   if (!name) fieldErrors.name = "League name is required.";
@@ -39,19 +48,13 @@ export function validateLeagueInput(
     fieldErrors.start_date = "Start date is required.";
   }
 
-  const scheduled_weeks = Number(raw.scheduled_weeks);
-  if (
-    !Number.isInteger(scheduled_weeks) ||
-    scheduled_weeks < 1 ||
-    scheduled_weeks > 52
-  ) {
-    fieldErrors.scheduled_weeks = "Scheduled weeks must be between 1 and 52.";
-  }
-
   let end_date: string | null =
     raw.end_date && String(raw.end_date).trim()
       ? String(raw.end_date).trim()
       : null;
+  if (requireEndDate && !end_date) {
+    fieldErrors.end_date = "End date is required.";
+  }
   if (end_date && !/^\d{4}-\d{2}-\d{2}$/.test(end_date)) {
     fieldErrors.end_date = "End date must be a valid date.";
   }
@@ -62,6 +65,35 @@ export function validateLeagueInput(
   const recurring_day = raw.recurring_day;
   if (!recurring_day || !WEEKDAYS.includes(recurring_day)) {
     fieldErrors.recurring_day = "Choose a day of the week.";
+  }
+
+  let scheduled_weeks = Number(raw.scheduled_weeks);
+  if (
+    end_date &&
+    start_date &&
+    /^\d{4}-\d{2}-\d{2}$/.test(start_date) &&
+    /^\d{4}-\d{2}-\d{2}$/.test(end_date) &&
+    recurring_day &&
+    WEEKDAYS.includes(recurring_day)
+  ) {
+    scheduled_weeks = countScheduledOccurrences({
+      startDate: start_date,
+      endDate: end_date,
+      recurringDay: recurring_day,
+      maxWeeks: MAX_SCHEDULED_WEEKS,
+    });
+    if (scheduled_weeks < 1) {
+      fieldErrors.scheduled_weeks =
+        "No scheduled nights fall on the selected day between these dates.";
+    } else if (scheduled_weeks > MAX_SCHEDULED_WEEKS) {
+      fieldErrors.scheduled_weeks = `Scheduled weeks cannot exceed ${MAX_SCHEDULED_WEEKS}.`;
+    }
+  } else if (
+    !Number.isInteger(scheduled_weeks) ||
+    scheduled_weeks < 1 ||
+    scheduled_weeks > MAX_SCHEDULED_WEEKS
+  ) {
+    fieldErrors.scheduled_weeks = `Scheduled weeks must be between 1 and ${MAX_SCHEDULED_WEEKS}.`;
   }
 
   const default_start_time = (raw.default_start_time ?? "").trim();

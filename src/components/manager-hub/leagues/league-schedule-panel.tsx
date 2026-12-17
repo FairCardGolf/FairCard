@@ -17,6 +17,7 @@ import {
   Trash2,
   UsersRound,
 } from "lucide-react";
+import { publishPairingsAction } from "@/app/dashboard/(hub)/leagues/actions";
 import {
   addTeeTimeSlotAction,
   applyWeekSettingsAction,
@@ -132,7 +133,9 @@ export function LeagueSchedulePanel({
   );
   const [exportOpen, setExportOpen] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
-  const [unassignedOpen, setUnassignedOpen] = useState(true);
+  const [unassignedOpen, setUnassignedOpen] = useState(false);
+  const [divisionPickerOpen, setDivisionPickerOpen] = useState(true);
+  const [weekSettingsOpen, setWeekSettingsOpen] = useState(false);
   const [assignTarget, setAssignTarget] = useState<{
     matchupId: string;
     side: "a" | "b";
@@ -156,9 +159,7 @@ export function LeagueSchedulePanel({
   const [weekCourseSide, setWeekCourseSide] =
     useState<CourseSide>("full_course");
   const [autoGenerateOpen, setAutoGenerateOpen] = useState(false);
-  const [selectedDivisionId, setSelectedDivisionId] = useState<string>(
-    divisions.find((d) => !d.archived_at)?.id ?? ""
-  );
+  const [selectedDivisionId, setSelectedDivisionId] = useState<string>("");
   const [applyScope, setApplyScope] =
     useState<WeekSettingsApplyScope>("this");
   const [settingsPreview, setSettingsPreview] = useState<string | null>(null);
@@ -168,20 +169,46 @@ export function LeagueSchedulePanel({
   );
   const showDivisionSelector =
     league.divisions_enabled && activeDivisions.length > 0;
+  const showDivisionLanding =
+    showDivisionSelector && (!selectedDivisionId || divisionPickerOpen);
+
+  const selectedDivision = useMemo(
+    () => activeDivisions.find((d) => d.id === selectedDivisionId) ?? null,
+    [activeDivisions, selectedDivisionId]
+  );
+
+  const divisionPlayers = useMemo(() => {
+    if (!showDivisionSelector || !selectedDivisionId) return leaguePlayers;
+    return leaguePlayers.filter((p) => p.divisionId === selectedDivisionId);
+  }, [leaguePlayers, showDivisionSelector, selectedDivisionId]);
 
   const enrolledIds = useMemo(
-    () => leaguePlayers.map((p) => p.golferId),
-    [leaguePlayers]
+    () => divisionPlayers.map((p) => p.golferId),
+    [divisionPlayers]
   );
+
+  const divisionTeams = useMemo(() => {
+    if (!showDivisionSelector || !selectedDivisionId) return teams;
+    return teams.filter((t) => t.division_id === selectedDivisionId);
+  }, [teams, showDivisionSelector, selectedDivisionId]);
+
+  const scopedMatchups = useMemo(() => {
+    if (!week) return [];
+    if (!showDivisionSelector || !selectedDivisionId) return week.matchups;
+    return week.matchups.filter(
+      (m) => !m.division_id || m.division_id === selectedDivisionId
+    );
+  }, [week, showDivisionSelector, selectedDivisionId]);
 
   const unassignedIds = useMemo(() => {
     if (!week) return enrolledIds;
-    return computeUnassignedGolferIds(week, enrolledIds);
-  }, [week, enrolledIds]);
+    const scopedWeek = { ...week, matchups: scopedMatchups };
+    return computeUnassignedGolferIds(scopedWeek, enrolledIds);
+  }, [week, enrolledIds, scopedMatchups]);
 
   const unassignedPlayers = useMemo(
-    () => leaguePlayers.filter((p) => unassignedIds.includes(p.golferId)),
-    [leaguePlayers, unassignedIds]
+    () => divisionPlayers.filter((p) => unassignedIds.includes(p.golferId)),
+    [divisionPlayers, unassignedIds]
   );
 
   const assignedPartnershipIds = useMemo(() => {
@@ -816,7 +843,7 @@ export function LeagueSchedulePanel({
 
   const filteredTeams = useMemo(() => {
     const q = assignQuery.trim().toLowerCase();
-    return teams.filter((t) => {
+    return divisionTeams.filter((t) => {
       if (assignedPartnershipIds.has(t.partnership_id)) {
         // Allow keeping current assignment visible when editing same side
         const current = week?.matchups.find(
@@ -833,7 +860,7 @@ export function LeagueSchedulePanel({
         .map((m) => `${m.first_name} ${m.last_name}`)
         .join(" ")
         .toLowerCase();
-      const playerCodes = leaguePlayers
+      const playerCodes = divisionPlayers
         .filter((p) => t.members.some((m) => m.id === p.golferId))
         .map((p) => p.playerCode.toLowerCase())
         .join(" ");
@@ -845,12 +872,12 @@ export function LeagueSchedulePanel({
       );
     });
   }, [
-    teams,
+    divisionTeams,
     assignedPartnershipIds,
     assignQuery,
     week,
     assignTarget,
-    leaguePlayers,
+    divisionPlayers,
   ]);
 
   const filteredGolfers = useMemo(() => {
@@ -885,36 +912,96 @@ export function LeagueSchedulePanel({
     });
   }, [week, selectedEvent]);
   const scheduleEditable = weekProtection.editable;
-  const visibleMatchups = useMemo(() => {
-    const all = week?.matchups ?? [];
-    if (!showDivisionSelector || !selectedDivisionId) return all;
-    return all.filter((m) => m.division_id === selectedDivisionId);
-  }, [week, showDivisionSelector, selectedDivisionId]);
+  const visibleMatchups = scopedMatchups;
+
+  if (showDivisionLanding) {
+    return (
+      <section className="space-y-4">
+        <div>
+          <h2 className="text-lg font-bold text-foreground">Schedule</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Select a division to manage its schedule.
+          </p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {activeDivisions.map((d) => {
+            const golferCount = leaguePlayers.filter(
+              (p) => p.divisionId === d.id
+            ).length;
+            const teamCount = teams.filter((t) => t.division_id === d.id).length;
+            return (
+              <button
+                key={d.id}
+                type="button"
+                onClick={() => {
+                  setSelectedDivisionId(d.id);
+                  setDivisionPickerOpen(false);
+                  const start =
+                    (d.default_start_time || league.default_start_time).slice(
+                      0,
+                      5
+                    );
+                  setWeekStart(start);
+                  setWeekInterval(
+                    d.tee_interval_minutes ?? league.tee_interval_minutes
+                  );
+                }}
+                className="rounded-2xl border border-border bg-card p-5 text-left shadow-sm transition hover:border-fairway/50 hover:bg-fairway-soft/30"
+              >
+                <p className="text-base font-bold text-foreground">{d.name}</p>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  {golferCount} golfers
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  {teamCount} teams
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  {league.scheduled_weeks} scheduled weeks
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  First tee:{" "}
+                  {formatDisplayTime(
+                    (d.default_start_time || league.default_start_time).slice(
+                      0,
+                      5
+                    )
+                  )}
+                </p>
+                <span className="mt-4 inline-flex h-9 items-center rounded-xl bg-fairway px-3 text-sm font-semibold text-white">
+                  Manage Schedule
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="space-y-4">
       {/* Top controls */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div className="flex flex-wrap items-end gap-3">
-          {showDivisionSelector ? (
-            <label className="text-sm">
-              <span className="mb-1 block font-medium text-muted-foreground">
-                Division
-              </span>
-              <select
-                className="h-10 min-w-[12rem] rounded-xl border border-border bg-background px-3"
-                value={selectedDivisionId}
-                onChange={(e) => setSelectedDivisionId(e.target.value)}
-                disabled={mode !== "weekly"}
+          {showDivisionSelector && selectedDivision ? (
+            <div className="mr-2">
+              <button
+                type="button"
+                className="mb-1 text-xs font-semibold text-fairway hover:underline"
+                onClick={() => {
+                  setDivisionPickerOpen(true);
+                  setSelectedDivisionId("");
+                }}
               >
-                <option value="">All divisions</option>
-                {activeDivisions.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+                ← Back to Divisions
+              </button>
+              <p className="text-base font-bold text-foreground">
+                {selectedDivision.name}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {divisionPlayers.length} golfers · {divisionTeams.length} teams
+              </p>
+            </div>
           ) : null}
           <label className="text-sm">
             <span className="mb-1 block font-medium text-muted-foreground">
@@ -936,71 +1023,26 @@ export function LeagueSchedulePanel({
               ))}
             </select>
           </label>
-          <label className="text-sm">
-            <span className="mb-1 block font-medium text-muted-foreground">
-              Date
-            </span>
-            <input
-              type="date"
-              className="h-10 rounded-xl border border-border bg-background px-3"
-              value={weekDate}
-              onChange={(e) => setWeekDate(e.target.value)}
-              disabled={mode !== "weekly" || !scheduleEditable}
-            />
-          </label>
-          <label className="text-sm">
-            <span className="mb-1 block font-medium text-muted-foreground">
-              Course side
-            </span>
-            <select
-              className="h-10 rounded-xl border border-border bg-background px-3"
-              value={weekCourseSide}
-              onChange={(e) => {
-                const side = e.target.value as CourseSide;
-                setWeekCourseSide(side);
-                setWeekHoles(side === "full_course" ? 18 : 9);
-              }}
-              disabled={mode !== "weekly" || !scheduleEditable}
-            >
-              <option value="front_nine">Front 9</option>
-              <option value="back_nine">Back 9</option>
-              <option value="full_course">18 Holes</option>
-            </select>
-          </label>
-          <label className="text-sm">
-            <span className="mb-1 block font-medium text-muted-foreground">
-              First tee time
-            </span>
-            <input
-              type="time"
-              className="h-10 rounded-xl border border-border bg-background px-3"
-              value={weekStart}
-              onChange={(e) => setWeekStart(e.target.value)}
-              disabled={mode !== "weekly" || !scheduleEditable}
-            />
-          </label>
-          <label className="text-sm">
-            <span className="mb-1 block font-medium text-muted-foreground">
-              Interval (min)
-            </span>
-            <input
-              type="number"
-              min={1}
-              max={60}
-              className="h-10 w-24 rounded-xl border border-border bg-background px-3"
-              value={weekInterval}
-              onChange={(e) => setWeekInterval(Number(e.target.value) || 7)}
-              disabled={mode !== "weekly" || !scheduleEditable}
-            />
-          </label>
+          {mode === "weekly" && selectedEvent ? (
+            <div className="text-sm">
+              <span className="mb-1 block font-medium text-muted-foreground">
+                Selected week
+              </span>
+              <p className="h-10 content-center text-foreground">
+                {formatDisplayDate(weekDate || selectedEvent.event_date)} ·{" "}
+                {courseSideLabel(weekCourseSide)} ·{" "}
+                {formatDisplayTime(weekStart || selectedEvent.start_time)}
+              </p>
+            </div>
+          ) : null}
           {mode === "weekly" && scheduleEditable ? (
             <button
               type="button"
               disabled={pending}
-              onClick={applyWeekSettings}
+              onClick={() => setWeekSettingsOpen(true)}
               className="h-10 rounded-xl border border-border px-3 text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-50"
             >
-              Apply week settings
+              Edit Week Settings
             </button>
           ) : null}
         </div>
@@ -1218,6 +1260,33 @@ export function LeagueSchedulePanel({
                     >
                       <RefreshCw className="h-4 w-4" />
                       Auto Generate
+                    </button>
+                  ) : null}
+                  {week ? (
+                    <button
+                      type="button"
+                      disabled={pending}
+                      onClick={() => {
+                        startTransition(async () => {
+                          const result = await publishPairingsAction(
+                            league.id,
+                            week.event_id,
+                            true
+                          );
+                          if (!result.ok) {
+                            setMessage(result.message);
+                            return;
+                          }
+                          setMessage(
+                            "Schedule published. Scoring can use synchronized groups."
+                          );
+                          router.refresh();
+                          refreshWeek(week.event_id);
+                        });
+                      }}
+                      className="h-11 min-w-[9rem] rounded-xl border border-border px-5 text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-50"
+                    >
+                      Publish Schedule
                     </button>
                   ) : null}
                 </>
@@ -2047,6 +2116,104 @@ export function LeagueSchedulePanel({
                 type="button"
                 className="rounded-xl border border-border px-4 py-2 text-sm font-semibold"
                 onClick={() => setSubTarget(null)}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {weekSettingsOpen ? (
+        <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/40 p-4 sm:items-center">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="week-settings-title"
+            className="w-full max-w-lg rounded-2xl border border-border bg-card p-5 shadow-lg"
+          >
+            <h3
+              id="week-settings-title"
+              className="text-lg font-bold text-foreground"
+            >
+              Edit Week Settings
+            </h3>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <label className="text-sm">
+                <span className="mb-1 block text-muted-foreground">Date</span>
+                <input
+                  type="date"
+                  className="h-10 w-full rounded-xl border border-border px-3"
+                  value={weekDate}
+                  onChange={(e) => setWeekDate(e.target.value)}
+                />
+              </label>
+              <label className="text-sm">
+                <span className="mb-1 block text-muted-foreground">
+                  Course side
+                </span>
+                <select
+                  className="h-10 w-full rounded-xl border border-border bg-background px-3"
+                  value={weekCourseSide}
+                  onChange={(e) => {
+                    const side = e.target.value as CourseSide;
+                    setWeekCourseSide(side);
+                    setWeekHoles(side === "full_course" ? 18 : 9);
+                  }}
+                >
+                  <option value="front_nine">Front 9</option>
+                  <option value="back_nine">Back 9</option>
+                  <option value="full_course">18 Holes</option>
+                </select>
+              </label>
+              <label className="text-sm">
+                <span className="mb-1 block text-muted-foreground">
+                  First tee time
+                </span>
+                <input
+                  type="time"
+                  className="h-10 w-full rounded-xl border border-border px-3"
+                  value={weekStart}
+                  onChange={(e) => setWeekStart(e.target.value)}
+                />
+              </label>
+              <label className="text-sm">
+                <span className="mb-1 block text-muted-foreground">
+                  Interval (min)
+                </span>
+                <input
+                  type="number"
+                  min={1}
+                  max={60}
+                  className="h-10 w-full rounded-xl border border-border px-3"
+                  value={weekInterval}
+                  onChange={(e) =>
+                    setWeekInterval(Number(e.target.value) || 7)
+                  }
+                />
+              </label>
+            </div>
+            {settingsPreview ? (
+              <pre className="mt-3 overflow-x-auto whitespace-pre-wrap rounded-xl border border-border bg-muted px-3 py-2 text-xs text-muted-foreground">
+                {settingsPreview}
+              </pre>
+            ) : null}
+            <div className="mt-5 flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={pending}
+                className="h-10 rounded-xl bg-fairway px-4 text-sm font-semibold text-white disabled:opacity-50"
+                onClick={() => {
+                  applyWeekSettings();
+                  setWeekSettingsOpen(false);
+                }}
+              >
+                Apply week settings
+              </button>
+              <button
+                type="button"
+                className="h-10 rounded-xl border border-border px-4 text-sm font-semibold"
+                onClick={() => setWeekSettingsOpen(false)}
               >
                 Cancel
               </button>

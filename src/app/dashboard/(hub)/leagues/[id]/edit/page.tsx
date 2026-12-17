@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { LeagueForm } from "@/components/manager-hub/leagues/league-form";
 import { getSession } from "@/lib/auth";
+import { getLeaguePointsSettings } from "@/lib/leagues/points-settings";
 import { getLeagueForManager } from "@/lib/leagues/store";
 
 export const instant = false;
@@ -19,11 +20,14 @@ export default async function EditLeaguePage({
   const league = await getLeagueForManager(session, id);
   if (!league) notFound();
 
+  const pointsSettings = await getLeaguePointsSettings(session, id, null);
+
   return (
     <LeagueForm
       mode="edit"
       courseName={session.course_name}
       league={league}
+      initialPointsSettings={pointsSettings}
     />
   );
 }

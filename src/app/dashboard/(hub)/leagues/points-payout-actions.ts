@@ -28,6 +28,56 @@ async function requireLeagueManager() {
   return session;
 }
 
+export async function loadWeeklyMatchPointsAction(
+  leagueId: string,
+  eventId: string,
+  divisionId?: string | null
+): Promise<ActionResult> {
+  try {
+    const session = await requireLeagueManager();
+    const { loadWeeklyMatchPoints } = await import("@/lib/leagues/standings");
+    const data = await loadWeeklyMatchPoints(
+      session,
+      leagueId,
+      eventId,
+      divisionId ?? null
+    );
+    return { ok: true, data };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Could not load weekly points.",
+    };
+  }
+}
+
+export async function loadDivisionStandingsAction(
+  leagueId: string,
+  divisionId?: string | null
+): Promise<ActionResult> {
+  try {
+    const session = await requireLeagueManager();
+    const { loadDivisionStandings } = await import("@/lib/leagues/standings");
+    const data = await loadDivisionStandings(
+      session,
+      leagueId,
+      divisionId ?? null
+    );
+    return { ok: true, data };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Could not load season points.",
+    };
+  }
+}
+
 export async function loadPointsSettingsAction(
   leagueId: string,
   divisionId?: string | null

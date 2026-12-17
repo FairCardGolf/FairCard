@@ -19,10 +19,10 @@
  */
 export type ExtraHolePointsRule = "strokes_only" | "extra_hole_points";
 
-/** Display labels for league settings. */
+/** Display labels for league settings (manager-friendly). */
 export const POINTS_MODE_LABELS: Record<ExtraHolePointsRule, string> = {
-  strokes_only: "Mode A — Standard Match Points (default)",
-  extra_hole_points: "Mode B — Additional Hole Points",
+  strokes_only: "Standard Match Points (default)",
+  extra_hole_points: "Additional Hole Points",
 };
 
 export type HoleStrokeIndex = {
@@ -233,7 +233,8 @@ export type SeasonStandingRow = {
   wins: number;
   losses: number;
   ties: number;
-  weeklyPoints: number[];
+  /** null = unplayed week; 0 = actual zero-point result. */
+  weeklyPoints: Array<number | null>;
   totalPoints: number;
 };
 
@@ -264,7 +265,7 @@ export function aggregateSeasonStandings(
       wins: 0,
       losses: 0,
       ties: 0,
-      weeklyPoints: Array.from({ length: weekCount }, () => 0),
+      weeklyPoints: Array.from({ length: weekCount }, () => null),
       totalPoints: 0,
     });
   }
@@ -276,8 +277,8 @@ export function aggregateSeasonStandings(
     const weekIdx = Math.max(0, Math.min(weekCount - 1, m.weekNumber - 1));
     a.matchesPlayed += 1;
     b.matchesPlayed += 1;
-    a.weeklyPoints[weekIdx] += m.pointsA;
-    b.weeklyPoints[weekIdx] += m.pointsB;
+    a.weeklyPoints[weekIdx] = (a.weeklyPoints[weekIdx] ?? 0) + m.pointsA;
+    b.weeklyPoints[weekIdx] = (b.weeklyPoints[weekIdx] ?? 0) + m.pointsB;
     a.totalPoints += m.pointsA;
     b.totalPoints += m.pointsB;
     if (m.pointsA > m.pointsB) {

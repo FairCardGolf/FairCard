@@ -24,9 +24,19 @@ import {
   setPairingsPublishState,
   updatePairingGroup,
 } from "@/lib/leagues/pairings";
+import type { ExtraHolePointsRule } from "@/lib/leagues/points-engine";
+import { saveLeaguePointsSettings } from "@/lib/leagues/points-settings";
 import type { EventStatus, LeagueInput } from "@/lib/leagues/types";
 import { validateLeagueInput } from "@/lib/leagues/validation";
 import { assertSameOriginMutation } from "@/lib/live-scoring/security";
+
+export type LeaguePointsConfigInput = {
+  extra_hole_points_rule: ExtraHolePointsRule;
+  overall_match_point_enabled?: boolean;
+  include_unenrolled_registered_subs?: boolean;
+  include_guest_subs?: boolean;
+  notes?: string;
+};
 
 export type ActionResult =
   | { ok: true; id?: string; joinCode?: string }
@@ -46,11 +56,12 @@ function revalidateLeague(leagueId: string) {
 }
 
 export async function createLeagueAction(
-  input: Partial<LeagueInput>
+  input: Partial<LeagueInput>,
+  pointsConfig?: LeaguePointsConfigInput
 ): Promise<ActionResult> {
   try {
     const session = await requireLeagueManager();
-    const validated = validateLeagueInput(input);
+    const validated = validateLeagueInput(input, { requireEndDate: true });
     if (!validated.ok) {
       return {
         ok: false,
@@ -59,6 +70,12 @@ export async function createLeagueAction(
       };
     }
     const league = await createLeagueForManager(session, validated.data);
+    if (pointsConfig) {
+      await saveLeaguePointsSettings(session, league.id, {
+        division_id: null,
+        ...pointsConfig,
+      });
+    }
     revalidateLeague(league.id);
     return { ok: true, id: league.id, joinCode: league.join_code };
   } catch (error) {
@@ -72,11 +89,25 @@ export async function createLeagueAction(
 
 export async function updateLeagueAction(
   leagueId: string,
-  input: Partial<LeagueInput>
+  input: Partial<LeagueInput>,
+  pointsConfig?: LeaguePointsConfigInput
 ): Promise<ActionResult> {
   try {
     const session = await requireLeagueManager();
-    const validated = validateLeagueInput(input);
+    const { getLeagueForManager } = await import("@/lib/leagues/store");
+    const existing = await getLeagueForManager(session, leagueId);
+    if (!existing) {
+      return { ok: false, message: "League not found." };
+    }
+    const seasonTouched =
+      (input.start_date != null && input.start_date !== existing.start_date) ||
+      (input.end_date != null &&
+        (input.end_date || null) !== (existing.end_date || null)) ||
+      (input.recurring_day != null &&
+        input.recurring_day !== existing.recurring_day);
+    const validated = validateLeagueInput(input, {
+      requireEndDate: seasonTouched || Boolean(input.end_date),
+    });
     if (!validated.ok) {
       return {
         ok: false,
@@ -85,6 +116,12 @@ export async function updateLeagueAction(
       };
     }
     await updateLeagueForManager(session, leagueId, validated.data);
+    if (pointsConfig) {
+      await saveLeaguePointsSettings(session, leagueId, {
+        division_id: null,
+        ...pointsConfig,
+      });
+    }
     revalidateLeague(leagueId);
     return { ok: true, id: leagueId };
   } catch (error) {

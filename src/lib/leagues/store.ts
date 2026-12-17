@@ -648,19 +648,45 @@ export async function updateLeagueForManager(
     .select("*")
     .eq("league_id", leagueId);
 
-  const preserved = (existingEvents ?? []).filter(
-    (e) => e.status === "completed" || e.status === "cancelled"
-  );
+  const eventIds = (existingEvents ?? []).map((e) => String(e.id));
+  const scoredEventIds = new Set<string>();
+  if (eventIds.length > 0) {
+    const { data: scorecards } = await supabase
+      .from("league_scorecards")
+      .select("league_event_id")
+      .in("league_event_id", eventIds);
+    for (const s of scorecards ?? []) {
+      if (s.league_event_id) scoredEventIds.add(String(s.league_event_id));
+    }
+  }
+
+  // Never silently remove started, scored, finalized, completed, or cancelled weeks.
+  const preserved = (existingEvents ?? []).filter((e) => {
+    const id = String(e.id);
+    const status = String(e.status ?? "");
+    const phase = String(e.competition_phase ?? "");
+    return (
+      status === "completed" ||
+      status === "cancelled" ||
+      Boolean(e.started_at) ||
+      Boolean(e.finalized_at) ||
+      phase === "in_progress" ||
+      phase === "finalized" ||
+      scoredEventIds.has(id)
+    );
+  });
+  const preservedIds = new Set(preserved.map((e) => String(e.id)));
   const maxPreservedWeek = preserved.reduce(
     (max, e) => Math.max(max, Number(e.week_number)),
     0
   );
 
-  await supabase
-    .from("league_events")
-    .delete()
-    .eq("league_id", leagueId)
-    .not("status", "in", '("completed","cancelled")');
+  const deletableIds = (existingEvents ?? [])
+    .filter((e) => !preservedIds.has(String(e.id)))
+    .map((e) => String(e.id));
+  if (deletableIds.length > 0) {
+    await supabase.from("league_events").delete().in("id", deletableIds);
+  }
 
   const fresh = buildEventsFromInput(leagueId, input, now).filter(
     (e) => e.week_number > maxPreservedWeek

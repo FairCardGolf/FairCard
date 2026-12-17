@@ -7,10 +7,17 @@ import {
   createLeagueAction,
   updateLeagueAction,
 } from "@/app/dashboard/leagues/actions";
+import type { LeaguePointsSettings } from "@/lib/leagues/points-settings";
 import {
+  POINTS_MODE_LABELS,
+  type ExtraHolePointsRule,
+} from "@/lib/leagues/points-engine";
+import {
+  countScheduledOccurrences,
   generateWeeklySchedule,
   formatDisplayDate,
   formatDisplayTime,
+  MAX_SCHEDULED_WEEKS,
 } from "@/lib/leagues/schedule";
 import {
   buildTeeTimeSchedule,
@@ -157,6 +164,7 @@ export function LeagueForm({
   league,
   configuredTees = [],
   competitionDefaults,
+  initialPointsSettings,
 }: {
   mode: "create" | "edit";
   courseName: string;
@@ -173,6 +181,14 @@ export function LeagueForm({
     handicap_allowance_pct: number;
     default_tee_name?: string | null;
   };
+  initialPointsSettings?: Pick<
+    LeaguePointsSettings,
+    | "extra_hole_points_rule"
+    | "overall_match_point_enabled"
+    | "include_unenrolled_registered_subs"
+    | "include_guest_subs"
+    | "notes"
+  >;
 }) {
   const router = useRouter();
   const teeChoices =
@@ -211,6 +227,32 @@ export function LeagueForm({
       notes: e.notes,
     }))
   );
+  const [pointsRule, setPointsRule] = useState<ExtraHolePointsRule>(
+    initialPointsSettings?.extra_hole_points_rule ?? "strokes_only"
+  );
+  const [overallMatchPoint, setOverallMatchPoint] = useState(
+    initialPointsSettings?.overall_match_point_enabled ?? true
+  );
+  const [pointsHelpOpen, setPointsHelpOpen] = useState(false);
+  const [showSchedulePreviewConfirm, setShowSchedulePreviewConfirm] =
+    useState(false);
+  const [pendingStatus, setPendingStatus] =
+    useState<LeagueInput["status"]>("upcoming");
+
+  const protectedEvents = useMemo(() => {
+    if (mode !== "edit" || !league?.events) return [];
+    return league.events.filter((e) => {
+      const phase = String(e.competition_phase ?? "");
+      return (
+        e.status === "completed" ||
+        e.status === "cancelled" ||
+        Boolean(e.started_at) ||
+        Boolean(e.finalized_at) ||
+        phase === "in_progress" ||
+        phase === "finalized"
+      );
+    });
+  }, [mode, league?.events]);
 
   const courseSideChoice = choiceFromLeagueFields({
     mode: form.course_side_mode,
@@ -219,14 +261,26 @@ export function LeagueForm({
 
   const alternatingPreview = useMemo(() => {
     if (form.course_side_mode !== "alternate") return [];
+    const weeks =
+      form.start_date && form.end_date
+        ? countScheduledOccurrences({
+            startDate: form.start_date,
+            endDate: form.end_date,
+            recurringDay: form.recurring_day,
+            maxWeeks: MAX_SCHEDULED_WEEKS,
+          })
+        : form.scheduled_weeks;
     return previewAlternatingSeason({
-      weekCount: Math.min(form.scheduled_weeks || 0, 12),
+      weekCount: Math.min(weeks || 0, 12),
       startSide: form.alternate_start_side,
     });
   }, [
     form.course_side_mode,
     form.scheduled_weeks,
     form.alternate_start_side,
+    form.start_date,
+    form.end_date,
+    form.recurring_day,
   ]);
 
   function applyCourseSideChoice(choice: LeagueCourseSideChoice) {
@@ -245,21 +299,51 @@ export function LeagueForm({
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
+  const calculatedWeeks = useMemo(() => {
+    if (!form.start_date || !form.end_date) return 0;
+    return countScheduledOccurrences({
+      startDate: form.start_date,
+      endDate: form.end_date,
+      recurringDay: form.recurring_day,
+      maxWeeks: MAX_SCHEDULED_WEEKS,
+    });
+  }, [form.start_date, form.end_date, form.recurring_day]);
+
+  // Keep form.scheduled_weeks in sync with the date-range calculation.
+  const scheduledWeeks = calculatedWeeks > 0 ? calculatedWeeks : form.scheduled_weeks;
+
+  const scheduleChanged = useMemo(() => {
+    if (mode !== "edit" || !league) return false;
+    return (
+      scheduledWeeks !== league.scheduled_weeks ||
+      form.start_date !== league.start_date ||
+      (form.end_date || null) !== (league.end_date || null) ||
+      form.recurring_day !== league.recurring_day
+    );
+  }, [
+    mode,
+    league,
+    form.start_date,
+    form.end_date,
+    form.recurring_day,
+    scheduledWeeks,
+  ]);
+
   const proposed = useMemo(() => {
-    if (!form.start_date || !form.scheduled_weeks) return [];
+    if (!form.start_date || (!form.end_date && !scheduledWeeks)) return [];
     const base = generateWeeklySchedule({
       startDate: form.start_date,
       recurringDay: form.recurring_day,
       startTime: form.default_start_time,
       holes: form.holes,
-      weekCount: form.scheduled_weeks,
+      weekCount: scheduledWeeks,
       endDate: form.end_date || null,
     });
     const map = new Map(overrides.map((o) => [o.week_number, o]));
     const altWeeks =
       form.course_side_mode === "alternate"
         ? previewAlternatingSeason({
-            weekCount: form.scheduled_weeks,
+            weekCount: scheduledWeeks,
             startSide: form.alternate_start_side,
           })
         : null;
@@ -288,7 +372,7 @@ export function LeagueForm({
         notes: "",
       };
     });
-  }, [form, overrides]);
+  }, [form, overrides, scheduledWeeks]);
 
   const teePreview = useMemo(() => {
     const override = form.groups_count_override.trim()
@@ -342,6 +426,7 @@ export function LeagueForm({
   function buildPayload(status: LeagueInput["status"]): Partial<LeagueInput> {
     return {
       ...form,
+      scheduled_weeks: scheduledWeeks,
       alternate_start_side:
         form.course_side_mode === "alternate"
           ? form.alternate_start_side
@@ -362,15 +447,25 @@ export function LeagueForm({
     };
   }
 
-  function submit(status: LeagueInput["status"]) {
+  function submit(status: LeagueInput["status"], confirmedSchedule = false) {
     setFormError(null);
     setFieldErrors({});
+    if (mode === "edit" && scheduleChanged && !confirmedSchedule) {
+      setPendingStatus(status);
+      setShowSchedulePreviewConfirm(true);
+      return;
+    }
+    setShowSchedulePreviewConfirm(false);
+    const pointsConfig = {
+      extra_hole_points_rule: pointsRule,
+      overall_match_point_enabled: overallMatchPoint,
+    };
     startTransition(async () => {
       const payload = buildPayload(status);
       const result =
         mode === "edit" && league
-          ? await updateLeagueAction(league.id, payload)
-          : await createLeagueAction(payload);
+          ? await updateLeagueAction(league.id, payload, pointsConfig)
+          : await createLeagueAction(payload, pointsConfig);
       if (!result.ok) {
         setFormError(result.message);
         setFieldErrors(result.fieldErrors ?? {});
@@ -490,31 +585,48 @@ export function LeagueForm({
           </div>
           <div>
             <label className={labelClass} htmlFor="end_date">
-              End date (optional)
+              End date *
             </label>
             <input
               id="end_date"
               type="date"
+              required={mode === "create"}
               className={fieldClass}
               value={form.end_date}
               onChange={(e) => update("end_date", e.target.value)}
             />
+            {fieldErrors.end_date ? (
+              <p className="mt-1 text-xs text-rose-700">{fieldErrors.end_date}</p>
+            ) : mode === "edit" && !form.end_date ? (
+              <p className="mt-1 text-xs text-muted-foreground">
+                Set an end date when updating season dates. Existing leagues
+                without one remain accessible until then.
+              </p>
+            ) : null}
           </div>
           <div>
             <label className={labelClass} htmlFor="scheduled_weeks">
-              Scheduled weeks *
+              Scheduled weeks
             </label>
-            <input
+            <div
               id="scheduled_weeks"
-              type="number"
-              min={1}
-              max={52}
-              className={fieldClass}
-              value={form.scheduled_weeks}
-              onChange={(e) =>
-                update("scheduled_weeks", Number(e.target.value))
-              }
-            />
+              className={`${fieldClass} flex items-center bg-muted/40`}
+              aria-readonly="true"
+            >
+              {form.start_date && form.end_date
+                ? calculatedWeeks > 0
+                  ? calculatedWeeks
+                  : "—"
+                : "—"}
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Automatically calculated
+            </p>
+            {fieldErrors.scheduled_weeks ? (
+              <p className="mt-1 text-xs text-rose-700">
+                {fieldErrors.scheduled_weeks}
+              </p>
+            ) : null}
           </div>
           <div>
             <label className={labelClass} htmlFor="recurring_day">
@@ -787,6 +899,76 @@ export function LeagueForm({
       </section>
 
       <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+        <h2 className="text-lg font-bold text-foreground">Points Format</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Configure how match points are awarded. Rules freeze when a week is
+          started — changing them later does not recalculate finished weeks.
+        </p>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <label className={labelClass} htmlFor="points_rule">
+              Match points format *
+            </label>
+            <select
+              id="points_rule"
+              className={fieldClass}
+              value={pointsRule}
+              onChange={(e) =>
+                setPointsRule(e.target.value as ExtraHolePointsRule)
+              }
+            >
+              {(Object.keys(POINTS_MODE_LABELS) as ExtraHolePointsRule[]).map(
+                (rule) => (
+                  <option key={rule} value={rule}>
+                    {POINTS_MODE_LABELS[rule]}
+                  </option>
+                )
+              )}
+            </select>
+          </div>
+          <div className="sm:col-span-2">
+            <label className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+              <input
+                type="checkbox"
+                checked={overallMatchPoint}
+                onChange={(e) => setOverallMatchPoint(e.target.checked)}
+                className="h-4 w-4 rounded border-border text-fairway"
+              />
+              Award overall match point (lowest combined net)
+            </label>
+          </div>
+          <div className="sm:col-span-2">
+            <button
+              type="button"
+              className="text-sm font-medium text-fairway hover:underline"
+              onClick={() => setPointsHelpOpen((o) => !o)}
+            >
+              {pointsHelpOpen ? "Hide scoring help" : "How match points work"}
+            </button>
+            {pointsHelpOpen ? (
+              <div className="mt-2 rounded-xl border border-border bg-muted/40 p-3 text-sm text-muted-foreground space-y-2">
+                <p>
+                  <strong className="text-foreground">
+                    Standard Match Points:
+                  </strong>{" "}
+                  Combined team handicaps. Each hole is worth 1 point (0.5 on a
+                  tie). Nine-hole matches award up to 10 points including the
+                  overall match point.
+                </p>
+                <p>
+                  <strong className="text-foreground">
+                    Additional Hole Points:
+                  </strong>{" "}
+                  Same stroke allocation, plus the hardest N = (handicap
+                  difference − 9) holes use a 2-point pool. Opt-in only.
+                </p>
+              </div>
+            ) : null}
+          </div>
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
         <h2 className="text-lg font-bold text-foreground">
           League tee time settings
         </h2>
@@ -977,11 +1159,25 @@ export function LeagueForm({
       </section>
 
       <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-        <h2 className="text-lg font-bold text-foreground">Proposed weekly schedule</h2>
+        <h2 className="text-lg font-bold text-foreground">
+          {mode === "edit" ? "Schedule preview" : "Proposed weekly schedule"}
+        </h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Generated from your dates and recurring day. Edit individual nights
           for holidays, rainouts, or changes.
         </p>
+        {mode === "edit" && scheduleChanged ? (
+          <div className="mt-3 rounded-xl border border-amber-300/60 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:border-amber-700/50 dark:bg-amber-950/30 dark:text-amber-100">
+            Season dates changed: {league?.scheduled_weeks ?? "—"} weeks →{" "}
+            {scheduledWeeks} weeks. Started, scored, and finalized weeks stay
+            protected and are not removed or renumbered.
+            {protectedEvents.length > 0
+              ? ` ${protectedEvents.length} protected week${
+                  protectedEvents.length === 1 ? "" : "s"
+                } will be kept.`
+              : null}
+          </div>
+        ) : null}
         <div className="mt-4 overflow-x-auto">
           <table className="min-w-full text-left text-sm">
             <thead className="border-b border-border text-xs uppercase tracking-wide text-muted-foreground">
@@ -1073,6 +1269,54 @@ export function LeagueForm({
           </table>
         </div>
       </section>
+
+      {showSchedulePreviewConfirm ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center"
+        >
+          <div className="w-full max-w-lg rounded-2xl border border-border bg-card p-5 shadow-lg">
+            <h3 className="text-lg font-bold text-foreground">
+              Confirm schedule changes
+            </h3>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Saving will update the season to {scheduledWeeks} scheduled weeks
+              from {form.start_date}
+              {form.end_date ? ` through ${form.end_date}` : ""}. Protected
+              weeks (started, scored, or finalized) are never removed or
+              renumbered.
+            </p>
+            {protectedEvents.length > 0 ? (
+              <ul className="mt-3 max-h-40 overflow-y-auto rounded-xl border border-border bg-muted/40 p-3 text-sm text-muted-foreground">
+                {protectedEvents.map((e) => (
+                  <li key={e.id}>
+                    Week {e.week_number} · {formatDisplayDate(e.event_date)} ·
+                    protected
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                className="inline-flex h-10 items-center justify-center rounded-xl border border-border px-4 text-sm font-semibold"
+                onClick={() => setShowSchedulePreviewConfirm(false)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={pending}
+                className="inline-flex h-10 items-center justify-center rounded-xl bg-fairway px-4 text-sm font-semibold text-white disabled:opacity-50"
+                onClick={() => submit(pendingStatus, true)}
+              >
+                Save schedule changes
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
         <Link

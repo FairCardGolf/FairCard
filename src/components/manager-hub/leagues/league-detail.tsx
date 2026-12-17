@@ -38,12 +38,11 @@ import {
   WEEKDAY_LABELS,
 } from "@/lib/leagues/types";
 
-const TABS = [
+const BASE_TABS = [
   { id: "overview", label: "Overview" },
   { id: "players", label: "Players" },
   { id: "divisions", label: "Divisions" },
   { id: "schedule", label: "Schedule" },
-  { id: "pairings", label: "Pairings" },
   { id: "scoring", label: "Scoring" },
   { id: "points", label: "Points" },
   { id: "payouts", label: "Payouts" },
@@ -52,7 +51,7 @@ const TABS = [
   { id: "settings", label: "Settings" },
 ] as const;
 
-type TabId = (typeof TABS)[number]["id"];
+type TabId = (typeof BASE_TABS)[number]["id"] | "pairings";
 
 function PlaceholderTab({
   title,
@@ -105,10 +104,19 @@ export function LeagueDetail({
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const initialTab = (searchParams.get("tab") as TabId) || "overview";
+  const rawTab = (searchParams.get("tab") as TabId) || "overview";
+  // Legacy Pairings bookmarks redirect into Schedule (Pairings UI removed).
+  const initialTab: TabId = rawTab === "pairings" ? "schedule" : rawTab;
   const justCreated = searchParams.get("created") === "1";
+  const tabs = useMemo(
+    () =>
+      BASE_TABS.filter(
+        (t) => t.id !== "divisions" || league.divisions_enabled
+      ),
+    [league.divisions_enabled]
+  );
   const [tab, setTab] = useState<TabId>(
-    TABS.some((t) => t.id === initialTab) ? initialTab : "overview"
+    tabs.some((t) => t.id === initialTab) ? initialTab : "overview"
   );
   const [message, setMessage] = useState<string | null>(null);
   const [scoringPreview, setScoringPreview] = useState<string | null>(null);
@@ -194,7 +202,7 @@ export function LeagueDetail({
 
       <div className="overflow-x-auto border-b border-border">
         <nav className="flex min-w-max gap-1" aria-label="League sections">
-          {TABS.map((item) => {
+          {tabs.map((item) => {
             const active = tab === item.id;
             return (
               <button
@@ -304,10 +312,10 @@ export function LeagueDetail({
                 </button>
                 <button
                   type="button"
-                  onClick={() => selectTab("pairings")}
+                  onClick={() => selectTab("schedule")}
                   className="rounded-xl border border-border px-3 py-3 text-left text-sm font-semibold text-foreground hover:bg-fairway-soft/50"
                 >
-                  Create pairings
+                  Manage schedule
                 </button>
                 <button
                   type="button"
@@ -387,43 +395,6 @@ export function LeagueDetail({
           teams={leagueTeams}
           initialDivisions={divisions}
         />
-      ) : null}
-
-      {tab === "pairings" ? (
-        <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-          <h2 className="text-lg font-bold text-foreground">Weekly pairings</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Open any league night to generate, edit, save draft, or publish
-            pairings. Published groups will be available to the FairCard mobile
-            apps. Score entry is limited to golfers in the same published group.
-          </p>
-          <ul className="mt-4 space-y-2">
-            {events.map((event) => (
-              <li
-                key={event.id}
-                className="flex flex-col gap-2 rounded-xl border border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div>
-                  <p className="font-semibold text-foreground">
-                    Week {event.week_number} · {formatDisplayDate(event.event_date)}
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    {formatDisplayTime(
-                      event.first_tee_time || event.start_time
-                    )}{" "}
-                    · {event.holes} holes
-                  </p>
-                </div>
-                <Link
-                  href={`/dashboard/leagues/${league.id}/events/${event.id}/pairings`}
-                  className="inline-flex h-10 items-center justify-center rounded-xl bg-fairway px-4 text-sm font-semibold text-white"
-                >
-                  Manage pairings
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
       ) : null}
 
       {tab === "points" ? (
@@ -578,10 +549,10 @@ export function LeagueDetail({
               </Link>
               <button
                 type="button"
-                onClick={() => selectTab("pairings")}
+                onClick={() => selectTab("schedule")}
                 className="rounded-xl border border-border px-4 py-2 text-sm font-semibold text-foreground hover:bg-muted"
               >
-                Manage pairings
+                Manage schedule
               </button>
             </div>
           </div>

@@ -13,6 +13,10 @@ import {
   type CloneLeagueInput,
   type CloneScheduleMode,
 } from "@/lib/leagues/clone-league";
+import {
+  countScheduledOccurrences,
+  MAX_SCHEDULED_WEEKS,
+} from "@/lib/leagues/schedule";
 import type { League, Weekday } from "@/lib/leagues/types";
 import { WEEKDAYS, WEEKDAY_LABELS } from "@/lib/leagues/types";
 
@@ -43,7 +47,7 @@ export function CloneLeagueWizard({ source }: { source: League }) {
   const [name, setName] = useState(`${source.name} ${nextYear}`);
   const [seasonYear, setSeasonYear] = useState(nextYear);
   const [startDate, setStartDate] = useState(source.start_date);
-  const [weeks, setWeeks] = useState(source.scheduled_weeks);
+  const [endDate, setEndDate] = useState(source.end_date ?? "");
   const [recurringDay, setRecurringDay] = useState<Weekday>(
     source.recurring_day
   );
@@ -56,12 +60,23 @@ export function CloneLeagueWizard({ source }: { source: League }) {
   const [indivAlloc, setIndivAlloc] = useState(0);
   const [weeklyBudget, setWeeklyBudget] = useState(0);
 
+  const calculatedWeeks = useMemo(() => {
+    if (!startDate || !endDate) return 0;
+    return countScheduledOccurrences({
+      startDate,
+      endDate,
+      recurringDay,
+      maxWeeks: MAX_SCHEDULED_WEEKS,
+    });
+  }, [startDate, endDate, recurringDay]);
+
   const input: CloneLeagueInput = useMemo(
     () => ({
       name,
       season_year: seasonYear,
       start_date: startDate,
-      scheduled_weeks: weeks,
+      end_date: endDate,
+      scheduled_weeks: calculatedWeeks,
       recurring_day: recurringDay,
       default_start_time: firstTee,
       tee_interval_minutes: interval,
@@ -79,7 +94,8 @@ export function CloneLeagueWizard({ source }: { source: League }) {
       name,
       seasonYear,
       startDate,
-      weeks,
+      endDate,
+      calculatedWeeks,
       recurringDay,
       firstTee,
       interval,
@@ -101,8 +117,18 @@ export function CloneLeagueWizard({ source }: { source: League }) {
         setMessage("League name is required.");
         return;
       }
-      if (weeks < 1) {
-        setMessage("Number of weeks must be at least 1.");
+      if (!endDate) {
+        setMessage("End date is required.");
+        return;
+      }
+      if (endDate < startDate) {
+        setMessage("End date must be on or after the start date.");
+        return;
+      }
+      if (calculatedWeeks < 1) {
+        setMessage(
+          "No scheduled nights fall on the selected day between these dates."
+        );
         return;
       }
     }
@@ -213,17 +239,25 @@ export function CloneLeagueWizard({ source }: { source: League }) {
               />
             </label>
             <label className="text-sm">
-              <span className="mb-1 block text-muted-foreground">
-                Number of weeks
-              </span>
+              <span className="mb-1 block text-muted-foreground">End date *</span>
               <input
-                type="number"
-                min={1}
+                type="date"
                 className="h-10 w-full rounded-xl border border-border px-3"
-                value={weeks}
-                onChange={(e) => setWeeks(Number(e.target.value) || 1)}
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
               />
             </label>
+            <div className="text-sm">
+              <span className="mb-1 block text-muted-foreground">
+                Scheduled weeks
+              </span>
+              <div className="flex h-10 w-full items-center rounded-xl border border-border bg-muted/40 px-3">
+                {endDate ? (calculatedWeeks > 0 ? calculatedWeeks : "—") : "—"}
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Automatically calculated
+              </p>
+            </div>
             <label className="text-sm">
               <span className="mb-1 block text-muted-foreground">
                 Recurring day
@@ -401,7 +435,9 @@ export function CloneLeagueWizard({ source }: { source: League }) {
             <div>
               <dt className="text-muted-foreground">Start</dt>
               <dd className="font-semibold">
-                {startDate} · {weeks} weeks · {WEEKDAY_LABELS[recurringDay]}
+                {startDate}
+                {endDate ? ` – ${endDate}` : ""} · {calculatedWeeks} weeks ·{" "}
+                {WEEKDAY_LABELS[recurringDay]}
               </dd>
             </div>
             <div>
