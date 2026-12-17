@@ -270,16 +270,16 @@ export function LiveScoringPage({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-sm font-medium text-emerald-800">FairCard Manager Hub</p>
-          <h1 className="mt-1 text-3xl font-semibold tracking-tight text-slate-900">
+          <h1 className="mt-1 text-3xl font-semibold tracking-tight text-foreground">
             Live Scoring
           </h1>
-          <p className="mt-2 max-w-2xl text-sm text-slate-600">
+          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
             Monitor and manage scoring for every active league and tournament at
             this clubhouse. Pairings and tee times stay on each event&apos;s
             management page — this hub reads those assignments.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-3 text-sm text-slate-600">
+        <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
           <span>
             Last updated{" "}
             {new Date(lastUpdated).toLocaleTimeString(undefined, {
@@ -292,7 +292,7 @@ export function LiveScoringPage({
             type="button"
             onClick={refresh}
             disabled={pending}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 font-medium text-foreground hover:bg-muted disabled:opacity-60"
           >
             <RefreshCw className={`h-4 w-4 ${pending ? "animate-spin" : ""}`} />
             Refresh
@@ -306,15 +306,15 @@ export function LiveScoringPage({
           return (
             <div
               key={card.label}
-              className="rounded-2xl border border-slate-200 bg-gradient-to-br from-white to-slate-50 px-4 py-4"
+              className="rounded-2xl border border-border bg-gradient-to-br from-card to-muted px-4 py-4"
             >
               <div className="flex items-start justify-between gap-3">
-                <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                   {card.label}
                 </p>
                 <Icon className="h-4 w-4 text-emerald-700" />
               </div>
-              <p className="mt-3 text-3xl font-semibold tabular-nums text-slate-900">
+              <p className="mt-3 text-3xl font-semibold tabular-nums text-foreground">
                 {card.value}
               </p>
             </div>
@@ -322,15 +322,15 @@ export function LiveScoringPage({
         })}
       </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
         <div className="grid gap-3 lg:grid-cols-5">
           <label className="relative lg:col-span-2">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search leagues and tournaments"
-              className="w-full rounded-xl border border-slate-300 py-2.5 pl-10 pr-3 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+              className="w-full rounded-xl border border-border py-2.5 pl-10 pr-3 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
             />
           </label>
           <select
@@ -338,7 +338,7 @@ export function LiveScoringPage({
             onChange={(e) =>
               setKind(e.target.value as "all" | "league" | "tournament")
             }
-            className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
+            className="rounded-xl border border-border px-3 py-2.5 text-sm"
           >
             <option value="all">League or Tournament</option>
             <option value="league">Leagues only</option>
@@ -347,7 +347,7 @@ export function LiveScoringPage({
           <select
             value={eventFilter}
             onChange={(e) => setEventFilter(e.target.value)}
-            className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
+            className="rounded-xl border border-border px-3 py-2.5 text-sm"
           >
             <option value="all">All events</option>
             {events.map((event) => (
@@ -360,7 +360,7 @@ export function LiveScoringPage({
             type="date"
             value={dateFilter}
             onChange={(e) => setDateFilter(e.target.value)}
-            className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
+            className="rounded-xl border border-border px-3 py-2.5 text-sm"
           />
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
@@ -372,7 +372,7 @@ export function LiveScoringPage({
               className={`rounded-full px-3 py-1 text-xs font-medium capitalize ${
                 statusFilter === s
                   ? "bg-emerald-700 text-white"
-                  : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                  : "bg-muted text-muted-foreground hover:bg-muted"
               }`}
             >
               {s === "all" ? "All statuses" : s.replaceAll("_", " ")}
@@ -383,18 +383,18 @@ export function LiveScoringPage({
 
       <section className="space-y-4">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-xl font-semibold text-slate-900">Active Events</h2>
-          <p className="text-sm text-slate-500">
+          <h2 className="text-xl font-semibold text-foreground">Active Events</h2>
+          <p className="text-sm text-muted-foreground">
             {filteredEvents.length} shown
           </p>
         </div>
 
         {filteredEvents.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-6 py-12 text-center">
-            <p className="text-base font-medium text-slate-900">
+          <div className="rounded-2xl border border-dashed border-border bg-muted px-6 py-12 text-center">
+            <p className="text-base font-medium text-foreground">
               No active leagues or tournaments
             </p>
-            <p className="mt-2 text-sm text-slate-600">
+            <p className="mt-2 text-sm text-muted-foreground">
               Create or activate an event, then publish pairings from its
               management page. Live Scoring will display those groups here.
             </p>
@@ -407,7 +407,7 @@ export function LiveScoringPage({
               </Link>
               <Link
                 href="/dashboard/tournaments"
-                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50"
+                className="rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground hover:bg-muted"
               >
                 Manage Tournaments
               </Link>
@@ -418,28 +418,28 @@ export function LiveScoringPage({
             {filteredEvents.map((event) => (
               <article
                 key={`${event.kind}-${event.id}`}
-                className={`rounded-2xl border bg-white p-5 shadow-sm ${
+                className={`rounded-2xl border bg-card p-5 shadow-sm ${
                   selectedEvent?.id === event.id
                     ? "border-emerald-500 ring-2 ring-emerald-100"
-                    : "border-slate-200"
+                    : "border-border"
                 }`}
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-lg font-semibold text-slate-900">
+                      <h3 className="text-lg font-semibold text-foreground">
                         {event.name}
                       </h3>
                       <StatusBadge status={badgeLabel(event.status)} />
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium capitalize text-slate-700">
+                      <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium capitalize text-muted-foreground">
                         {event.kind}
                       </span>
                     </div>
-                    <p className="mt-1 text-sm text-slate-600">
+                    <p className="mt-1 text-sm text-muted-foreground">
                       {event.formatLabel} · {event.periodLabel}
                     </p>
                   </div>
-                  <div className="text-right text-sm text-slate-600">
+                  <div className="text-right text-sm text-muted-foreground">
                     <p>{formatDate(event.eventDate)}</p>
                     <p>{formatTime(event.startTime)}</p>
                   </div>
@@ -447,35 +447,35 @@ export function LiveScoringPage({
 
                 <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
                   <div>
-                    <dt className="text-xs text-slate-500">Holes</dt>
-                    <dd className="font-semibold text-slate-900">{event.holes}</dd>
+                    <dt className="text-xs text-muted-foreground">Holes</dt>
+                    <dd className="font-semibold text-foreground">{event.holes}</dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-slate-500">Golfers</dt>
-                    <dd className="font-semibold text-slate-900">
+                    <dt className="text-xs text-muted-foreground">Golfers</dt>
+                    <dd className="font-semibold text-foreground">
                       {event.participatingGolfers}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-slate-500">Groups</dt>
-                    <dd className="font-semibold text-slate-900">
+                    <dt className="text-xs text-muted-foreground">Groups</dt>
+                    <dd className="font-semibold text-foreground">
                       {event.completedGroups}/{event.playingGroups}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-slate-500">Submitted</dt>
-                    <dd className="font-semibold text-slate-900">
+                    <dt className="text-xs text-muted-foreground">Submitted</dt>
+                    <dd className="font-semibold text-foreground">
                       {event.submittedScorecards}
                     </dd>
                   </div>
                 </dl>
 
                 <div className="mt-4">
-                  <div className="mb-1 flex justify-between text-xs text-slate-500">
+                  <div className="mb-1 flex justify-between text-xs text-muted-foreground">
                     <span>Live scoring progress</span>
                     <span>{event.progressPct}%</span>
                   </div>
-                  <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+                  <div className="h-2 overflow-hidden rounded-full bg-muted">
                     <div
                       className="h-full rounded-full bg-emerald-600 transition-all"
                       style={{ width: `${event.progressPct}%` }}
@@ -494,14 +494,14 @@ export function LiveScoringPage({
                   <button
                     type="button"
                     onClick={() => openEvent(event)}
-                    className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50"
+                    className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted"
                   >
                     Review Scorecards
                   </button>
                   <button
                     type="button"
                     onClick={() => openEvent(event)}
-                    className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50"
+                    className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted"
                   >
                     Edit Scores
                   </button>
@@ -511,13 +511,13 @@ export function LiveScoringPage({
                         ? `${event.manageHref}?tab=leaderboard`
                         : event.manageHref
                     }
-                    className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50"
+                    className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted"
                   >
                     View Leaderboard
                   </Link>
                   <Link
                     href={event.manageHref}
-                    className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50"
+                    className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted"
                   >
                     Manage Event
                   </Link>
@@ -533,15 +533,15 @@ export function LiveScoringPage({
           <div className="space-y-4">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
-                <h2 className="text-xl font-semibold text-slate-900">
+                <h2 className="text-xl font-semibold text-foreground">
                   Playing Group Overview
                 </h2>
-                <p className="text-sm text-slate-600">
+                <p className="text-sm text-muted-foreground">
                   {selectedEvent.name} · {selectedEvent.periodLabel}
                 </p>
               </div>
               {readiness ? (
-                <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">
+                <div className="rounded-xl border border-border bg-muted px-3 py-2 text-xs text-muted-foreground">
                   {readiness.finalized
                     ? "Event finalized — scores locked"
                     : readiness.ready
@@ -559,11 +559,11 @@ export function LiveScoringPage({
             </div>
 
             {groups.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-5 py-10 text-center">
-                <p className="font-medium text-slate-900">
+              <div className="rounded-2xl border border-dashed border-border bg-muted px-5 py-10 text-center">
+                <p className="font-medium text-foreground">
                   No published playing groups
                 </p>
-                <p className="mt-2 text-sm text-slate-600">
+                <p className="mt-2 text-sm text-muted-foreground">
                   Create and publish pairings on the event management page.
                   Live Scoring will not create a second pairing system.
                 </p>
@@ -575,9 +575,9 @@ export function LiveScoringPage({
                 </Link>
               </div>
             ) : (
-              <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+              <div className="overflow-x-auto rounded-2xl border border-border bg-card">
                 <table className="min-w-full text-left text-sm">
-                  <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                  <thead className="border-b border-border bg-muted text-xs uppercase tracking-wide text-muted-foreground">
                     <tr>
                       <th className="px-4 py-3">Group</th>
                       <th className="px-4 py-3">Tee / Start</th>
@@ -592,18 +592,18 @@ export function LiveScoringPage({
                     {groups.map((group) => (
                       <tr
                         key={group.id}
-                        className="border-b border-slate-100 last:border-0"
+                        className="border-b border-border last:border-0"
                       >
-                        <td className="px-4 py-3 font-medium text-slate-900">
+                        <td className="px-4 py-3 font-medium text-foreground">
                           {group.groupNumber}
                         </td>
-                        <td className="px-4 py-3 text-slate-700">
+                        <td className="px-4 py-3 text-muted-foreground">
                           {formatTime(group.teeTime)}
                           {group.startingHole != null
                             ? ` · Hole ${group.startingHole}`
                             : ""}
                         </td>
-                        <td className="px-4 py-3 text-slate-700">
+                        <td className="px-4 py-3 text-muted-foreground">
                           {group.golferNames.length
                             ? group.golferNames.join(", ")
                             : "Unassigned"}
@@ -611,7 +611,7 @@ export function LiveScoringPage({
                             ? ` · ${group.teamNames.join(", ")}`
                             : ""}
                         </td>
-                        <td className="px-4 py-3 tabular-nums text-slate-700">
+                        <td className="px-4 py-3 tabular-nums text-muted-foreground">
                           {group.holesCompleted}/{group.holesExpected}
                         </td>
                         <td className="px-4 py-3">
@@ -623,7 +623,7 @@ export function LiveScoringPage({
                             }
                           />
                         </td>
-                        <td className="px-4 py-3 text-slate-600">
+                        <td className="px-4 py-3 text-muted-foreground">
                           {group.lastScoreUpdate
                             ? new Date(group.lastScoreUpdate).toLocaleTimeString(
                                 undefined,
@@ -636,14 +636,14 @@ export function LiveScoringPage({
                             <button
                               type="button"
                               onClick={() => openGroupScorecard(group)}
-                              className="rounded-md border border-slate-300 px-2 py-1 text-xs font-medium hover:bg-slate-50"
+                              className="rounded-md border border-border px-2 py-1 text-xs font-medium hover:bg-muted"
                             >
                               View Scorecard
                             </button>
                             <button
                               type="button"
                               onClick={() => openGroupScorecard(group)}
-                              className="rounded-md border border-slate-300 px-2 py-1 text-xs font-medium hover:bg-slate-50"
+                              className="rounded-md border border-border px-2 py-1 text-xs font-medium hover:bg-muted"
                             >
                               Edit Scores
                             </button>
@@ -657,13 +657,13 @@ export function LiveScoringPage({
             )}
 
             {scorecard ? (
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <h3 className="text-lg font-semibold text-slate-900">
+                    <h3 className="text-lg font-semibold text-foreground">
                       Digital Scorecard
                     </h3>
-                    <p className="mt-1 text-sm text-slate-600">
+                    <p className="mt-1 text-sm text-muted-foreground">
                       {scorecard.displayName}
                       {scorecard.playerCode
                         ? ` · Player Code ${scorecard.playerCode}`
@@ -672,7 +672,7 @@ export function LiveScoringPage({
                         ? ` · HCP ${scorecard.playingHandicap}`
                         : ""}
                     </p>
-                    <p className="mt-1 text-xs capitalize text-slate-500">
+                    <p className="mt-1 text-xs capitalize text-muted-foreground">
                       {scorecard.format.replaceAll("_", " ")} ·{" "}
                       {scorecard.scoringBasis} ·{" "}
                       {scorecard.status.replaceAll("_", " ")}
@@ -683,7 +683,7 @@ export function LiveScoringPage({
                       type="button"
                       disabled={pending || scorecard.finalized}
                       onClick={() => saveScorecard(false)}
-                      className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium hover:bg-slate-50 disabled:opacity-50"
+                      className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium hover:bg-muted disabled:opacity-50"
                     >
                       Save Scores
                     </button>
@@ -699,7 +699,7 @@ export function LiveScoringPage({
                       type="button"
                       disabled={pending || scorecard.id === "new"}
                       onClick={() => review("approved")}
-                      className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium hover:bg-slate-50 disabled:opacity-50"
+                      className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium hover:bg-muted disabled:opacity-50"
                     >
                       Approve
                     </button>
@@ -707,7 +707,7 @@ export function LiveScoringPage({
                       type="button"
                       disabled={pending || scorecard.id === "new"}
                       onClick={() => review("returned")}
-                      className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium hover:bg-slate-50 disabled:opacity-50"
+                      className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium hover:bg-muted disabled:opacity-50"
                     >
                       Return
                     </button>
@@ -715,7 +715,7 @@ export function LiveScoringPage({
                 </div>
 
                 {scorecard.holes.length === 0 ? (
-                  <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                  <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800/50 dark:bg-amber-950/40 dark:text-amber-200">
                     Course hole setup is missing. Configure pars and stroke
                     indexes before scoring. Missing course data is never
                     invented.
@@ -724,62 +724,62 @@ export function LiveScoringPage({
                   <div className="mt-4 overflow-x-auto">
                     <table className="min-w-full border-collapse text-center text-sm">
                       <thead>
-                        <tr className="bg-slate-50 text-xs uppercase text-slate-500">
-                          <th className="border border-slate-200 px-2 py-2 text-left">
+                        <tr className="bg-muted text-xs uppercase text-muted-foreground">
+                          <th className="border border-border px-2 py-2 text-left">
                             Hole
                           </th>
                           {scorecard.holes.map((h) => (
                             <th
                               key={h.hole_number}
-                              className="border border-slate-200 px-2 py-2"
+                              className="border border-border px-2 py-2"
                             >
                               {h.hole_number}
                             </th>
                           ))}
-                          <th className="border border-slate-200 px-2 py-2">
+                          <th className="border border-border px-2 py-2">
                             Tot
                           </th>
                         </tr>
-                        <tr className="text-xs text-slate-600">
-                          <th className="border border-slate-200 px-2 py-1 text-left font-medium">
+                        <tr className="text-xs text-muted-foreground">
+                          <th className="border border-border px-2 py-1 text-left font-medium">
                             Par
                           </th>
                           {scorecard.holes.map((h) => (
                             <td
                               key={`par-${h.hole_number}`}
-                              className="border border-slate-200 px-2 py-1"
+                              className="border border-border px-2 py-1"
                             >
                               {h.par}
                             </td>
                           ))}
-                          <td className="border border-slate-200 px-2 py-1 font-medium">
+                          <td className="border border-border px-2 py-1 font-medium">
                             {scorecard.holes.reduce((s, h) => s + h.par, 0)}
                           </td>
                         </tr>
-                        <tr className="text-xs text-slate-600">
-                          <th className="border border-slate-200 px-2 py-1 text-left font-medium">
+                        <tr className="text-xs text-muted-foreground">
+                          <th className="border border-border px-2 py-1 text-left font-medium">
                             SI
                           </th>
                           {scorecard.holes.map((h) => (
                             <td
                               key={`si-${h.hole_number}`}
-                              className="border border-slate-200 px-2 py-1"
+                              className="border border-border px-2 py-1"
                             >
                               {h.stroke_index}
                             </td>
                           ))}
-                          <td className="border border-slate-200 px-2 py-1">—</td>
+                          <td className="border border-border px-2 py-1">—</td>
                         </tr>
                       </thead>
                       <tbody>
                         <tr>
-                          <th className="border border-slate-200 px-2 py-2 text-left text-xs font-medium text-slate-600">
+                          <th className="border border-border px-2 py-2 text-left text-xs font-medium text-muted-foreground">
                             Gross
                           </th>
                           {scorecard.holes.map((h) => (
                             <td
                               key={`gross-${h.hole_number}`}
-                              className="border border-slate-200 p-1"
+                              className="border border-border p-1"
                             >
                               <input
                                 type="number"
@@ -798,28 +798,28 @@ export function LiveScoringPage({
                                     setEditHole(h.hole_number);
                                   }
                                 }}
-                                className="w-12 rounded border border-transparent bg-transparent px-1 py-1 text-center tabular-nums outline-none focus:border-emerald-600 focus:bg-white"
+                                className="w-12 rounded border border-transparent bg-transparent px-1 py-1 text-center tabular-nums outline-none focus:border-emerald-600 focus:bg-card"
                               />
                             </td>
                           ))}
-                          <td className="border border-slate-200 px-2 py-2 font-semibold tabular-nums">
+                          <td className="border border-border px-2 py-2 font-semibold tabular-nums">
                             {scorecard.grossTotal ?? "—"}
                           </td>
                         </tr>
                         {scorecard.scoringBasis !== "gross" ? (
-                          <tr className="bg-slate-50/70">
-                            <th className="border border-slate-200 px-2 py-2 text-left text-xs font-medium text-slate-600">
+                          <tr className="bg-muted/70">
+                            <th className="border border-border px-2 py-2 text-left text-xs font-medium text-muted-foreground">
                               Net
                             </th>
                             {scorecard.holes.map((h) => (
                               <td
                                 key={`net-${h.hole_number}`}
-                                className="border border-slate-200 px-2 py-2 tabular-nums text-slate-700"
+                                className="border border-border px-2 py-2 tabular-nums text-muted-foreground"
                               >
                                 {h.net ?? "—"}
                               </td>
                             ))}
-                            <td className="border border-slate-200 px-2 py-2 font-semibold tabular-nums">
+                            <td className="border border-border px-2 py-2 font-semibold tabular-nums">
                               {scorecard.netTotal ?? "—"}
                             </td>
                           </tr>
@@ -827,25 +827,25 @@ export function LiveScoringPage({
                         {scorecard.format === "stableford" ||
                         scorecard.format === "points" ? (
                           <tr>
-                            <th className="border border-slate-200 px-2 py-2 text-left text-xs font-medium text-slate-600">
+                            <th className="border border-border px-2 py-2 text-left text-xs font-medium text-muted-foreground">
                               Pts
                             </th>
                             {scorecard.holes.map((h) => (
                               <td
                                 key={`pts-${h.hole_number}`}
-                                className="border border-slate-200 px-2 py-2 tabular-nums"
+                                className="border border-border px-2 py-2 tabular-nums"
                               >
                                 {h.points ?? "—"}
                               </td>
                             ))}
-                            <td className="border border-slate-200 px-2 py-2 font-semibold tabular-nums">
+                            <td className="border border-border px-2 py-2 font-semibold tabular-nums">
                               {scorecard.pointsTotal ?? "—"}
                             </td>
                           </tr>
                         ) : null}
                       </tbody>
                     </table>
-                    <p className="mt-2 text-xs text-slate-500">
+                    <p className="mt-2 text-xs text-muted-foreground">
                       Double-click a hole score to open the correction dialog
                       with audit history. Missing scores are never treated as
                       zero.
@@ -854,30 +854,30 @@ export function LiveScoringPage({
                 )}
 
                 {reviewMessage ? (
-                  <p className="mt-3 text-sm text-slate-700">{reviewMessage}</p>
+                  <p className="mt-3 text-sm text-muted-foreground">{reviewMessage}</p>
                 ) : null}
               </div>
             ) : null}
           </div>
 
           <div className="space-y-4">
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
               <div className="flex items-center justify-between gap-3">
-                <h3 className="text-lg font-semibold text-slate-900">
+                <h3 className="text-lg font-semibold text-foreground">
                   Live Leaderboard
                 </h3>
-                <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">
+                <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
                   Provisional
                 </span>
               </div>
               {selectedEvent.kind !== "tournament" ? (
-                <p className="mt-3 text-sm text-slate-600">
+                <p className="mt-3 text-sm text-muted-foreground">
                   League live standings will use the same scoring engine once
                   the Standings page ships. Current hole scores are stored in
                   the shared scorecard tables.
                 </p>
               ) : leaderboard.length === 0 ? (
-                <p className="mt-3 text-sm text-slate-600">
+                <p className="mt-3 text-sm text-muted-foreground">
                   No scores entered yet. Rankings appear as scorecards are
                   saved.
                 </p>
@@ -886,20 +886,20 @@ export function LiveScoringPage({
                   {leaderboard.slice(0, 12).map((row) => (
                     <li
                       key={row.id}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 px-3 py-2 text-sm"
+                      className="flex items-center justify-between gap-3 rounded-xl border border-border px-3 py-2 text-sm"
                     >
                       <div>
-                        <span className="mr-2 font-semibold tabular-nums text-slate-500">
+                        <span className="mr-2 font-semibold tabular-nums text-muted-foreground">
                           {row.tied ? `T${row.rank}` : row.rank}
                         </span>
-                        <span className="font-medium text-slate-900">
+                        <span className="font-medium text-foreground">
                           {row.name}
                         </span>
-                        <span className="ml-2 text-xs text-slate-500">
+                        <span className="ml-2 text-xs text-muted-foreground">
                           Thru {row.holesCompleted}
                         </span>
                       </div>
-                      <div className="text-right tabular-nums text-slate-800">
+                      <div className="text-right tabular-nums text-foreground">
                         {row.pointsTotal != null
                           ? `${row.pointsTotal} pts`
                           : row.netTotal != null
@@ -912,13 +912,13 @@ export function LiveScoringPage({
                   ))}
                 </ol>
               )}
-              <p className="mt-3 text-xs text-slate-500">
+              <p className="mt-3 text-xs text-muted-foreground">
                 Provisional live rankings — distinct from finalized results.
               </p>
             </div>
 
             {readiness && readiness.blockers.length > 0 ? (
-              <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+              <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800/50 dark:bg-amber-950/40 dark:text-amber-200">
                 <p className="font-medium">Finalization checklist</p>
                 <ul className="mt-2 list-disc space-y-1 pl-5">
                   {readiness.blockers.map((b) => (
@@ -932,23 +932,23 @@ export function LiveScoringPage({
       ) : null}
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold text-slate-900">
+        <h2 className="text-xl font-semibold text-foreground">
           Scorecards Requiring Attention
         </h2>
         {issues.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-5 py-8 text-center">
-            <p className="font-medium text-slate-900">
+          <div className="rounded-2xl border border-dashed border-border bg-muted px-5 py-8 text-center">
+            <p className="font-medium text-foreground">
               No scoring issues requiring attention
             </p>
-            <p className="mt-2 text-sm text-slate-600">
+            <p className="mt-2 text-sm text-muted-foreground">
               Submitted, incomplete, returned, and conflicting scorecards will
               appear here. Unusually high or low scores are not auto-flagged.
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+          <div className="overflow-x-auto rounded-2xl border border-border bg-card">
             <table className="min-w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+              <thead className="border-b border-border bg-muted text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
                   <th className="px-4 py-3">Event</th>
                   <th className="px-4 py-3">Golfer / Team</th>
@@ -962,25 +962,25 @@ export function LiveScoringPage({
                 {issues.map((issue) => (
                   <tr
                     key={issue.id}
-                    className="border-b border-slate-100 last:border-0"
+                    className="border-b border-border last:border-0"
                   >
-                    <td className="px-4 py-3 font-medium text-slate-900">
+                    <td className="px-4 py-3 font-medium text-foreground">
                       {issue.competitionName}
                     </td>
-                    <td className="px-4 py-3 text-slate-700">
+                    <td className="px-4 py-3 text-muted-foreground">
                       {issue.displayName}
                     </td>
-                    <td className="px-4 py-3 text-slate-700">{issue.detail}</td>
-                    <td className="px-4 py-3 capitalize text-slate-700">
+                    <td className="px-4 py-3 text-muted-foreground">{issue.detail}</td>
+                    <td className="px-4 py-3 capitalize text-muted-foreground">
                       {issue.status.replaceAll("_", " ")}
                     </td>
-                    <td className="px-4 py-3 text-slate-600">
+                    <td className="px-4 py-3 text-muted-foreground">
                       {formatDate(issue.eventDate)}
                     </td>
                     <td className="px-4 py-3">
                       <Link
                         href={issue.href}
-                        className="rounded-md border border-slate-300 px-2 py-1 text-xs font-medium hover:bg-slate-50"
+                        className="rounded-md border border-border px-2 py-1 text-xs font-medium hover:bg-muted"
                       >
                         Open / Review
                       </Link>

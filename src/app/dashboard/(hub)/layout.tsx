@@ -8,6 +8,7 @@ import {
 } from "@/lib/clubhouse/notifications";
 import { resolveClubhouseForManager } from "@/lib/clubhouse/resolve";
 import { managerNeedsTermsAcceptance } from "@/lib/legal/service";
+import { HUB_THEME_BOOTSTRAP_SCRIPT } from "@/lib/theme/appearance";
 
 export const instant = false;
 
@@ -37,13 +38,18 @@ export default async function HubLayout({
   ]);
 
   return (
-    <HubShell
-      displayName={displayName}
-      courseName={session.course_name}
-      notifications={notifications}
-      unreadCount={unreadCount}
-    >
-      {children}
-    </HubShell>
+    <>
+      <script
+        dangerouslySetInnerHTML={{ __html: HUB_THEME_BOOTSTRAP_SCRIPT }}
+      />
+      <HubShell
+        displayName={displayName}
+        courseName={session.course_name}
+        notifications={notifications}
+        unreadCount={unreadCount}
+      >
+        {children}
+      </HubShell>
+    </>
   );
 }

@@ -50,11 +50,11 @@ export function TournamentLeaderboardPanel({
   }
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h2 className="text-lg font-bold text-slate-900">Leaderboard</h2>
-          <p className="mt-1 text-sm text-slate-600">
+          <h2 className="text-lg font-bold text-foreground">Leaderboard</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
             {FORMAT_LABELS[tournament.tournament_format]} ·{" "}
             {tournament.scoring_basis} scoring. Incomplete scorecards stay
             visible but do not displace completed results.
@@ -62,12 +62,12 @@ export function TournamentLeaderboardPanel({
         </div>
         <div className="flex flex-col items-start gap-2 sm:items-end">
           {shouldLive ? (
-            <span className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">
+            <span className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 dark:border-emerald-800/50 dark:bg-emerald-950/40 dark:text-emerald-300">
               <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
               Live · syncs every {LIVE_REFRESH_MS / 1000}s
             </span>
           ) : (
-            <span className="text-xs font-medium text-slate-500">
+            <span className="text-xs font-medium text-muted-foreground">
               {tournament.finalized_at ? "Final results" : "Manual refresh"}
             </span>
           )}
@@ -79,7 +79,7 @@ export function TournamentLeaderboardPanel({
           >
             {pending ? "Refreshing…" : "Refresh now"}
           </button>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-muted-foreground">
             Last sync {lastSync.toLocaleTimeString()}
           </p>
         </div>
@@ -87,23 +87,23 @@ export function TournamentLeaderboardPanel({
 
       {isMatch ? (
         <div className="mt-4 space-y-3">
-          <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800/50 dark:bg-amber-950/40 dark:text-amber-200">
             Match play uses head-to-head results (All Square, N Up, N &amp; M),
             not total-stroke rankings.
           </p>
           {matches.length === 0 ? (
-            <p className="text-sm text-slate-500">No match results yet.</p>
+            <p className="text-sm text-muted-foreground">No match results yet.</p>
           ) : (
-            <ul className="divide-y divide-slate-100 rounded-xl border border-slate-100">
+            <ul className="divide-y divide-border rounded-xl border border-border">
               {matches.map((m) => (
                 <li
                   key={m.id}
                   className="flex flex-col gap-1 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between"
                 >
-                  <span className="font-medium text-slate-900">
+                  <span className="font-medium text-foreground">
                     {m.playerAName} vs {m.playerBName}
                   </span>
-                  <span className="text-slate-600">
+                  <span className="text-muted-foreground">
                     {m.resultLabel ?? m.status}
                   </span>
                 </li>
@@ -114,7 +114,7 @@ export function TournamentLeaderboardPanel({
       ) : (
         <div className="mt-4 overflow-x-auto">
           <table className="min-w-full text-left text-sm">
-            <thead className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
+            <thead className="border-b border-border text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
                 <th className="px-2 py-2">Pos</th>
                 <th className="px-2 py-2">Name</th>
@@ -134,9 +134,9 @@ export function TournamentLeaderboardPanel({
               {rows.map((row) => (
                 <tr
                   key={row.id}
-                  className="border-b border-slate-100 last:border-0"
+                  className="border-b border-border last:border-0"
                 >
-                  <td className="px-2 py-3 font-semibold text-slate-900">
+                  <td className="px-2 py-3 font-semibold text-foreground">
                     {row.rank > 0
                       ? row.tied
                         ? `T${row.rank}`
@@ -153,7 +153,7 @@ export function TournamentLeaderboardPanel({
                     </>
                   )}
                   <td className="px-2 py-3">{row.holesCompleted}</td>
-                  <td className="px-2 py-3 text-slate-600">
+                  <td className="px-2 py-3 text-muted-foreground">
                     {row.complete ? "Complete" : "In progress"}
                   </td>
                 </tr>
@@ -161,7 +161,7 @@ export function TournamentLeaderboardPanel({
             </tbody>
           </table>
           {rows.length === 0 ? (
-            <p className="mt-3 text-sm text-slate-500">
+            <p className="mt-3 text-sm text-muted-foreground">
               No scores submitted yet.
             </p>
           ) : null}

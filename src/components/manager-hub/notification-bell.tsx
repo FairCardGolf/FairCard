@@ -67,7 +67,7 @@ export function NotificationBell({
     <div className="relative" ref={rootRef}>
       <button
         type="button"
-        className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-600 transition hover:bg-slate-50"
+        className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border text-muted-foreground transition hover:bg-muted"
         aria-label="Notifications"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
@@ -81,9 +81,9 @@ export function NotificationBell({
       </button>
 
       {open ? (
-        <div className="absolute right-0 z-50 mt-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
-          <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-            <p className="text-sm font-bold text-slate-900">Notifications</p>
+        <div className="absolute right-0 z-50 mt-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-border bg-card shadow-xl">
+          <div className="flex items-center justify-between border-b border-border px-4 py-3">
+            <p className="text-sm font-bold text-foreground">Notifications</p>
             {unreadCount > 0 ? (
               <button
                 type="button"
@@ -96,27 +96,27 @@ export function NotificationBell({
             ) : null}
           </div>
           {notifications.length === 0 ? (
-            <p className="px-4 py-8 text-center text-sm text-slate-500">
+            <p className="px-4 py-8 text-center text-sm text-muted-foreground">
               No clubhouse notifications yet.
             </p>
           ) : (
             <ul className="max-h-80 overflow-y-auto">
               {notifications.map((item) => (
-                <li key={item.id} className="border-b border-slate-50 last:border-0">
+                <li key={item.id} className="border-b border-border last:border-0">
                   <button
                     type="button"
                     onClick={() => onOpenItem(item)}
-                    className={`flex w-full flex-col gap-0.5 px-4 py-3 text-left transition hover:bg-slate-50 ${
+                    className={`flex w-full flex-col gap-0.5 px-4 py-3 text-left transition hover:bg-muted ${
                       item.readAt ? "opacity-80" : "bg-fairway-soft/30"
                     }`}
                   >
-                    <span className="text-sm font-semibold text-slate-900">
+                    <span className="text-sm font-semibold text-foreground">
                       {item.title}
                     </span>
                     {item.body ? (
-                      <span className="text-xs text-slate-600">{item.body}</span>
+                      <span className="text-xs text-muted-foreground">{item.body}</span>
                     ) : null}
-                    <span className="text-[11px] text-slate-400">
+                    <span className="text-[11px] text-muted-foreground">
                       {relativeTime(item.createdAt)}
                     </span>
                   </button>
@@ -124,7 +124,7 @@ export function NotificationBell({
               ))}
             </ul>
           )}
-          <div className="border-t border-slate-100 px-4 py-2">
+          <div className="border-t border-border px-4 py-2">
             <Link
               href="/dashboard#needs-attention"
               onClick={() => setOpen(false)}

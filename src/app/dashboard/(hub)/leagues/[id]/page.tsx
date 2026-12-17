@@ -30,7 +30,7 @@ export default async function LeagueDetailPage({
   return (
     <Suspense
       fallback={
-        <div className="mx-auto max-w-7xl text-sm text-slate-500">
+        <div className="mx-auto max-w-7xl text-sm text-muted-foreground">
           Loading league…
         </div>
       }

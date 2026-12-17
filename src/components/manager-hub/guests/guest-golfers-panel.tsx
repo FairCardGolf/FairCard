@@ -24,11 +24,11 @@ export function GuestGolfersPanel({ guests }: { guests: GuestGolfer[] }) {
   });
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h2 className="text-xl font-bold text-slate-900">Guest Golfers</h2>
-          <p className="mt-1 text-sm text-slate-600">
+          <h2 className="text-xl font-bold text-foreground">Guest Golfers</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
             Unregistered substitutes for this clubhouse only. No email, password,
             or FairCard account required. Handicaps are managed manually.
           </p>
@@ -36,26 +36,26 @@ export function GuestGolfersPanel({ guests }: { guests: GuestGolfer[] }) {
       </div>
 
       {message ? (
-        <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
+        <div className="mt-3 rounded-xl border border-border bg-muted px-3 py-2 text-sm text-muted-foreground">
           {message}
         </div>
       ) : null}
 
-      <div className="mt-4 grid gap-3 rounded-xl border border-slate-100 bg-slate-50/60 p-4 sm:grid-cols-4">
+      <div className="mt-4 grid gap-3 rounded-xl border border-border bg-muted/60 p-4 sm:grid-cols-4">
         <input
-          className="h-10 rounded-xl border border-slate-200 px-3 text-sm"
+          className="h-10 rounded-xl border border-border px-3 text-sm"
           placeholder="First name"
           value={first}
           onChange={(e) => setFirst(e.target.value)}
         />
         <input
-          className="h-10 rounded-xl border border-slate-200 px-3 text-sm"
+          className="h-10 rounded-xl border border-border px-3 text-sm"
           placeholder="Last name"
           value={last}
           onChange={(e) => setLast(e.target.value)}
         />
         <input
-          className="h-10 rounded-xl border border-slate-200 px-3 text-sm"
+          className="h-10 rounded-xl border border-border px-3 text-sm"
           placeholder="Handicap (optional)"
           inputMode="decimal"
           value={handicap}
@@ -90,16 +90,16 @@ export function GuestGolfersPanel({ guests }: { guests: GuestGolfer[] }) {
 
       <label className="mt-4 block">
         <input
-          className="h-10 w-full max-w-md rounded-xl border border-slate-200 px-3 text-sm"
+          className="h-10 w-full max-w-md rounded-xl border border-border px-3 text-sm"
           placeholder="Search guests"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
       </label>
 
-      <ul className="mt-4 divide-y divide-slate-100">
+      <ul className="mt-4 divide-y divide-border">
         {filtered.length === 0 ? (
-          <li className="py-8 text-center text-sm text-slate-500">
+          <li className="py-8 text-center text-sm text-muted-foreground">
             No guest golfers yet.
           </li>
         ) : (
@@ -109,10 +109,10 @@ export function GuestGolfersPanel({ guests }: { guests: GuestGolfer[] }) {
               className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"
             >
               <div>
-                <p className="font-semibold text-slate-900">
+                <p className="font-semibold text-foreground">
                   {g.last_name}, {g.first_name}
                 </p>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-muted-foreground">
                   Handicap{" "}
                   {g.handicap === null || g.handicap === undefined
                     ? "—"
@@ -123,7 +123,7 @@ export function GuestGolfersPanel({ guests }: { guests: GuestGolfer[] }) {
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
-                  className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold"
+                  className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold"
                   onClick={() => {
                     const next = window.prompt(
                       "Update guest handicap",
@@ -144,7 +144,7 @@ export function GuestGolfersPanel({ guests }: { guests: GuestGolfer[] }) {
                 {g.status === "active" ? (
                   <button
                     type="button"
-                    className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-rose-700"
+                    className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-rose-700"
                     onClick={() => {
                       startTransition(async () => {
                         const result = await updateGuestGolferAction(g.id, {
@@ -160,7 +160,7 @@ export function GuestGolfersPanel({ guests }: { guests: GuestGolfer[] }) {
                 ) : (
                   <button
                     type="button"
-                    className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold"
+                    className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold"
                     onClick={() => {
                       startTransition(async () => {
                         const result = await updateGuestGolferAction(g.id, {

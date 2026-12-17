@@ -32,18 +32,18 @@ const TABS: Array<{ id: ResultsTab; label: string }> = [
 
 function SummaryCard({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+    <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
         {label}
       </p>
-      <p className="mt-2 text-3xl font-bold text-slate-900">{value}</p>
+      <p className="mt-2 text-3xl font-bold text-foreground">{value}</p>
     </div>
   );
 }
 
 function LimitationBanner({ text }: { text: string }) {
   return (
-    <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+    <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-800/50 dark:bg-amber-950/40 dark:text-amber-200">
       {text}
     </p>
   );
@@ -271,12 +271,12 @@ export function ResultsPageClient({
     <div className="mx-auto max-w-6xl space-y-6 print:max-w-none">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900">
+          <h1 className="text-3xl font-bold tracking-tight text-foreground">
             Results
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-muted-foreground">
             Permanent historical record for{" "}
-            <span className="font-semibold text-slate-800">
+            <span className="font-semibold text-foreground">
               {bundle.clubhouse.name}
             </span>
             . Boards use finalized scorecards and the shared FairCard scoring
@@ -287,7 +287,7 @@ export function ResultsPageClient({
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex h-10 items-center gap-2 rounded-full border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            className="inline-flex h-10 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-semibold text-muted-foreground hover:bg-muted"
           >
             <Printer className="h-4 w-4" />
             Print / PDF
@@ -296,7 +296,7 @@ export function ResultsPageClient({
             type="button"
             onClick={exportDetailCsv}
             disabled={!detail}
-            className="inline-flex h-10 items-center gap-2 rounded-full border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            className="inline-flex h-10 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-semibold text-muted-foreground hover:bg-muted disabled:opacity-50"
           >
             <Download className="h-4 w-4" />
             Export CSV
@@ -348,7 +348,7 @@ export function ResultsPageClient({
             className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
               tab === t.id
                 ? "bg-fairway text-white"
-                : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                : "border border-border bg-card text-muted-foreground hover:bg-muted"
             }`}
           >
             {t.label}
@@ -356,14 +356,14 @@ export function ResultsPageClient({
         ))}
       </div>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm print:hidden">
+      <section className="rounded-2xl border border-border bg-card p-4 shadow-sm print:hidden">
         <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
-          <label className="text-sm font-medium text-slate-700">
+          <label className="text-sm font-medium text-muted-foreground">
             Year / season
             <select
               value={year}
               onChange={(e) => setYear(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-xl border border-border px-3 py-2 text-sm"
             >
               <option value="all">All years</option>
               {bundle.filters.years.map((y) => (
@@ -373,12 +373,12 @@ export function ResultsPageClient({
               ))}
             </select>
           </label>
-          <label className="text-sm font-medium text-slate-700">
+          <label className="text-sm font-medium text-muted-foreground">
             League
             <select
               value={leagueId}
               onChange={(e) => setLeagueId(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-xl border border-border px-3 py-2 text-sm"
             >
               <option value="">All leagues</option>
               {bundle.filters.leagues.map((l) => (
@@ -388,12 +388,12 @@ export function ResultsPageClient({
               ))}
             </select>
           </label>
-          <label className="text-sm font-medium text-slate-700">
+          <label className="text-sm font-medium text-muted-foreground">
             Tournament
             <select
               value={tournamentId}
               onChange={(e) => setTournamentId(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-xl border border-border px-3 py-2 text-sm"
             >
               <option value="">All tournaments</option>
               {bundle.filters.tournaments.map((t) => (
@@ -403,12 +403,12 @@ export function ResultsPageClient({
               ))}
             </select>
           </label>
-          <label className="text-sm font-medium text-slate-700">
+          <label className="text-sm font-medium text-muted-foreground">
             Format
             <select
               value={format}
               onChange={(e) => setFormat(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-xl border border-border px-3 py-2 text-sm"
             >
               <option value="all">All formats</option>
               {bundle.filters.formats.map((f) => (
@@ -418,24 +418,24 @@ export function ResultsPageClient({
               ))}
             </select>
           </label>
-          <label className="text-sm font-medium text-slate-700">
+          <label className="text-sm font-medium text-muted-foreground">
             Individual / team
             <select
               value={competitionType}
               onChange={(e) => setCompetitionType(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-xl border border-border px-3 py-2 text-sm"
             >
               <option value="all">All</option>
               <option value="individual">Individual</option>
               <option value="team">Team</option>
             </select>
           </label>
-          <label className="text-sm font-medium text-slate-700">
+          <label className="text-sm font-medium text-muted-foreground">
             Gross / net
             <select
               value={basis}
               onChange={(e) => setBasis(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-xl border border-border px-3 py-2 text-sm"
             >
               <option value="all">All / competition default</option>
               <option value="gross">Gross</option>
@@ -443,35 +443,35 @@ export function ResultsPageClient({
               <option value="points">Points</option>
             </select>
           </label>
-          <label className="text-sm font-medium text-slate-700">
+          <label className="text-sm font-medium text-muted-foreground">
             From
             <input
               type="date"
               value={dateFrom}
               onChange={(e) => setDateFrom(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-xl border border-border px-3 py-2 text-sm"
             />
           </label>
-          <label className="text-sm font-medium text-slate-700">
+          <label className="text-sm font-medium text-muted-foreground">
             To
             <input
               type="date"
               value={dateTo}
               onChange={(e) => setDateTo(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-xl border border-border px-3 py-2 text-sm"
             />
           </label>
         </div>
         <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end">
-          <label className="min-w-0 flex-1 text-sm font-medium text-slate-700">
+          <label className="min-w-0 flex-1 text-sm font-medium text-muted-foreground">
             Search
             <div className="relative mt-1">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Competition, league, or tournament name"
-                className="w-full rounded-xl border border-slate-200 py-2 pl-9 pr-3 text-sm"
+                className="w-full rounded-xl border border-border py-2 pl-9 pr-3 text-sm"
               />
             </div>
           </label>
@@ -479,7 +479,7 @@ export function ResultsPageClient({
             type="button"
             onClick={() => applyFilters()}
             disabled={pending}
-            className="inline-flex h-10 items-center justify-center rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white disabled:opacity-50"
+            className="inline-flex h-10 items-center justify-center rounded-xl bg-foreground px-4 text-sm font-semibold text-background disabled:opacity-50"
           >
             Apply filters
           </button>
@@ -488,7 +488,7 @@ export function ResultsPageClient({
 
       {message ? (
         <p
-          className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-800"
+          className="rounded-xl border border-border bg-muted px-4 py-3 text-sm text-foreground"
           role="status"
         >
           {message}
@@ -508,15 +508,15 @@ export function ResultsPageClient({
       ) : null}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <div className="border-b border-slate-100 px-4 py-3">
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
+        <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+          <div className="border-b border-border px-4 py-3">
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
               Completed competitions
             </h2>
           </div>
           {bundle.items.length === 0 ? (
             <div className="space-y-3 px-5 py-10 text-center">
-              <p className="text-sm text-slate-600">
+              <p className="text-sm text-muted-foreground">
                 {query.trim()
                   ? "No competitions match your search."
                   : tab === "tournaments"
@@ -543,7 +543,7 @@ export function ResultsPageClient({
               </div>
             </div>
           ) : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-border">
               {bundle.items.map((item) => {
                 const active = initial.selected === item.id;
                 return (
@@ -551,19 +551,19 @@ export function ResultsPageClient({
                     <button
                       type="button"
                       onClick={() => selectItem(item)}
-                      className={`flex w-full flex-col gap-1 px-4 py-3.5 text-left transition hover:bg-slate-50 ${
+                      className={`flex w-full flex-col gap-1 px-4 py-3.5 text-left transition hover:bg-muted ${
                         active ? "bg-fairway-soft/40" : ""
                       }`}
                     >
                       <div className="flex items-start justify-between gap-3">
-                        <p className="font-semibold text-slate-900">
+                        <p className="font-semibold text-foreground">
                           {item.name}
                         </p>
-                        <span className="shrink-0 rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                        <span className="shrink-0 rounded-full border border-border bg-card px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
                           {item.designation}
                         </span>
                       </div>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-muted-foreground">
                         {[
                           item.completedDate,
                           item.formatLabel,
@@ -573,7 +573,7 @@ export function ResultsPageClient({
                           .filter(Boolean)
                           .join(" · ")}
                       </p>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-muted-foreground">
                         {item.participantCount} {item.participantLabel}
                       </p>
                     </button>
@@ -584,19 +584,19 @@ export function ResultsPageClient({
           )}
         </section>
 
-        <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-sm">
           {!detail ? (
-            <div className="py-16 text-center text-sm text-slate-500">
+            <div className="py-16 text-center text-sm text-muted-foreground">
               Select a completed competition to view historical results,
               scorecards, and exports.
             </div>
           ) : detail.kind === "season" ? (
             <div className="space-y-4">
               <header>
-                <h2 className="text-xl font-bold text-slate-900">
+                <h2 className="text-xl font-bold text-foreground">
                   {detail.leagueName}
                 </h2>
-                <p className="text-sm text-slate-600">
+                <p className="text-sm text-muted-foreground">
                   Season {detail.seasonYear} · {detail.startDate}
                   {detail.endDate ? ` – ${detail.endDate}` : ""}
                 </p>
@@ -614,25 +614,25 @@ export function ResultsPageClient({
                   value={detail.participatingGolfers}
                 />
               </div>
-              <p className="text-sm text-slate-600">
+              <p className="text-sm text-muted-foreground">
                 Official season champions and place-point tables are unavailable
                 until the centralized league points engine ships. Use completed
                 weekly boards below for historical scorecard results.
               </p>
-              <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+              <ul className="divide-y divide-border rounded-xl border border-border">
                 {detail.weeks.map((w) => (
                   <li
                     key={w.id}
                     className="flex items-center justify-between gap-3 px-4 py-3 text-sm"
                   >
                     <div>
-                      <p className="font-semibold text-slate-900">
+                      <p className="font-semibold text-foreground">
                         Week {w.weekNumber}
                       </p>
-                      <p className="text-xs text-slate-500">{w.eventDate}</p>
+                      <p className="text-xs text-muted-foreground">{w.eventDate}</p>
                     </div>
                     <div className="flex items-center gap-3">
-                      <span className="text-xs text-slate-500">
+                      <span className="text-xs text-muted-foreground">
                         {w.scorecardCount} scorecards
                       </span>
                       <button
@@ -671,18 +671,18 @@ export function ResultsPageClient({
           ) : (
             <div className="space-y-4">
               <header className="space-y-1">
-                <h2 className="text-xl font-bold text-slate-900">
+                <h2 className="text-xl font-bold text-foreground">
                   {detail.kind === "league_week"
                     ? `${detail.leagueName} · Week ${detail.weekNumber}`
                     : detail.name}
                 </h2>
-                <p className="text-sm text-slate-600">
+                <p className="text-sm text-muted-foreground">
                   {detail.kind === "league_week"
                     ? `${detail.formatLabel} · ${detail.scoringBasis} · ${detail.eventDate}`
                     : `${detail.formatLabel} · ${detail.scoringBasis} · ${detail.startDate}${detail.endDate ? ` – ${detail.endDate}` : ""}`}
                 </p>
                 {selectedWinner.name ? (
-                  <p className="text-sm font-semibold text-slate-800">
+                  <p className="text-sm font-semibold text-foreground">
                     Winner{selectedWinner.scoreLabel === "Tied" ? "s (tie)" : ""}
                     : {selectedWinner.name}
                     {selectedWinner.scoreLabel &&
@@ -691,7 +691,7 @@ export function ResultsPageClient({
                       : ""}
                   </p>
                 ) : (
-                  <p className="text-sm text-slate-500">
+                  <p className="text-sm text-muted-foreground">
                     No winner recorded yet for this board (or no scores
                     entered).
                   </p>
@@ -712,7 +712,7 @@ export function ResultsPageClient({
                 {detail.kind === "league_week" ? (
                   <Link
                     href={`/dashboard/scoring?league=${detail.leagueId}&event=${detail.eventId}`}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-full border border-slate-200 px-3 text-xs font-semibold text-slate-700"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border px-3 text-xs font-semibold text-muted-foreground"
                   >
                     <ExternalLink className="h-3.5 w-3.5" />
                     View Scorecards
@@ -720,7 +720,7 @@ export function ResultsPageClient({
                 ) : (
                   <Link
                     href={`/dashboard/tournaments/${detail.tournamentId}?tab=results`}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-full border border-slate-200 px-3 text-xs font-semibold text-slate-700"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border px-3 text-xs font-semibold text-muted-foreground"
                   >
                     <ExternalLink className="h-3.5 w-3.5" />
                     Tournament page
@@ -730,16 +730,16 @@ export function ResultsPageClient({
                   type="button"
                   disabled
                   title="Payout calculations are not implemented"
-                  className="inline-flex h-9 items-center rounded-full border border-slate-200 px-3 text-xs font-semibold text-slate-400"
+                  className="inline-flex h-9 items-center rounded-full border border-border px-3 text-xs font-semibold text-muted-foreground"
                 >
                   View Payouts (unavailable)
                 </button>
               </div>
 
               {detail.kind === "tournament" && detail.matches.length > 0 ? (
-                <div className="overflow-x-auto rounded-xl border border-slate-200">
+                <div className="overflow-x-auto rounded-xl border border-border">
                   <table className="min-w-full text-left text-sm">
-                    <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                    <thead className="bg-muted text-xs uppercase tracking-wide text-muted-foreground">
                       <tr>
                         <th className="px-3 py-2">Player A</th>
                         <th className="px-3 py-2">Player B</th>
@@ -748,7 +748,7 @@ export function ResultsPageClient({
                     </thead>
                     <tbody>
                       {detail.matches.map((m) => (
-                        <tr key={m.id} className="border-t border-slate-100">
+                        <tr key={m.id} className="border-t border-border">
                           <td className="px-3 py-2 font-medium">{m.playerAName}</td>
                           <td className="px-3 py-2 font-medium">{m.playerBName}</td>
                           <td className="px-3 py-2">
@@ -762,9 +762,9 @@ export function ResultsPageClient({
               ) : null}
 
               {"rows" in detail && detail.rows.length > 0 ? (
-                <div className="overflow-x-auto rounded-xl border border-slate-200">
+                <div className="overflow-x-auto rounded-xl border border-border">
                   <table className="min-w-full text-left text-sm">
-                    <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                    <thead className="bg-muted text-xs uppercase tracking-wide text-muted-foreground">
                       <tr>
                         <th className="px-3 py-2">Pos</th>
                         <th className="px-3 py-2">Name</th>
@@ -776,11 +776,11 @@ export function ResultsPageClient({
                     </thead>
                     <tbody>
                       {detail.rows.map((r) => (
-                        <tr key={r.id} className="border-t border-slate-100">
+                        <tr key={r.id} className="border-t border-border">
                           <td className="px-3 py-2 font-semibold">
                             {r.tied ? `T${r.rank}` : r.rank}
                           </td>
-                          <td className="px-3 py-2 font-medium text-slate-900">
+                          <td className="px-3 py-2 font-medium text-foreground">
                             {r.name}
                           </td>
                           <td className="px-3 py-2">{r.grossTotal ?? "—"}</td>
@@ -795,7 +795,7 @@ export function ResultsPageClient({
                   </table>
                 </div>
               ) : detail.kind !== "tournament" || detail.matches.length === 0 ? (
-                <p className="rounded-xl border border-dashed border-slate-200 px-4 py-8 text-center text-sm text-slate-500">
+                <p className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
                   No historical scorecards for this competition yet.
                 </p>
               ) : null}
@@ -804,8 +804,8 @@ export function ResultsPageClient({
         </section>
       </div>
 
-      <details className="rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-600 print:hidden">
-        <summary className="cursor-pointer font-semibold text-slate-800">
+      <details className="rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground print:hidden">
+        <summary className="cursor-pointer font-semibold text-foreground">
           Known limitations
         </summary>
         <ul className="mt-3 list-disc space-y-2 pl-5">

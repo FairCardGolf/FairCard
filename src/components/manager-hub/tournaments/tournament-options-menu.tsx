@@ -69,12 +69,12 @@ export function TournamentOptionsMenu({
         type="button"
         aria-label="Tournament options"
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
+        className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border text-muted-foreground hover:bg-muted"
       >
         <MoreHorizontal className="h-4 w-4" />
       </button>
       {open ? (
-        <div className="absolute right-0 z-20 mt-1 w-48 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg">
+        <div className="absolute right-0 z-20 mt-1 w-48 overflow-hidden rounded-xl border border-border bg-card shadow-lg">
           <button
             type="button"
             disabled={pending}
@@ -82,7 +82,7 @@ export function TournamentOptionsMenu({
               setOpen(false);
               router.push(`/dashboard/tournaments/${tournamentId}/edit`);
             }}
-            className="block w-full px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50"
+            className="block w-full px-3 py-2 text-left text-sm text-muted-foreground hover:bg-muted"
           >
             Edit
           </button>
@@ -90,7 +90,7 @@ export function TournamentOptionsMenu({
             type="button"
             disabled={pending}
             onClick={onDuplicate}
-            className="block w-full px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50"
+            className="block w-full px-3 py-2 text-left text-sm text-muted-foreground hover:bg-muted"
           >
             Duplicate settings
           </button>
@@ -103,7 +103,7 @@ export function TournamentOptionsMenu({
             Archive
           </button>
           {message ? (
-            <p className="border-t border-slate-100 px-3 py-2 text-xs text-rose-600">
+            <p className="border-t border-border px-3 py-2 text-xs text-rose-600">
               {message}
             </p>
           ) : null}

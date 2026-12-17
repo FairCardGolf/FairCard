@@ -49,13 +49,13 @@ function PlaceholderTab({
   nextSteps: string[];
 }) {
   return (
-    <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6">
+    <div className="rounded-2xl border border-dashed border-border bg-card p-6">
       <p className="text-sm font-semibold uppercase tracking-wide text-amber-700">
         Placeholder — coming next
       </p>
-      <h3 className="mt-2 text-xl font-bold text-slate-900">{title}</h3>
-      <p className="mt-2 text-sm text-slate-600">{body}</p>
-      <ul className="mt-4 list-disc space-y-1 pl-5 text-sm text-slate-600">
+      <h3 className="mt-2 text-xl font-bold text-foreground">{title}</h3>
+      <p className="mt-2 text-sm text-muted-foreground">{body}</p>
+      <ul className="mt-4 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
         {nextSteps.map((step) => (
           <li key={step}>{step}</li>
         ))}
@@ -119,37 +119,37 @@ export function LeagueDetail({
             <Link href="/dashboard/leagues" className="hover:underline">
               Leagues
             </Link>
-            <span className="text-slate-400"> / </span>
+            <span className="text-muted-foreground"> / </span>
             Manage
           </p>
           <div className="mt-1 flex flex-wrap items-center gap-2">
-            <h1 className="text-3xl font-bold tracking-tight text-slate-900">
+            <h1 className="text-3xl font-bold tracking-tight text-foreground">
               {league.name}
             </h1>
             <StatusBadge status={STATUS_LABELS[league.status]} />
           </div>
-          <p className="mt-2 text-slate-600">
+          <p className="mt-2 text-muted-foreground">
             {league.season_year} · {WEEKDAY_LABELS[league.recurring_day]}s ·{" "}
             {league.registered_players} players · Week {currentWeek || 0} of{" "}
             {league.scheduled_weeks}
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <JoinCodeBadge code={joinCode} size="lg" />
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-muted-foreground">
               Permanent join code — cannot be changed or reused.
             </p>
           </div>
         </div>
         <Link
           href={`/dashboard/leagues/${league.id}/edit`}
-          className="inline-flex h-10 items-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+          className="inline-flex h-10 items-center rounded-xl border border-border bg-card px-4 text-sm font-semibold text-muted-foreground hover:bg-muted"
         >
           Edit settings
         </Link>
       </div>
 
       {justCreated ? (
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-4 text-sm text-emerald-900">
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-4 text-sm text-emerald-900 dark:border-emerald-800/50 dark:bg-emerald-950/40 dark:text-emerald-300">
           <p className="font-semibold">League created</p>
           <p className="mt-1">
             Share join code <span className="font-mono font-bold">{joinCode}</span>{" "}
@@ -162,7 +162,7 @@ export function LeagueDetail({
         </div>
       ) : null}
 
-      <div className="overflow-x-auto border-b border-slate-200">
+      <div className="overflow-x-auto border-b border-border">
         <nav className="flex min-w-max gap-1" aria-label="League sections">
           {TABS.map((item) => {
             const active = tab === item.id;
@@ -174,7 +174,7 @@ export function LeagueDetail({
                 className={
                   active
                     ? "border-b-2 border-fairway px-4 py-3 text-sm font-semibold text-fairway-dark"
-                    : "border-b-2 border-transparent px-4 py-3 text-sm font-medium text-slate-500 hover:text-slate-800"
+                    : "border-b-2 border-transparent px-4 py-3 text-sm font-medium text-muted-foreground hover:text-foreground"
                 }
               >
                 {item.label}
@@ -219,13 +219,13 @@ export function LeagueDetail({
               return (
                 <div
                   key={card.label}
-                  className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+                  className="rounded-2xl border border-border bg-card p-4 shadow-sm"
                 >
                   <div className="flex items-center justify-between">
-                    <p className="text-sm text-slate-500">{card.label}</p>
+                    <p className="text-sm text-muted-foreground">{card.label}</p>
                     <Icon className="h-4 w-4 text-fairway" />
                   </div>
-                  <p className="mt-2 text-3xl font-bold text-slate-900">
+                  <p className="mt-2 text-3xl font-bold text-foreground">
                     {card.value}
                   </p>
                 </div>
@@ -234,13 +234,13 @@ export function LeagueDetail({
           </div>
 
           <div className="grid gap-6 lg:grid-cols-2">
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-              <h2 className="text-lg font-bold text-slate-900">
+            <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+              <h2 className="text-lg font-bold text-foreground">
                 Next league night
               </h2>
               {nextEvent ? (
-                <div className="mt-3 space-y-1 text-sm text-slate-700">
-                  <p className="text-base font-semibold text-slate-900">
+                <div className="mt-3 space-y-1 text-sm text-muted-foreground">
+                  <p className="text-base font-semibold text-foreground">
                     Week {nextEvent.week_number} ·{" "}
                     {formatDisplayDate(nextEvent.event_date)}
                   </p>
@@ -256,51 +256,51 @@ export function LeagueDetail({
                   />
                 </div>
               ) : (
-                <p className="mt-3 text-sm text-slate-600">
+                <p className="mt-3 text-sm text-muted-foreground">
                   No upcoming scheduled nights.
                 </p>
               )}
             </section>
 
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-              <h2 className="text-lg font-bold text-slate-900">Quick actions</h2>
+            <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+              <h2 className="text-lg font-bold text-foreground">Quick actions</h2>
               <div className="mt-4 grid gap-2 sm:grid-cols-3">
                 <button
                   type="button"
                   onClick={() => selectTab("players")}
-                  className="rounded-xl border border-slate-200 px-3 py-3 text-left text-sm font-semibold text-slate-800 hover:bg-fairway-soft/50"
+                  className="rounded-xl border border-border px-3 py-3 text-left text-sm font-semibold text-foreground hover:bg-fairway-soft/50"
                 >
                   Manage players
                 </button>
                 <button
                   type="button"
                   onClick={() => selectTab("pairings")}
-                  className="rounded-xl border border-slate-200 px-3 py-3 text-left text-sm font-semibold text-slate-800 hover:bg-fairway-soft/50"
+                  className="rounded-xl border border-border px-3 py-3 text-left text-sm font-semibold text-foreground hover:bg-fairway-soft/50"
                 >
                   Create pairings
                 </button>
                 <button
                   type="button"
                   onClick={() => selectTab("scoring")}
-                  className="rounded-xl border border-slate-200 px-3 py-3 text-left text-sm font-semibold text-slate-800 hover:bg-fairway-soft/50"
+                  className="rounded-xl border border-border px-3 py-3 text-left text-sm font-semibold text-foreground hover:bg-fairway-soft/50"
                 >
                   Enter scores
                 </button>
               </div>
             </section>
 
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-              <h2 className="text-lg font-bold text-slate-900">
+            <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+              <h2 className="text-lg font-bold text-foreground">
                 Recent league results
               </h2>
-              <p className="mt-2 text-sm text-slate-600">
+              <p className="mt-2 text-sm text-muted-foreground">
                 Results will appear here after scoring is connected. No scores
                 have been entered for this league yet.
               </p>
             </section>
 
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-              <h2 className="text-lg font-bold text-slate-900">
+            <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+              <h2 className="text-lg font-bold text-foreground">
                 Upcoming events
               </h2>
               <ul className="mt-3 space-y-2">
@@ -310,13 +310,13 @@ export function LeagueDetail({
                   .map((event) => (
                     <li
                       key={event.id}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 px-3 py-2 text-sm"
+                      className="flex items-center justify-between gap-3 rounded-xl border border-border px-3 py-2 text-sm"
                     >
-                      <span className="font-medium text-slate-800">
+                      <span className="font-medium text-foreground">
                         Week {event.week_number} ·{" "}
                         {formatDisplayDate(event.event_date)}
                       </span>
-                      <span className="text-slate-500">
+                      <span className="text-muted-foreground">
                         {formatDisplayTime(event.start_time)}
                       </span>
                     </li>
@@ -324,7 +324,7 @@ export function LeagueDetail({
                 {events.filter(
                   (e) => e.status === "scheduled" || e.status === "postponed"
                 ).length === 0 ? (
-                  <li className="text-sm text-slate-600">No upcoming events.</li>
+                  <li className="text-sm text-muted-foreground">No upcoming events.</li>
                 ) : null}
               </ul>
             </section>
@@ -353,9 +353,9 @@ export function LeagueDetail({
       ) : null}
 
       {tab === "pairings" ? (
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-lg font-bold text-slate-900">Weekly pairings</h2>
-          <p className="mt-1 text-sm text-slate-600">
+        <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+          <h2 className="text-lg font-bold text-foreground">Weekly pairings</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
             Open any league night to generate, edit, save draft, or publish
             pairings. Published groups will be available to the FairCard mobile
             apps. Score entry is limited to golfers in the same published group.
@@ -364,13 +364,13 @@ export function LeagueDetail({
             {events.map((event) => (
               <li
                 key={event.id}
-                className="flex flex-col gap-2 rounded-xl border border-slate-200 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-2 rounded-xl border border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div>
-                  <p className="font-semibold text-slate-900">
+                  <p className="font-semibold text-foreground">
                     Week {event.week_number} · {formatDisplayDate(event.event_date)}
                   </p>
-                  <p className="text-sm text-slate-500">
+                  <p className="text-sm text-muted-foreground">
                     {formatDisplayTime(
                       event.first_tee_time || event.start_time
                     )}{" "}
@@ -390,9 +390,9 @@ export function LeagueDetail({
       ) : null}
 
       {tab === "scoring" ? (
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-lg font-bold text-slate-900">League scoring</h2>
-          <p className="mt-2 max-w-2xl text-sm text-slate-600">
+        <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+          <h2 className="text-lg font-bold text-foreground">League scoring</h2>
+          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
             Live score entry, review, and corrections for this league use the
             centralized Live Scoring system — the same backend as tournaments.
             Pairings stay on this page; open Live Scoring to monitor groups and
@@ -408,7 +408,7 @@ export function LeagueDetail({
             <button
               type="button"
               onClick={() => selectTab("pairings")}
-              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50"
+              className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground hover:bg-muted"
             >
               Manage pairings
             </button>
@@ -417,9 +417,9 @@ export function LeagueDetail({
       ) : null}
 
       {tab === "standings" ? (
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-lg font-bold text-slate-900">League standings</h2>
-          <p className="mt-2 text-sm text-slate-600">
+        <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+          <h2 className="text-lg font-bold text-foreground">League standings</h2>
+          <p className="mt-2 text-sm text-muted-foreground">
             Weekly boards and exports live on the shared Standings page. Season
             place-points are not configured yet — weekly ranks use entered
             scorecards and the FairCard scoring engine only.
@@ -445,8 +445,8 @@ export function LeagueDetail({
       ) : null}
 
       {tab === "settings" ? (
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-lg font-bold text-slate-900">League settings</h2>
+        <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+          <h2 className="text-lg font-bold text-foreground">League settings</h2>
           <dl className="mt-4 grid gap-3 sm:grid-cols-2 text-sm">
             {[
               ["Course", league.course_name],
@@ -467,19 +467,19 @@ export function LeagueDetail({
             ].map(([label, value]) => (
               <div
                 key={label}
-                className="rounded-xl border border-slate-100 px-3 py-2"
+                className="rounded-xl border border-border px-3 py-2"
               >
-                <dt className="text-xs uppercase tracking-wide text-slate-500">
+                <dt className="text-xs uppercase tracking-wide text-muted-foreground">
                   {label}
                 </dt>
-                <dd className="mt-0.5 font-medium capitalize text-slate-900">
+                <dd className="mt-0.5 font-medium capitalize text-foreground">
                   {value}
                 </dd>
               </div>
             ))}
           </dl>
           {league.description ? (
-            <p className="mt-4 text-sm text-slate-600">{league.description}</p>
+            <p className="mt-4 text-sm text-muted-foreground">{league.description}</p>
           ) : null}
           <Link
             href={`/dashboard/leagues/${league.id}/edit`}

@@ -106,8 +106,8 @@ function BoardTable({
           {board.matches.map((m, index) => (
             <tr
               key={m.id}
-              className={`border-b border-slate-200 text-lg sm:text-2xl ${
-                index % 2 === 0 ? "bg-white" : "bg-slate-50"
+              className={`border-b border-border text-lg sm:text-2xl ${
+                index % 2 === 0 ? "bg-card" : "bg-muted"
               }`}
             >
               <td className="truncate px-4 py-4 font-bold text-[#0b3d2e] sm:px-8 sm:py-5">
@@ -163,8 +163,8 @@ function BoardTable({
         {pageRows.map((row, index) => (
           <tr
             key={row.id}
-            className={`border-b border-slate-200 text-lg sm:text-2xl lg:text-3xl ${
-              index % 2 === 0 ? "bg-white" : "bg-slate-50"
+            className={`border-b border-border text-lg sm:text-2xl lg:text-3xl ${
+              index % 2 === 0 ? "bg-card" : "bg-muted"
             }`}
           >
             {cols.map((col) => {
@@ -453,7 +453,7 @@ export function TvStandingsClient({
         : "Connection Interrupted — scores may be outdated";
 
   return (
-    <div className="flex h-[100dvh] w-screen flex-col overflow-hidden bg-white text-[#0b3d2e]">
+    <div className="flex h-[100dvh] w-screen flex-col overflow-hidden bg-card text-[#0b3d2e]">
       <header className="grid shrink-0 grid-cols-[minmax(0,1.1fr)_minmax(0,1.6fr)_minmax(0,1.1fr)] items-center gap-3 bg-[#0b3d2e] px-4 py-3 text-white sm:gap-6 sm:px-8 sm:py-4">
         <div className="flex min-w-0 items-center gap-3">
           {sanitizePublicImageUrl(payload.clubhouse.logoUrl) ? (
@@ -465,7 +465,7 @@ export function TvStandingsClient({
               referrerPolicy="no-referrer"
             />
           ) : (
-            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15 sm:h-12 sm:w-12">
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-card/15 sm:h-12 sm:w-12">
               <Flag className="h-5 w-5 text-white" strokeWidth={1.75} />
             </span>
           )}
@@ -495,7 +495,7 @@ export function TvStandingsClient({
         <div className="flex items-center justify-end gap-3 sm:gap-4">
           {badge === "LIVE" ? (
             <span className="inline-flex items-center gap-2 rounded-md bg-red-600 px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-white sm:px-3 sm:text-sm">
-              <span className="live-tv-indicator h-2 w-2 rounded-full bg-white" />
+              <span className="live-tv-indicator h-2 w-2 rounded-full bg-card" />
               Live
             </span>
           ) : (
@@ -503,9 +503,9 @@ export function TvStandingsClient({
               {badge}
             </span>
           )}
-          <span className="hidden h-8 w-px bg-white/30 sm:block" aria-hidden />
+          <span className="hidden h-8 w-px bg-card/30 sm:block" aria-hidden />
           {/* Full-color official mark on a white plate — no CSS filters. */}
-          <div className="shrink-0 rounded-lg bg-white px-2.5 py-1.5">
+          <div className="shrink-0 rounded-lg bg-card px-2.5 py-1.5">
             <BrandLogo
               priority
               className="!h-7 !w-auto sm:!h-8 lg:!h-9"
@@ -541,7 +541,7 @@ export function TvStandingsClient({
         )}
       </main>
 
-      <footer className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-4 py-2 text-[11px] text-slate-600 sm:px-8 sm:text-xs">
+      <footer className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border bg-muted px-4 py-2 text-[11px] text-muted-foreground sm:px-8 sm:text-xs">
         <p>
           <span
             className={
@@ -557,7 +557,7 @@ export function TvStandingsClient({
           {" · "}
           Page {safePage + 1} of {pageCount}
         </p>
-        <p className="font-medium text-slate-500">Powered by FairCard</p>
+        <p className="font-medium text-muted-foreground">Powered by FairCard</p>
       </footer>
     </div>
   );

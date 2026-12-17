@@ -3,10 +3,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Menu } from "lucide-react";
-import { BrandLogo } from "@/components/brand-logo";
 import { HubSidebar } from "@/components/manager-hub/hub-sidebar";
+import { HubBrandLogo } from "@/components/manager-hub/hub-brand-logo";
 import { ProfileMenu } from "@/components/manager-hub/profile-menu";
 import { NotificationBell } from "@/components/manager-hub/notification-bell";
+import { AppearanceMenuButton } from "@/components/manager-hub/theme/appearance-toggle";
+import { HubThemeProvider } from "@/components/manager-hub/theme/hub-theme-provider";
 import type { ManagerNotification } from "@/lib/clubhouse/types";
 
 export function HubShell({
@@ -25,49 +27,52 @@ export function HubShell({
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <div className="flex min-h-full flex-1 bg-slate-100">
-      <HubSidebar
-        courseName={courseName}
-        mobileOpen={mobileOpen}
-        onClose={() => setMobileOpen(false)}
-      />
+    <HubThemeProvider>
+      <div className="flex min-h-full flex-1 bg-background">
+        <HubSidebar
+          courseName={courseName}
+          mobileOpen={mobileOpen}
+          onClose={() => setMobileOpen(false)}
+        />
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 border-b border-slate-200 bg-white">
-          <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6">
-            <div className="flex min-w-0 items-center gap-3">
-              <button
-                type="button"
-                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-700 lg:hidden"
-                aria-label="Open navigation"
-                onClick={() => setMobileOpen(true)}
-              >
-                <Menu className="h-5 w-5" />
-              </button>
-              <div className="min-w-0">
-                <Link href="/dashboard" className="inline-flex items-center">
-                  <BrandLogo className="h-7 sm:h-8" />
-                </Link>
-                <p className="hidden text-xs text-slate-500 sm:block">
-                  Golf League Management
-                </p>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <header className="sticky top-0 z-30 border-b border-border bg-card">
+            <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6">
+              <div className="flex min-w-0 items-center gap-3">
+                <button
+                  type="button"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border text-muted-foreground lg:hidden"
+                  aria-label="Open navigation"
+                  onClick={() => setMobileOpen(true)}
+                >
+                  <Menu className="h-5 w-5" />
+                </button>
+                <div className="min-w-0">
+                  <Link href="/dashboard" className="inline-flex items-center">
+                    <HubBrandLogo className="h-7 sm:h-8" />
+                  </Link>
+                  <p className="hidden text-xs text-muted-foreground sm:block">
+                    Golf League Management
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 sm:gap-3">
+                <AppearanceMenuButton />
+                <NotificationBell
+                  notifications={notifications}
+                  unreadCount={unreadCount}
+                />
+                <ProfileMenu displayName={displayName} courseName={courseName} />
               </div>
             </div>
+          </header>
 
-            <div className="flex items-center gap-2 sm:gap-3">
-              <NotificationBell
-                notifications={notifications}
-                unreadCount={unreadCount}
-              />
-              <ProfileMenu displayName={displayName} courseName={courseName} />
-            </div>
-          </div>
-        </header>
-
-        <main className="flex-1 overflow-x-hidden px-4 py-6 sm:px-6 lg:px-8">
-          {children}
-        </main>
+          <main className="flex-1 overflow-x-hidden px-4 py-6 sm:px-6 lg:px-8">
+            {children}
+          </main>
+        </div>
       </div>
-    </div>
+    </HubThemeProvider>
   );
 }

@@ -14,6 +14,7 @@ import {
   type HandicapStatus,
   type MembershipReviewStatus,
 } from "@/lib/handicaps/format";
+import { allocatePlayerId, registerIssuedPlayerId } from "@/lib/player-ids";
 
 function mapGolfer(row: Record<string, unknown>): Golfer {
   return {
@@ -34,16 +35,6 @@ function mapGolfer(row: Record<string, unknown>): Golfer {
     created_at: String(row.created_at),
     updated_at: String(row.updated_at),
   };
-}
-
-function allocatePlayerId(): string {
-  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  const bytes = randomBytes(8);
-  let out = "FC";
-  for (let i = 0; i < 8; i += 1) {
-    out += alphabet[bytes[i]! % alphabet.length];
-  }
-  return out;
 }
 
 function allocatePlayerCode(): string {
@@ -73,11 +64,25 @@ export async function findGolferByEmail(email: string): Promise<Golfer | null> {
   return data ? mapGolfer(data as Record<string, unknown>) : null;
 }
 
+/**
+ * Create or reuse a FairCard golfer account.
+ *
+ * Player IDs use the golfer's original clubhouse prefix + five digits and are
+ * permanent. Pass clubhouse context whenever a new account may be created.
+ *
+ * Mobile-app registration without a clubhouse is not yet supported for ID
+ * assignment — a different format would need explicit product approval.
+ */
 export async function findOrCreateGolfer(input: {
   email?: string | null;
   firstName: string;
   lastName: string;
   selfReportedHandicap?: number | null;
+  /** Original clubhouse for new Player ID allocation (required for new golfers). */
+  clubhouseId?: string | null;
+  clubhouseName?: string | null;
+  playerIdPrefix?: string | null;
+  joinCodePrefix?: string | null;
 }): Promise<Golfer> {
   const supabase = getSupabaseAdmin();
   if (!supabase) throw new Error("Database unavailable.");
@@ -87,29 +92,104 @@ export async function findOrCreateGolfer(input: {
     if (existing) return existing;
   }
 
+  let clubhouseName = input.clubhouseName?.trim() || "";
+  let playerIdPrefix = input.playerIdPrefix ?? null;
+  let joinCodePrefix = input.joinCodePrefix ?? null;
+  const originalClubhouseId = input.clubhouseId?.trim() || null;
+
+  if (originalClubhouseId && (!clubhouseName || !playerIdPrefix)) {
+    // player_id_prefix / original_clubhouse_id require migration 20260424
+    const { data: clubhouse } = await supabase
+      .from("clubhouses")
+      .select("name, join_code_prefix")
+      .eq("id", originalClubhouseId)
+      .maybeSingle();
+    if (clubhouse) {
+      clubhouseName = clubhouseName || String(clubhouse.name ?? "");
+      joinCodePrefix =
+        joinCodePrefix ??
+        (clubhouse.join_code_prefix
+          ? String(clubhouse.join_code_prefix)
+          : null);
+    }
+    const { data: prefixRow } = await supabase
+      .from("clubhouses")
+      .select("player_id_prefix")
+      .eq("id", originalClubhouseId)
+      .maybeSingle();
+    if (prefixRow?.player_id_prefix && !playerIdPrefix) {
+      playerIdPrefix = String(prefixRow.player_id_prefix);
+    }
+  }
+
+  if (!clubhouseName) {
+    throw new Error(
+      "Original clubhouse is required to allocate a FairCard Player ID. " +
+        "Registration without a clubhouse needs a separately approved ID format."
+    );
+  }
+
   const now = new Date().toISOString();
   for (let attempt = 0; attempt < 20; attempt += 1) {
-    const faircardPlayerId = allocatePlayerId();
+    const faircardPlayerId = await allocatePlayerId(supabase, {
+      clubhouseName,
+      playerIdPrefix,
+      joinCodePrefix,
+    });
     const playerCode = allocatePlayerCode();
+    const insertPayload: Record<string, unknown> = {
+      faircard_player_id: faircardPlayerId,
+      player_code: playerCode,
+      email: input.email?.trim().toLowerCase() || null,
+      first_name: input.firstName.trim(),
+      last_name: input.lastName.trim(),
+      faircard_handicap: null,
+      handicap_status: "pending_review",
+      self_reported_handicap: input.selfReportedHandicap ?? null,
+      rounds_played: 0,
+      created_at: now,
+      updated_at: now,
+    };
+    if (originalClubhouseId) {
+      insertPayload.original_clubhouse_id = originalClubhouseId;
+    }
+
     const { data, error } = await supabase
       .from("golfers")
-      .insert({
-        faircard_player_id: faircardPlayerId,
-        player_code: playerCode,
-        email: input.email?.trim().toLowerCase() || null,
-        first_name: input.firstName.trim(),
-        last_name: input.lastName.trim(),
-        faircard_handicap: null,
-        handicap_status: "pending_review",
-        self_reported_handicap: input.selfReportedHandicap ?? null,
-        rounds_played: 0,
-        created_at: now,
-        updated_at: now,
-      })
+      .insert(insertPayload)
       .select("*")
       .single();
 
+    // Retry without original_clubhouse_id if the proposed migration is not applied yet.
+    if (error && originalClubhouseId && /original_clubhouse_id/i.test(error.message ?? "")) {
+      delete insertPayload.original_clubhouse_id;
+      const retry = await supabase
+        .from("golfers")
+        .insert(insertPayload)
+        .select("*")
+        .single();
+      if (!retry.error && retry.data) {
+        try {
+          await registerIssuedPlayerId(supabase, {
+            faircardPlayerId: faircardPlayerId,
+            golferId: String(retry.data.id),
+          });
+        } catch (regError) {
+          console.error("registerIssuedPlayerId:", regError);
+        }
+        return mapGolfer(retry.data as Record<string, unknown>);
+      }
+    }
+
     if (!error && data) {
+      try {
+        await registerIssuedPlayerId(supabase, {
+          faircardPlayerId: faircardPlayerId,
+          golferId: String(data.id),
+        });
+      } catch (regError) {
+        console.error("registerIssuedPlayerId:", regError);
+      }
       // Best-effort register in global join-code registry
       try {
         const { registerIssuedJoinCode } = await import("@/lib/join-codes");
@@ -170,6 +250,18 @@ export async function ensureClubhouseMembership(input: {
     .maybeSingle();
 
   if (!golfer) throw new Error("Golfer not found.");
+
+  // Stamp original clubhouse once — never rewrite Player ID or original clubhouse.
+  if (!golfer.original_clubhouse_id) {
+    await supabase
+      .from("golfers")
+      .update({
+        original_clubhouse_id: input.clubhouseId,
+        updated_at: now,
+      })
+      .eq("id", input.golferId)
+      .is("original_clubhouse_id", null);
+  }
 
   const globalStatus = String(golfer.handicap_status) as HandicapStatus;
   const hasEstablished =

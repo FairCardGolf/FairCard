@@ -111,7 +111,7 @@ export function TournamentMatchesPanel({
 
   if (tournament.tournament_format !== "match_play") {
     return (
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-600 shadow-sm">
+      <div className="rounded-2xl border border-border bg-card p-5 text-sm text-muted-foreground shadow-sm">
         Match fixtures apply only to match play tournaments. Use Scoring for
         stroke-based formats.
       </div>
@@ -120,18 +120,18 @@ export function TournamentMatchesPanel({
 
   return (
     <div className="space-y-5">
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-lg font-bold text-slate-900">Match fixtures</h2>
-        <p className="mt-1 text-sm text-slate-600">
+      <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+        <h2 className="text-lg font-bold text-foreground">Match fixtures</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
           Pair two registered golfers, then enter hole-by-hole scores. Results
           use the match-play engine (dormie / All Square / final).
         </p>
         {!tournament.finalized_at ? (
           <div className="mt-4 grid gap-3 sm:grid-cols-3">
-            <label className="text-sm font-semibold text-slate-800">
+            <label className="text-sm font-semibold text-foreground">
               Side A
               <select
-                className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3"
+                className="mt-1.5 h-11 w-full rounded-xl border border-border px-3"
                 value={sideA}
                 onChange={(e) => setSideA(e.target.value)}
               >
@@ -143,10 +143,10 @@ export function TournamentMatchesPanel({
                 ))}
               </select>
             </label>
-            <label className="text-sm font-semibold text-slate-800">
+            <label className="text-sm font-semibold text-foreground">
               Side B
               <select
-                className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3"
+                className="mt-1.5 h-11 w-full rounded-xl border border-border px-3"
                 value={sideB}
                 onChange={(e) => setSideB(e.target.value)}
               >
@@ -172,10 +172,10 @@ export function TournamentMatchesPanel({
         ) : null}
       </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h3 className="font-semibold text-slate-900">Results board</h3>
+      <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+        <h3 className="font-semibold text-foreground">Results board</h3>
         {matches.length === 0 ? (
-          <p className="mt-3 text-sm text-slate-600">No matches yet.</p>
+          <p className="mt-3 text-sm text-muted-foreground">No matches yet.</p>
         ) : (
           <ul className="mt-3 space-y-2">
             {matches.map((m) => (
@@ -186,13 +186,13 @@ export function TournamentMatchesPanel({
                   className={`w-full rounded-xl border px-4 py-3 text-left text-sm ${
                     activeMatchId === m.id
                       ? "border-fairway bg-fairway/5"
-                      : "border-slate-200 hover:bg-slate-50"
+                      : "border-border hover:bg-muted"
                   }`}
                 >
-                  <span className="font-semibold text-slate-900">
+                  <span className="font-semibold text-foreground">
                     {m.playerAName} vs {m.playerBName}
                   </span>
-                  <span className="mt-1 block text-slate-600">
+                  <span className="mt-1 block text-muted-foreground">
                     {m.status === "completed" || m.status === "conceded"
                       ? m.resultLabel ?? "Complete"
                       : m.status}
@@ -208,13 +208,13 @@ export function TournamentMatchesPanel({
       </section>
 
       {activeMatch && holes.length > 0 ? (
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h3 className="font-semibold text-slate-900">
+        <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+          <h3 className="font-semibold text-foreground">
             Score: {activeMatch.playerAName} vs {activeMatch.playerBName}
           </h3>
           <div className="mt-4 overflow-x-auto">
             <table className="min-w-full text-left text-sm">
-              <thead className="border-b border-slate-200 text-xs uppercase text-slate-500">
+              <thead className="border-b border-border text-xs uppercase text-muted-foreground">
                 <tr>
                   <th className="px-2 py-2">Hole</th>
                   <th className="px-2 py-2">Par</th>
@@ -224,7 +224,7 @@ export function TournamentMatchesPanel({
               </thead>
               <tbody>
                 {holes.map((h) => (
-                  <tr key={h.hole_number} className="border-b border-slate-100">
+                  <tr key={h.hole_number} className="border-b border-border">
                     <td className="px-2 py-2 font-semibold">{h.hole_number}</td>
                     <td className="px-2 py-2">{h.par}</td>
                     <td className="px-2 py-2">
@@ -232,7 +232,7 @@ export function TournamentMatchesPanel({
                         type="number"
                         min={1}
                         max={20}
-                        className="h-9 w-20 rounded-lg border border-slate-200 px-2"
+                        className="h-9 w-20 rounded-lg border border-border px-2"
                         value={aScores[h.hole_number] ?? ""}
                         onChange={(e) =>
                           setAScores((prev) => ({
@@ -248,7 +248,7 @@ export function TournamentMatchesPanel({
                         type="number"
                         min={1}
                         max={20}
-                        className="h-9 w-20 rounded-lg border border-slate-200 px-2"
+                        className="h-9 w-20 rounded-lg border border-border px-2"
                         value={bScores[h.hole_number] ?? ""}
                         onChange={(e) =>
                           setBScores((prev) => ({

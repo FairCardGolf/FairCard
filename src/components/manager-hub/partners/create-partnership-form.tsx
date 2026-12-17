@@ -62,13 +62,13 @@ export function CreatePartnershipForm({
           <Link href="/dashboard/partners" className="hover:underline">
             Partners
           </Link>
-          <span className="text-slate-400"> / </span>
+          <span className="text-muted-foreground"> / </span>
           Create
         </p>
-        <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900">
+        <h1 className="mt-1 text-3xl font-bold tracking-tight text-foreground">
           Create Partners
         </h1>
-        <p className="mt-1 text-slate-600">
+        <p className="mt-1 text-muted-foreground">
           Choose golfers from this clubhouse. The partnership name is created
           automatically from last names.
         </p>
@@ -99,7 +99,7 @@ export function CreatePartnershipForm({
         <Link
           href="/dashboard/partners"
           onClick={resetForm}
-          className="inline-flex h-11 items-center rounded-xl border border-slate-200 px-5 text-sm font-semibold text-slate-700"
+          className="inline-flex h-11 items-center rounded-xl border border-border px-5 text-sm font-semibold text-muted-foreground"
         >
           Cancel
         </Link>

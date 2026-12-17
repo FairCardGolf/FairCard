@@ -40,7 +40,7 @@ export function TournamentPairingsPanel({
 
   if (rounds.length === 0) {
     return (
-      <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-sm text-slate-600">
+      <div className="rounded-2xl border border-dashed border-border bg-card p-6 text-sm text-muted-foreground">
         Add rounds to this tournament before creating pairings.
       </div>
     );
@@ -54,11 +54,11 @@ export function TournamentPairingsPanel({
         </div>
       ) : null}
 
-      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-end sm:justify-between">
-        <label className="text-sm font-semibold text-slate-800">
+      <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5 shadow-sm sm:flex-row sm:items-end sm:justify-between">
+        <label className="text-sm font-semibold text-foreground">
           Round
           <select
-            className="mt-1.5 block h-11 rounded-xl border border-slate-200 px-3"
+            className="mt-1.5 block h-11 rounded-xl border border-border px-3"
             value={roundId}
             onChange={(e) => setRoundId(e.target.value)}
           >
@@ -78,7 +78,7 @@ export function TournamentPairingsPanel({
                 generateTournamentPairingsAction(tournament.id, roundId)
               )
             }
-            className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50"
+            className="rounded-xl border border-border px-4 py-2 text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-50"
           >
             Auto-generate draft
           </button>
@@ -97,9 +97,9 @@ export function TournamentPairingsPanel({
         </div>
       </div>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-lg font-bold text-slate-900">Tee sheet</h2>
-        <p className="mt-1 text-sm text-slate-600">
+      <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+        <h2 className="text-lg font-bold text-foreground">Tee sheet</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
           Interval default {tournament.tee_interval_minutes} minutes. Override
           individual tee times below. Shotgun starts share a time with different
           starting holes.
@@ -108,20 +108,20 @@ export function TournamentPairingsPanel({
           {pairings.map((group) => (
             <li
               key={group.id}
-              className="rounded-xl border border-slate-100 px-3 py-3 text-sm"
+              className="rounded-xl border border-border px-3 py-3 text-sm"
             >
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="font-semibold text-slate-900">
+                <p className="font-semibold text-foreground">
                   Group {group.groupNumber}
                   {group.label ? ` · ${group.label}` : ""}{" "}
-                  <span className="font-normal capitalize text-slate-500">
+                  <span className="font-normal capitalize text-muted-foreground">
                     ({group.status})
                   </span>
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
                   <input
                     type="time"
-                    className="h-9 rounded-lg border border-slate-200 px-2"
+                    className="h-9 rounded-lg border border-border px-2"
                     value={group.teeTime ?? ""}
                     disabled={pending}
                     onChange={(e) =>
@@ -135,19 +135,19 @@ export function TournamentPairingsPanel({
                       )
                     }
                   />
-                  <span className="text-slate-500">
+                  <span className="text-muted-foreground">
                     Hole {group.startingHole ?? "—"}
                   </span>
                 </div>
               </div>
-              <p className="mt-2 text-slate-600">
+              <p className="mt-2 text-muted-foreground">
                 {group.golferIds.length} golfer
                 {group.golferIds.length === 1 ? "" : "s"} assigned
               </p>
             </li>
           ))}
           {pairings.length === 0 ? (
-            <li className="text-sm text-slate-500">
+            <li className="text-sm text-muted-foreground">
               No pairings for this round yet.
             </li>
           ) : null}

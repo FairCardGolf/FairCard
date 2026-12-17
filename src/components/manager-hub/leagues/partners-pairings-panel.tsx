@@ -100,45 +100,45 @@ export function PartnersPairingsPanel({
   }
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <h2 className="text-lg font-bold text-slate-900">
+    <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+      <h2 className="text-lg font-bold text-foreground">
         Clubhouse partnerships
       </h2>
-      <p className="mt-1 text-sm text-slate-600">
+      <p className="mt-1 text-sm text-muted-foreground">
         Select partnerships to keep together when generating tee times. Conflicts
         and group-size issues must be resolved before confirming.
       </p>
 
       <label className="relative mt-4 block">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search partnerships or golfers"
-          className="h-11 w-full rounded-xl border border-slate-200 pl-10 pr-3 text-sm outline-none focus:border-fairway"
+          className="h-11 w-full rounded-xl border border-border pl-10 pr-3 text-sm outline-none focus:border-fairway"
         />
       </label>
 
       <ul className="mt-3 max-h-56 space-y-1 overflow-y-auto">
         {filtered.length === 0 ? (
-          <li className="py-6 text-center text-sm text-slate-500">
+          <li className="py-6 text-center text-sm text-muted-foreground">
             No active partnerships available. Create them under Partners.
           </li>
         ) : (
           filtered.map((p) => (
             <li key={p.id}>
-              <label className="flex cursor-pointer items-start gap-3 rounded-xl px-2 py-2.5 hover:bg-slate-50">
+              <label className="flex cursor-pointer items-start gap-3 rounded-xl px-2 py-2.5 hover:bg-muted">
                 <input
                   type="checkbox"
-                  className="mt-0.5 h-5 w-5 rounded border-slate-300 text-fairway"
+                  className="mt-0.5 h-5 w-5 rounded border-border text-fairway"
                   checked={selected.includes(p.id)}
                   onChange={() => toggle(p.id)}
                 />
                 <span>
-                  <span className="block text-sm font-semibold text-slate-900">
+                  <span className="block text-sm font-semibold text-foreground">
                     {p.name}
                   </span>
-                  <span className="block text-xs text-slate-500">
+                  <span className="block text-xs text-muted-foreground">
                     {p.golfers.length} golfers ·{" "}
                     {p.golfers
                       .map((g) => `${g.first_name} ${g.last_name}`)
@@ -158,7 +158,7 @@ export function PartnersPairingsPanel({
       ) : null}
 
       {preview ? (
-        <div className="mt-3 space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm">
+        <div className="mt-3 space-y-2 rounded-xl border border-border bg-muted p-3 text-sm">
           {preview.conflicts.length > 0 ? (
             <div>
               <p className="font-semibold text-rose-800">Conflicts</p>
@@ -186,8 +186,8 @@ export function PartnersPairingsPanel({
           ) : null}
           {preview.ok ? (
             <div>
-              <p className="font-semibold text-slate-800">Preview groups</p>
-              <ul className="mt-1 space-y-1 text-slate-700">
+              <p className="font-semibold text-foreground">Preview groups</p>
+              <ul className="mt-1 space-y-1 text-muted-foreground">
                 {preview.groups.map((g) => (
                   <li key={g.partnershipId || g.golferIds.join("-")}>
                     <span className="font-medium">
@@ -197,7 +197,7 @@ export function PartnersPairingsPanel({
                   </li>
                 ))}
               </ul>
-              <p className="mt-2 text-xs text-slate-500">
+              <p className="mt-2 text-xs text-muted-foreground">
                 {preview.unassignedGolferIds.length} enrolled golfers remain for
                 individual groups.
               </p>
@@ -211,7 +211,7 @@ export function PartnersPairingsPanel({
           type="button"
           disabled={pending}
           onClick={runSaveAndPreview}
-          className="inline-flex h-10 items-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-800 disabled:opacity-50"
+          className="inline-flex h-10 items-center rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground disabled:opacity-50"
         >
           Preview partner groups
         </button>

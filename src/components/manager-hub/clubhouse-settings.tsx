@@ -41,6 +41,7 @@ import {
 } from "@/lib/settings/types";
 import type { ClubhouseActivityItem } from "@/lib/clubhouse/types";
 import type { ManagerLegalStatusView } from "@/lib/legal/types";
+import { AppearanceSettingsPanel } from "@/components/manager-hub/theme/appearance-toggle";
 
 const TABS = [
   { id: "clubhouse", label: "Clubhouse" },
@@ -49,6 +50,7 @@ const TABS = [
   { id: "defaults", label: "Defaults" },
   { id: "staff", label: "Staff" },
   { id: "account", label: "My Account" },
+  { id: "appearance", label: "Appearance" },
   { id: "notifications", label: "Notifications" },
   { id: "security", label: "Security" },
   { id: "legal", label: "Legal" },
@@ -162,16 +164,16 @@ export function ClubhouseSettings({
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight text-slate-900">
+        <h1 className="text-3xl font-bold tracking-tight text-foreground">
           Settings
         </h1>
-        <p className="mt-1 text-slate-600">
+        <p className="mt-1 text-muted-foreground">
           Clubhouse management for {profile.name}. Manager Hub access stays free
           for authorized staff.
         </p>
       </div>
 
-      <div className="overflow-x-auto border-b border-slate-200">
+      <div className="overflow-x-auto border-b border-border">
         <nav className="flex min-w-max gap-1" aria-label="Settings sections">
           {TABS.map((item) => (
             <button
@@ -181,7 +183,7 @@ export function ClubhouseSettings({
               className={
                 tab === item.id
                   ? "border-b-2 border-fairway px-4 py-3 text-sm font-semibold text-fairway-dark"
-                  : "border-b-2 border-transparent px-4 py-3 text-sm font-medium text-slate-500 hover:text-slate-800"
+                  : "border-b-2 border-transparent px-4 py-3 text-sm font-medium text-muted-foreground hover:text-foreground"
               }
             >
               {item.label}
@@ -191,12 +193,12 @@ export function ClubhouseSettings({
       </div>
 
       {message ? (
-        <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+        <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-800/50 dark:bg-emerald-950/40 dark:text-emerald-300">
           {message}
         </p>
       ) : null}
       {error ? (
-        <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+        <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-800/50 dark:bg-rose-950/40 dark:text-rose-300">
           {error}
         </p>
       ) : null}
@@ -279,6 +281,8 @@ export function ClubhouseSettings({
         />
       ) : null}
 
+      {tab === "appearance" ? <AppearanceSettingsPanel /> : null}
+
       {tab === "notifications" ? (
         <NotificationsSection
           initial={notifications}
@@ -309,9 +313,9 @@ function Card({
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <h2 className="text-lg font-bold text-slate-900">{title}</h2>
-      {body ? <p className="mt-1 text-sm text-slate-600">{body}</p> : null}
+    <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+      <h2 className="text-lg font-bold text-foreground">{title}</h2>
+      {body ? <p className="mt-1 text-sm text-muted-foreground">{body}</p> : null}
       <div className="mt-4">{children}</div>
     </section>
   );
@@ -369,10 +373,10 @@ function ClubhouseInfoSection({
             ["website", "Website"],
           ] as const
         ).map(([key, label]) => (
-          <label key={key} className="text-sm font-semibold text-slate-800">
+          <label key={key} className="text-sm font-semibold text-foreground">
             {label}
             <input
-              className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3 font-medium"
+              className="mt-1.5 h-11 w-full rounded-xl border border-border px-3 font-medium"
               value={form[key]}
               onChange={(e) =>
                 setForm((prev) => ({ ...prev, [key]: e.target.value }))
@@ -380,10 +384,10 @@ function ClubhouseInfoSection({
             />
           </label>
         ))}
-        <label className="text-sm font-semibold text-slate-800">
+        <label className="text-sm font-semibold text-foreground">
           Time zone
           <select
-            className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3"
+            className="mt-1.5 h-11 w-full rounded-xl border border-border px-3"
             value={form.timezone}
             onChange={(e) =>
               setForm((prev) => ({ ...prev, timezone: e.target.value }))
@@ -397,7 +401,7 @@ function ClubhouseInfoSection({
           </select>
         </label>
       </div>
-      <p className="mt-3 text-xs text-slate-500">
+      <p className="mt-3 text-xs text-muted-foreground">
         Permanent join code:{" "}
         <span className="font-mono font-semibold">
           {profile.join_code ?? "Not issued yet"}
@@ -449,11 +453,11 @@ function JoinCodeSection({
             size="lg"
             label="Clubhouse join code"
           />
-          <p className="mt-3 text-sm text-slate-600">
+          <p className="mt-3 text-sm text-muted-foreground">
             {profile.member_count} golfer
             {profile.member_count === 1 ? "" : "s"} have joined this clubhouse.
           </p>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-muted-foreground">
             Issued{" "}
             {profile.join_code_issued_at
               ? new Date(profile.join_code_issued_at).toLocaleString()
@@ -467,17 +471,17 @@ function JoinCodeSection({
             <img
               src={qr}
               alt={`QR code for ${profile.join_code}`}
-              className="h-40 w-40 rounded-xl border border-slate-200 bg-white p-2"
+              className="h-40 w-40 rounded-xl border border-border bg-card p-2"
             />
             <div>
-              <p className="font-mono text-3xl font-bold tracking-widest text-slate-900">
+              <p className="font-mono text-3xl font-bold tracking-widest text-foreground">
                 {profile.join_code}
               </p>
-              <p className="mt-2 text-sm text-slate-600">{profile.name}</p>
+              <p className="mt-2 text-sm text-muted-foreground">{profile.name}</p>
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="mt-4 inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800"
+                className="mt-4 inline-flex h-10 items-center gap-2 rounded-xl border border-border bg-card px-3 text-sm font-semibold text-foreground"
               >
                 <Printer className="h-4 w-4" />
                 Print join sheet
@@ -495,11 +499,11 @@ function JoinCodeSection({
       body="Choose a three-letter prefix (suggested from your clubhouse name). FairCard appends four random digits and locks the code forever."
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-        <label className="text-sm font-semibold text-slate-800">
+        <label className="text-sm font-semibold text-foreground">
           Three-letter prefix
           <input
             maxLength={3}
-            className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3 font-mono text-lg tracking-widest"
+            className="mt-1.5 h-11 w-full rounded-xl border border-border px-3 font-mono text-lg tracking-widest"
             value={prefix}
             onChange={(e) =>
               setPrefix(
@@ -510,7 +514,7 @@ function JoinCodeSection({
         </label>
         <button
           type="button"
-          className="h-11 rounded-xl border border-slate-200 px-4 text-sm font-semibold"
+          className="h-11 rounded-xl border border-border px-4 text-sm font-semibold"
           onClick={() => setPrefix(suggestedPrefix)}
         >
           Use suggestion ({suggestedPrefix})
@@ -524,7 +528,7 @@ function JoinCodeSection({
           Issue permanent code
         </button>
       </div>
-      <p className="mt-3 text-xs text-slate-500">
+      <p className="mt-3 text-xs text-muted-foreground">
         Example format: ACC4827. Duplicate codes automatically retry.
       </p>
     </Card>
@@ -624,18 +628,18 @@ function CourseConfigSection({
           body="Spreadsheet-style scorecard for pars, stroke indexes, and yardages. Historical snapshots are saved when you update. Tee boxes and ratings are managed in this same Course section."
         >
           <div className="grid gap-3 sm:grid-cols-3">
-            <label className="text-sm font-semibold text-slate-800">
+            <label className="text-sm font-semibold text-foreground">
               Layout name
               <input
-                className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3"
+                className="mt-1.5 h-11 w-full rounded-xl border border-border px-3"
                 value={layoutName}
                 onChange={(e) => setLayoutName(e.target.value)}
               />
             </label>
-            <label className="text-sm font-semibold text-slate-800">
+            <label className="text-sm font-semibold text-foreground">
               Holes
               <select
-                className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3"
+                className="mt-1.5 h-11 w-full rounded-xl border border-border px-3"
                 value={holesCount}
                 onChange={(e) =>
                   syncHoleCount(Number(e.target.value) as 9 | 18)
@@ -645,7 +649,7 @@ function CourseConfigSection({
                 <option value={18}>18 holes</option>
               </select>
             </label>
-            <div className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-sm text-slate-700">
+            <div className="rounded-xl border border-border bg-muted px-3 py-2 text-sm text-muted-foreground">
               <p>Front par {totals.frontPar}</p>
               <p>Back par {totals.backPar}</p>
               <p className="font-semibold">Total par {totals.totalPar}</p>
@@ -654,7 +658,7 @@ function CourseConfigSection({
 
           <div className="mt-4 overflow-x-auto">
             <table className="min-w-full text-left text-sm">
-              <thead className="border-b border-slate-200 text-xs uppercase text-slate-500">
+              <thead className="border-b border-border text-xs uppercase text-muted-foreground">
                 <tr>
                   <th className="px-2 py-2">Hole</th>
                   <th className="px-2 py-2">Name</th>
@@ -669,13 +673,13 @@ function CourseConfigSection({
               </thead>
               <tbody>
                 {holes.map((hole, idx) => (
-                  <tr key={hole.hole_number} className="border-b border-slate-100">
+                  <tr key={hole.hole_number} className="border-b border-border">
                     <td className="px-2 py-2 font-semibold">
                       {hole.hole_number}
                     </td>
                     <td className="px-2 py-2">
                       <input
-                        className="h-9 w-28 rounded-lg border border-slate-200 px-2"
+                        className="h-9 w-28 rounded-lg border border-border px-2"
                         value={hole.name}
                         onChange={(e) =>
                           setHoles((prev) =>
@@ -691,7 +695,7 @@ function CourseConfigSection({
                         type="number"
                         min={3}
                         max={6}
-                        className="h-9 w-16 rounded-lg border border-slate-200 px-2"
+                        className="h-9 w-16 rounded-lg border border-border px-2"
                         value={hole.par}
                         onChange={(e) =>
                           setHoles((prev) =>
@@ -709,7 +713,7 @@ function CourseConfigSection({
                         type="number"
                         min={1}
                         max={holesCount}
-                        className="h-9 w-16 rounded-lg border border-slate-200 px-2"
+                        className="h-9 w-16 rounded-lg border border-border px-2"
                         value={hole.stroke_index}
                         onChange={(e) =>
                           setHoles((prev) =>
@@ -733,7 +737,7 @@ function CourseConfigSection({
                             type="number"
                             min={1}
                             max={999}
-                            className="h-9 w-20 rounded-lg border border-slate-200 px-2"
+                            className="h-9 w-20 rounded-lg border border-border px-2"
                             value={hole.yardages[key] ?? ""}
                             onChange={(e) =>
                               setHoles((prev) =>
@@ -758,7 +762,7 @@ function CourseConfigSection({
                     })}
                   </tr>
                 ))}
-                <tr className="bg-slate-50 font-semibold">
+                <tr className="bg-muted font-semibold">
                   <td className="px-2 py-2" colSpan={4}>
                     Totals
                   </td>
@@ -787,13 +791,13 @@ function CourseConfigSection({
               return (
                 <div
                   key={key}
-                  className="rounded-xl border border-slate-200 p-4"
+                  className="rounded-xl border border-border p-4"
                 >
                   <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
-                    <label className="text-xs font-semibold uppercase text-slate-500">
+                    <label className="text-xs font-semibold uppercase text-muted-foreground">
                       Tee name
                       <input
-                        className="mt-1 h-10 w-full rounded-lg border border-slate-200 px-2 text-sm"
+                        className="mt-1 h-10 w-full rounded-lg border border-border px-2 text-sm"
                         value={tee.name}
                         onChange={(e) => {
                           const nextName = e.target.value;
@@ -805,11 +809,11 @@ function CourseConfigSection({
                         }}
                       />
                     </label>
-                    <label className="text-xs font-semibold uppercase text-slate-500">
+                    <label className="text-xs font-semibold uppercase text-muted-foreground">
                       Color
                       <input
                         type="color"
-                        className="mt-1 h-10 w-full rounded-lg border border-slate-200"
+                        className="mt-1 h-10 w-full rounded-lg border border-border"
                         value={tee.color}
                         onChange={(e) =>
                           setTees((prev) =>
@@ -832,13 +836,13 @@ function CourseConfigSection({
                     ).map(([field, label]) => (
                       <label
                         key={field}
-                        className="text-xs font-semibold uppercase text-slate-500"
+                        className="text-xs font-semibold uppercase text-muted-foreground"
                       >
                         {label}
                         <input
                           type="number"
                           step={field.includes("slope") ? 1 : 0.1}
-                          className="mt-1 h-10 w-full rounded-lg border border-slate-200 px-2 text-sm"
+                          className="mt-1 h-10 w-full rounded-lg border border-border px-2 text-sm"
                           value={tee[field] ?? ""}
                           onChange={(e) =>
                             setTees((prev) =>
@@ -858,7 +862,7 @@ function CourseConfigSection({
                       </label>
                     ))}
                   </div>
-                  <p className="mt-2 text-xs text-slate-500">
+                  <p className="mt-2 text-xs text-muted-foreground">
                     Total yardage: {totals.teeYardages[key]?.total ?? 0}
                   </p>
                 </div>
@@ -867,7 +871,7 @@ function CourseConfigSection({
             <button
               type="button"
               onClick={addTee}
-              className="inline-flex h-10 items-center rounded-xl border border-slate-200 px-3 text-sm font-semibold"
+              className="inline-flex h-10 items-center rounded-xl border border-border px-3 text-sm font-semibold"
             >
               Add tee box
             </button>
@@ -911,13 +915,13 @@ function DefaultsSection({
       body="These defaults apply only to newly created competitions. Existing leagues and tournaments are not changed."
     >
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <label className="text-sm font-semibold text-slate-800">
+        <label className="text-sm font-semibold text-foreground">
           Tee interval (minutes)
           <input
             type="number"
             min={1}
             max={30}
-            className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3"
+            className="mt-1.5 h-11 w-full rounded-xl border border-border px-3"
             value={form.tee_interval_minutes}
             onChange={(e) =>
               setForm((p) => ({
@@ -927,13 +931,13 @@ function DefaultsSection({
             }
           />
         </label>
-        <label className="text-sm font-semibold text-slate-800">
+        <label className="text-sm font-semibold text-foreground">
           Group size
           <input
             type="number"
             min={1}
             max={5}
-            className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3"
+            className="mt-1.5 h-11 w-full rounded-xl border border-border px-3"
             value={form.default_group_size}
             onChange={(e) =>
               setForm((p) => ({
@@ -943,21 +947,21 @@ function DefaultsSection({
             }
           />
         </label>
-        <label className="text-sm font-semibold text-slate-800">
+        <label className="text-sm font-semibold text-foreground">
           Default start time
           <input
             type="time"
-            className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3"
+            className="mt-1.5 h-11 w-full rounded-xl border border-border px-3"
             value={form.default_start_time}
             onChange={(e) =>
               setForm((p) => ({ ...p, default_start_time: e.target.value }))
             }
           />
         </label>
-        <label className="text-sm font-semibold text-slate-800">
+        <label className="text-sm font-semibold text-foreground">
           Default holes
           <select
-            className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3"
+            className="mt-1.5 h-11 w-full rounded-xl border border-border px-3"
             value={form.default_holes}
             onChange={(e) =>
               setForm((p) => ({
@@ -970,10 +974,10 @@ function DefaultsSection({
             <option value={18}>18</option>
           </select>
         </label>
-        <label className="text-sm font-semibold text-slate-800">
+        <label className="text-sm font-semibold text-foreground">
           Start style
           <select
-            className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3"
+            className="mt-1.5 h-11 w-full rounded-xl border border-border px-3"
             value={form.start_style}
             onChange={(e) =>
               setForm((p) => ({
@@ -986,10 +990,10 @@ function DefaultsSection({
             <option value="shotgun">Shotgun</option>
           </select>
         </label>
-        <label className="text-sm font-semibold text-slate-800">
+        <label className="text-sm font-semibold text-foreground">
           Pairings
           <select
-            className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3"
+            className="mt-1.5 h-11 w-full rounded-xl border border-border px-3"
             value={form.pairing_mode}
             onChange={(e) =>
               setForm((p) => ({
@@ -1003,10 +1007,10 @@ function DefaultsSection({
             <option value="automatic">Automatic</option>
           </select>
         </label>
-        <label className="text-sm font-semibold text-slate-800">
+        <label className="text-sm font-semibold text-foreground">
           Scoring basis
           <select
-            className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3"
+            className="mt-1.5 h-11 w-full rounded-xl border border-border px-3"
             value={form.scoring_basis}
             onChange={(e) =>
               setForm((p) => ({
@@ -1021,13 +1025,13 @@ function DefaultsSection({
             <option value="combined">Combined</option>
           </select>
         </label>
-        <label className="text-sm font-semibold text-slate-800">
+        <label className="text-sm font-semibold text-foreground">
           Handicap allowance %
           <input
             type="number"
             min={0}
             max={100}
-            className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3"
+            className="mt-1.5 h-11 w-full rounded-xl border border-border px-3"
             value={form.handicap_allowance_pct}
             onChange={(e) =>
               setForm((p) => ({
@@ -1037,10 +1041,10 @@ function DefaultsSection({
             }
           />
         </label>
-        <label className="text-sm font-semibold text-slate-800">
+        <label className="text-sm font-semibold text-foreground">
           Default tee box
           <select
-            className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3"
+            className="mt-1.5 h-11 w-full rounded-xl border border-border px-3"
             value={form.default_tee_id ?? ""}
             onChange={(e) =>
               setForm((p) => ({
@@ -1098,23 +1102,23 @@ function StaffSection({
         body="All authorized clubhouse staff receive free Manager Hub access. Backend permission checks prevent privilege escalation. Email invitations are paused until the accept flow ships — teammates should create their own Manager Hub account first."
       >
         {!canManage ? (
-          <p className="text-sm text-slate-600">
+          <p className="text-sm text-muted-foreground">
             Only the clubhouse owner can invite or change staff permissions.
           </p>
         ) : (
           <div className="grid gap-3 sm:grid-cols-3">
-            <label className="text-sm font-semibold text-slate-800 sm:col-span-1">
+            <label className="text-sm font-semibold text-foreground sm:col-span-1">
               Email
               <input
-                className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3"
+                className="mt-1.5 h-11 w-full rounded-xl border border-border px-3"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
             </label>
-            <label className="text-sm font-semibold text-slate-800">
+            <label className="text-sm font-semibold text-foreground">
               Role
               <select
-                className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3"
+                className="mt-1.5 h-11 w-full rounded-xl border border-border px-3"
                 value={role}
                 onChange={(e) => setRole(e.target.value as StaffRole)}
               >
@@ -1144,25 +1148,25 @@ function StaffSection({
       </Card>
 
       <Card title="Active staff">
-        <ul className="divide-y divide-slate-100">
+        <ul className="divide-y divide-border">
           {staff.map((m) => (
             <li
               key={m.id}
               className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"
             >
               <div>
-                <p className="font-semibold text-slate-900">
+                <p className="font-semibold text-foreground">
                   {m.firstName || m.lastName
                     ? `${m.firstName} ${m.lastName}`.trim()
                     : m.email}
                 </p>
-                <p className="text-sm text-slate-600">{m.email}</p>
+                <p className="text-sm text-muted-foreground">{m.email}</p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {canManage && m.role !== "owner" ? (
                   <>
                     <select
-                      className="h-10 rounded-lg border border-slate-200 px-2 text-sm"
+                      className="h-10 rounded-lg border border-border px-2 text-sm"
                       value={m.role === "manager" ? "course_manager" : m.role}
                       onChange={(e) =>
                         onUpdateRole(m.id, e.target.value as StaffRole)
@@ -1186,7 +1190,7 @@ function StaffSection({
                     </button>
                   </>
                 ) : (
-                  <span className="text-sm font-medium text-slate-700">
+                  <span className="text-sm font-medium text-muted-foreground">
                     {m.role === "owner"
                       ? "Clubhouse Owner"
                       : STAFF_ROLE_LABELS[
@@ -1204,11 +1208,11 @@ function StaffSection({
 
       <Card title="Pending invitations">
         {invitations.length === 0 ? (
-          <p className="text-sm text-slate-600">No pending invitations.</p>
+          <p className="text-sm text-muted-foreground">No pending invitations.</p>
         ) : (
           <ul className="space-y-2 text-sm">
             {invitations.map((i) => (
-              <li key={i.id} className="rounded-lg border border-slate-100 px-3 py-2">
+              <li key={i.id} className="rounded-lg border border-border px-3 py-2">
                 {i.email} · {STAFF_ROLE_LABELS[i.role]} · expires{" "}
                 {new Date(i.expiresAt).toLocaleDateString()}
               </li>
@@ -1260,32 +1264,32 @@ function AccountSection({
         body="Your permanent manager ID stays linked to this clubhouse when you change email or password."
       >
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="text-sm font-semibold text-slate-800">
+          <label className="text-sm font-semibold text-foreground">
             First name
             <input
-              className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3"
+              className="mt-1.5 h-11 w-full rounded-xl border border-border px-3"
               value={firstName}
               onChange={(e) => setFirstName(e.target.value)}
             />
           </label>
-          <label className="text-sm font-semibold text-slate-800">
+          <label className="text-sm font-semibold text-foreground">
             Last name
             <input
-              className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3"
+              className="mt-1.5 h-11 w-full rounded-xl border border-border px-3"
               value={lastName}
               onChange={(e) => setLastName(e.target.value)}
             />
           </label>
-          <label className="text-sm font-semibold text-slate-800 sm:col-span-2">
+          <label className="text-sm font-semibold text-foreground sm:col-span-2">
             Profile picture URL
             <input
-              className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3"
+              className="mt-1.5 h-11 w-full rounded-xl border border-border px-3"
               value={photo}
               onChange={(e) => setPhoto(e.target.value)}
             />
           </label>
         </div>
-        <p className="mt-2 text-xs text-slate-500">
+        <p className="mt-2 text-xs text-muted-foreground">
           Current email {account.email}
           {account.pendingEmail
             ? ` · Pending verification: ${account.pendingEmail}`
@@ -1310,14 +1314,14 @@ function AccountSection({
       <Card title="Change email">
         <div className="grid gap-3 sm:grid-cols-2">
           <input
-            className="h-11 rounded-xl border border-slate-200 px-3"
+            className="h-11 rounded-xl border border-border px-3"
             placeholder="New email"
             value={newEmail}
             onChange={(e) => setNewEmail(e.target.value)}
           />
           <input
             type="password"
-            className="h-11 rounded-xl border border-slate-200 px-3"
+            className="h-11 rounded-xl border border-border px-3"
             placeholder="Current password"
             value={emailPassword}
             onChange={(e) => setEmailPassword(e.target.value)}
@@ -1327,17 +1331,17 @@ function AccountSection({
           type="button"
           disabled={pending}
           onClick={() => onRequestEmail(newEmail, emailPassword)}
-          className="mt-3 inline-flex h-10 items-center rounded-xl border border-slate-200 px-3 text-sm font-semibold"
+          className="mt-3 inline-flex h-10 items-center rounded-xl border border-border px-3 text-sm font-semibold"
         >
           Request email change
         </button>
-        <p className="mt-3 text-xs text-slate-500">
+        <p className="mt-3 text-xs text-muted-foreground">
           We email a one-click confirmation link to the new address. You can also
           paste the token from that email below if needed.
         </p>
         <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]">
           <input
-            className="h-11 rounded-xl border border-slate-200 px-3"
+            className="h-11 rounded-xl border border-border px-3"
             placeholder="Verification token from email"
             value={verifyToken}
             onChange={(e) => setVerifyToken(e.target.value)}
@@ -1346,7 +1350,7 @@ function AccountSection({
             type="button"
             disabled={pending || !verifyToken}
             onClick={() => onConfirmEmail(verifyToken)}
-            className="h-11 rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white disabled:opacity-50"
+            className="h-11 rounded-xl bg-foreground px-4 text-sm font-semibold text-background disabled:opacity-50"
           >
             Confirm email
           </button>
@@ -1361,7 +1365,7 @@ function AccountSection({
           <input
             type="password"
             autoComplete="current-password"
-            className="h-11 rounded-xl border border-slate-200 px-3"
+            className="h-11 rounded-xl border border-border px-3"
             placeholder="Current password"
             value={currentPassword}
             onChange={(e) => setCurrentPassword(e.target.value)}
@@ -1369,7 +1373,7 @@ function AccountSection({
           <input
             type="password"
             autoComplete="new-password"
-            className="h-11 rounded-xl border border-slate-200 px-3"
+            className="h-11 rounded-xl border border-border px-3"
             placeholder="New password"
             value={nextPassword}
             onChange={(e) => setNextPassword(e.target.value)}
@@ -1377,7 +1381,7 @@ function AccountSection({
           <input
             type="password"
             autoComplete="new-password"
-            className="h-11 rounded-xl border border-slate-200 px-3"
+            className="h-11 rounded-xl border border-border px-3"
             placeholder="Confirm new password"
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
@@ -1389,7 +1393,7 @@ function AccountSection({
           onClick={() =>
             onChangePassword(currentPassword, nextPassword, confirmPassword)
           }
-          className="mt-3 inline-flex h-10 items-center rounded-xl bg-slate-900 px-3 text-sm font-semibold text-white disabled:opacity-50"
+          className="mt-3 inline-flex h-10 items-center rounded-xl bg-foreground px-3 text-sm font-semibold text-background disabled:opacity-50"
         >
           Update password
         </button>
@@ -1438,7 +1442,7 @@ function NotificationsSection({
           const disabled = key === "email_enabled" && !emailDeliveryReady;
           return (
             <li key={key} className="flex items-center justify-between gap-3">
-              <span className="text-sm text-slate-800">{label}</span>
+              <span className="text-sm text-foreground">{label}</span>
               <input
                 type="checkbox"
                 checked={Boolean(form[key])}
@@ -1470,14 +1474,14 @@ function SecuritySection({ activity }: { activity: ClubhouseActivityItem[] }) {
       body="Important clubhouse actions are recorded with the authorized user and timestamp. Passwords and secrets are never shown."
     >
       {activity.length === 0 ? (
-        <p className="text-sm text-slate-600">No activity recorded yet.</p>
+        <p className="text-sm text-muted-foreground">No activity recorded yet.</p>
       ) : (
-        <ul className="divide-y divide-slate-100">
+        <ul className="divide-y divide-border">
           {activity.map((item) => (
             <li key={item.id} className="py-3">
-              <p className="font-semibold text-slate-900">{item.title}</p>
-              <p className="text-sm text-slate-600">{item.summary}</p>
-              <p className="mt-1 text-xs text-slate-400">
+              <p className="font-semibold text-foreground">{item.title}</p>
+              <p className="text-sm text-muted-foreground">{item.summary}</p>
+              <p className="mt-1 text-xs text-muted-foreground">
                 {new Date(item.createdAt).toLocaleString()} · {item.activityType}
               </p>
             </li>
@@ -1501,12 +1505,12 @@ function LegalSection({ status }: { status: ManagerLegalStatusView }) {
         body="Public drafts are available for review. Manager Hub acceptance is required only after FairCard activates Terms."
       >
         <ul className="space-y-3 text-sm">
-          <li className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 px-4 py-3">
+          <li className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border px-4 py-3">
             <div>
-              <p className="font-semibold text-slate-900">
+              <p className="font-semibold text-foreground">
                 Terms and Conditions
               </p>
-              <p className="text-slate-600">
+              <p className="text-muted-foreground">
                 Version {termsVersion}
                 {status.termsStatus === "draft"
                   ? " · draft (not binding)"
@@ -1524,10 +1528,10 @@ function LegalSection({ status }: { status: ManagerLegalStatusView }) {
               View Terms
             </a>
           </li>
-          <li className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 px-4 py-3">
+          <li className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border px-4 py-3">
             <div>
-              <p className="font-semibold text-slate-900">Privacy Policy</p>
-              <p className="text-slate-600">
+              <p className="font-semibold text-foreground">Privacy Policy</p>
+              <p className="text-muted-foreground">
                 Version {privacyVersion}
                 {status.privacyStatus === "draft"
                   ? " · draft (not binding)"
@@ -1556,14 +1560,14 @@ function LegalSection({ status }: { status: ManagerLegalStatusView }) {
           status.termsAccepted ? (
             <dl className="grid gap-3 text-sm sm:grid-cols-2">
               <div>
-                <dt className="font-semibold text-slate-800">
+                <dt className="font-semibold text-foreground">
                   Accepted Terms version
                 </dt>
-                <dd className="text-slate-700">{status.activeTermsVersion}</dd>
+                <dd className="text-muted-foreground">{status.activeTermsVersion}</dd>
               </div>
               <div>
-                <dt className="font-semibold text-slate-800">Accepted at (UTC)</dt>
-                <dd className="text-slate-700">
+                <dt className="font-semibold text-foreground">Accepted at (UTC)</dt>
+                <dd className="text-muted-foreground">
                   {status.termsAcceptedAt
                     ? new Date(status.termsAcceptedAt).toISOString()
                     : "Recorded"}
@@ -1578,7 +1582,7 @@ function LegalSection({ status }: { status: ManagerLegalStatusView }) {
             </p>
           )
         ) : (
-          <p className="text-sm text-slate-600">
+          <p className="text-sm text-muted-foreground">
             No active Terms version yet. Drafts are for owner review and do not
             block Hub access until activated.
           </p>
@@ -1589,7 +1593,7 @@ function LegalSection({ status }: { status: ManagerLegalStatusView }) {
         title="Contact and privacy requests"
         body="Questions about Terms, Privacy, data access, correction, or account deletion."
       >
-        <p className="text-sm text-slate-700">
+        <p className="text-sm text-muted-foreground">
           Email{" "}
           <a
             href="mailto:admin@faircardgolf.com"

@@ -135,31 +135,31 @@ export function HandicapsPage({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-sm font-medium text-fairway">Manager Hub</p>
-          <h1 className="mt-1 flex items-center gap-2 text-3xl font-bold tracking-tight text-slate-900">
+          <h1 className="mt-1 flex items-center gap-2 text-3xl font-bold tracking-tight text-foreground">
             <Calculator className="h-7 w-7 text-fairway" />
             Handicaps
           </h1>
-          <p className="mt-1 text-slate-600">
+          <p className="mt-1 text-muted-foreground">
             Central FairCard Handicap management for {clubhouseName}.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <a
             href="/api/handicaps/export?format=pdf"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-sm font-semibold text-foreground hover:bg-muted"
           >
             <Download className="h-4 w-4" />
             Export PDF
           </a>
           <a
             href="/api/handicaps/export?format=csv"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-sm font-semibold text-foreground hover:bg-muted"
           >
             Export CSV
           </a>
           <a
             href="/api/handicaps/export?format=csv&guests=1"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-sm font-semibold text-foreground hover:bg-muted"
           >
             Guest CSV
           </a>
@@ -167,7 +167,7 @@ export function HandicapsPage({
       </div>
 
       {message ? (
-        <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-800">
+        <div className="rounded-xl border border-border bg-muted px-4 py-3 text-sm text-foreground">
           {message}
         </div>
       ) : null}
@@ -193,7 +193,7 @@ export function HandicapsPage({
         />
       </div>
 
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-2">
+      <div className="flex flex-wrap gap-2 border-b border-border pb-2">
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -202,7 +202,7 @@ export function HandicapsPage({
             className={
               tab === t.id
                 ? "rounded-lg bg-fairway px-3 py-1.5 text-sm font-semibold text-white"
-                : "rounded-lg px-3 py-1.5 text-sm font-semibold text-slate-600 hover:bg-slate-100"
+                : "rounded-lg px-3 py-1.5 text-sm font-semibold text-muted-foreground hover:bg-muted"
             }
           >
             {t.label}
@@ -214,16 +214,16 @@ export function HandicapsPage({
         <div className="space-y-4">
           <div className="flex flex-wrap gap-2">
             <label className="relative flex-1 min-w-[200px]">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search golfers…"
-                className="h-10 w-full rounded-xl border border-slate-200 pl-9 pr-3 text-sm"
+                className="h-10 w-full rounded-xl border border-border pl-9 pr-3 text-sm"
               />
             </label>
             <select
-              className="h-10 rounded-xl border border-slate-200 px-3 text-sm"
+              className="h-10 rounded-xl border border-border px-3 text-sm"
               value={sort}
               onChange={(e) => setSort(e.target.value as typeof sort)}
             >
@@ -235,9 +235,9 @@ export function HandicapsPage({
             </select>
           </div>
 
-          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+          <div className="overflow-x-auto rounded-2xl border border-border bg-card">
             <table className="min-w-full text-left text-sm">
-              <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+              <thead className="bg-muted text-xs uppercase text-muted-foreground">
                 <tr>
                   <th className="px-3 py-2">Golfer</th>
                   <th className="px-3 py-2">Current</th>
@@ -252,7 +252,7 @@ export function HandicapsPage({
               <tbody>
                 {filtered.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="px-3 py-8 text-center text-slate-500">
+                    <td colSpan={8} className="px-3 py-8 text-center text-muted-foreground">
                       No registered golfers match this search.
                     </td>
                   </tr>
@@ -260,13 +260,13 @@ export function HandicapsPage({
                   filtered.map((g) => (
                     <tr
                       key={g.golferId}
-                      className="cursor-pointer border-t border-slate-100 hover:bg-slate-50"
+                      className="cursor-pointer border-t border-border hover:bg-muted"
                       onClick={() => {
                         setSelectedId(g.golferId);
                         setAdjustOpen(false);
                       }}
                     >
-                      <td className="px-3 py-2 font-medium text-slate-900">
+                      <td className="px-3 py-2 font-medium text-foreground">
                         {g.lastName}, {g.firstName}
                       </td>
                       <td className="px-3 py-2">
@@ -274,7 +274,7 @@ export function HandicapsPage({
                           ? "—"
                           : formatHandicap(g.currentHandicap)}
                       </td>
-                      <td className="px-3 py-2 text-slate-600">
+                      <td className="px-3 py-2 text-muted-foreground">
                         {g.previousHandicap == null
                           ? "—"
                           : formatHandicap(g.previousHandicap)}
@@ -283,15 +283,15 @@ export function HandicapsPage({
                         <ChangeCell value={g.latestChange} />
                       </td>
                       <td className="px-3 py-2">{g.recordedRounds}</td>
-                      <td className="px-3 py-2 text-slate-600">
+                      <td className="px-3 py-2 text-muted-foreground">
                         {g.lastRoundPlayed ?? "—"}
                       </td>
-                      <td className="px-3 py-2 text-slate-600">
+                      <td className="px-3 py-2 text-muted-foreground">
                         {g.lastHandicapUpdate
                           ? new Date(g.lastHandicapUpdate).toLocaleDateString()
                           : "—"}
                       </td>
-                      <td className="px-3 py-2 text-xs text-slate-600">
+                      <td className="px-3 py-2 text-xs text-muted-foreground">
                         {g.status}
                       </td>
                     </tr>
@@ -302,21 +302,21 @@ export function HandicapsPage({
           </div>
 
           {selected ? (
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h2 className="text-lg font-bold text-slate-900">
+                  <h2 className="text-lg font-bold text-foreground">
                     {selected.firstName} {selected.lastName}
                   </h2>
-                  <p className="text-sm text-slate-600">
+                  <p className="text-sm text-muted-foreground">
                     Current FairCard Handicap:{" "}
-                    <span className="font-semibold text-slate-900">
+                    <span className="font-semibold text-foreground">
                       {selected.currentHandicap == null
                         ? "—"
                         : formatHandicap(selected.currentHandicap)}
                     </span>
                   </p>
-                  <p className="text-sm text-slate-600">
+                  <p className="text-sm text-muted-foreground">
                     Recorded rounds: {selected.recordedRounds} · Status:{" "}
                     {selected.status}
                   </p>
@@ -337,20 +337,20 @@ export function HandicapsPage({
                   Adjust Handicap
                 </button>
               </div>
-              <p className="mt-3 text-xs text-slate-500">
+              <p className="mt-3 text-xs text-muted-foreground">
                 Manual adjustments never change active competition locks. Graph
                 and full round history load from handicap_history / golf_rounds
                 on the detail follow-up views.
               </p>
               {adjustOpen ? (
-                <div className="mt-4 space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-3">
+                <div className="mt-4 space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-3 dark:border-amber-800/50 dark:bg-amber-950/40">
                   <p className="text-sm font-semibold text-amber-950">
                     Manual adjustment for {selected.firstName} {selected.lastName}
                   </p>
                   <label className="block text-sm">
                     New handicap
                     <input
-                      className="mt-1 h-10 w-full rounded-lg border border-slate-200 px-3"
+                      className="mt-1 h-10 w-full rounded-lg border border-border px-3"
                       value={newHcp}
                       onChange={(e) => setNewHcp(e.target.value)}
                     />
@@ -358,7 +358,7 @@ export function HandicapsPage({
                   <label className="block text-sm">
                     Reason (required)
                     <textarea
-                      className="mt-1 min-h-20 w-full rounded-lg border border-slate-200 p-2"
+                      className="mt-1 min-h-20 w-full rounded-lg border border-border p-2"
                       value={reason}
                       onChange={(e) => setReason(e.target.value)}
                     />
@@ -389,7 +389,7 @@ export function HandicapsPage({
                     </button>
                     <button
                       type="button"
-                      className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold"
+                      className="rounded-xl border border-border px-3 py-2 text-sm font-semibold"
                       onClick={() => setAdjustOpen(false)}
                     >
                       Cancel
@@ -407,9 +407,9 @@ export function HandicapsPage({
       ) : null}
 
       {tab === "history" ? (
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+        <div className="overflow-x-auto rounded-2xl border border-border bg-card">
           <table className="min-w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+            <thead className="bg-muted text-xs uppercase text-muted-foreground">
               <tr>
                 <th className="px-3 py-2">When</th>
                 <th className="px-3 py-2">Golfer</th>
@@ -423,14 +423,14 @@ export function HandicapsPage({
             <tbody>
               {history.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-3 py-8 text-center text-slate-500">
+                  <td colSpan={7} className="px-3 py-8 text-center text-muted-foreground">
                     No handicap history for this clubhouse yet.
                   </td>
                 </tr>
               ) : (
                 history.map((h) => (
-                  <tr key={h.id} className="border-t border-slate-100">
-                    <td className="px-3 py-2 text-slate-600">
+                  <tr key={h.id} className="border-t border-border">
+                    <td className="px-3 py-2 text-muted-foreground">
                       {new Date(h.changedAt).toLocaleString()}
                     </td>
                     <td className="px-3 py-2 font-medium">{h.golferName}</td>
@@ -446,7 +446,7 @@ export function HandicapsPage({
                       />
                     </td>
                     <td className="px-3 py-2 text-xs">{h.source}</td>
-                    <td className="px-3 py-2 text-slate-600">{h.reason || "—"}</td>
+                    <td className="px-3 py-2 text-muted-foreground">{h.reason || "—"}</td>
                   </tr>
                 ))
               )}
@@ -456,9 +456,9 @@ export function HandicapsPage({
       ) : null}
 
       {tab === "locks" ? (
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+        <div className="overflow-x-auto rounded-2xl border border-border bg-card">
           <table className="min-w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+            <thead className="bg-muted text-xs uppercase text-muted-foreground">
               <tr>
                 <th className="px-3 py-2">Golfer</th>
                 <th className="px-3 py-2">Competition</th>
@@ -472,7 +472,7 @@ export function HandicapsPage({
             <tbody>
               {locks.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-3 py-8 text-center text-slate-500">
+                  <td colSpan={7} className="px-3 py-8 text-center text-muted-foreground">
                     No active competition handicap locks.
                   </td>
                 </tr>
@@ -480,12 +480,12 @@ export function HandicapsPage({
                 locks.map((l, i) => (
                   <tr
                     key={`${l.golferId}-${l.competitionName}-${i}`}
-                    className="border-t border-slate-100"
+                    className="border-t border-border"
                   >
                     <td className="px-3 py-2 font-medium">{l.golferName}</td>
                     <td className="px-3 py-2">
                       {l.competitionName}
-                      <span className="block text-xs text-slate-500">
+                      <span className="block text-xs text-muted-foreground">
                         {l.detail}
                       </span>
                     </td>
@@ -509,7 +509,7 @@ export function HandicapsPage({
               )}
             </tbody>
           </table>
-          <p className="border-t border-slate-100 px-3 py-2 text-xs text-slate-500">
+          <p className="border-t border-border px-3 py-2 text-xs text-muted-foreground">
             Locks cannot be casually unlocked here. Use the authorized competition
             correction workflow.
           </p>
@@ -519,7 +519,7 @@ export function HandicapsPage({
       {tab === "guests" ? (
         <div className="space-y-4">
           <GuestGolfersPanel guests={guests} />
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-muted-foreground">
             Guest handicaps are manual and never enter the registered FairCard
             Handicap engine.
           </p>
@@ -527,9 +527,9 @@ export function HandicapsPage({
       ) : null}
 
       {tab === "issues" ? (
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+        <div className="overflow-x-auto rounded-2xl border border-border bg-card">
           <table className="min-w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+            <thead className="bg-muted text-xs uppercase text-muted-foreground">
               <tr>
                 <th className="px-3 py-2">Golfer</th>
                 <th className="px-3 py-2">Status</th>
@@ -541,16 +541,16 @@ export function HandicapsPage({
             <tbody>
               {issues.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-3 py-8 text-center text-slate-500">
+                  <td colSpan={5} className="px-3 py-8 text-center text-muted-foreground">
                     No processing issues.
                   </td>
                 </tr>
               ) : (
                 issues.map((issue) => (
-                  <tr key={issue.scorecardId} className="border-t border-slate-100">
+                  <tr key={issue.scorecardId} className="border-t border-border">
                     <td className="px-3 py-2 font-medium">{issue.golferName}</td>
                     <td className="px-3 py-2 text-xs">{issue.status}</td>
-                    <td className="px-3 py-2 text-slate-600">{issue.reason}</td>
+                    <td className="px-3 py-2 text-muted-foreground">{issue.reason}</td>
                     <td className="px-3 py-2 text-xs">
                       {issue.isError
                         ? "Error"
@@ -587,31 +587,31 @@ function SummaryCard({
   hint?: string;
 }) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+    <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
         {label}
       </p>
-      <p className="mt-2 text-2xl font-bold text-slate-900">{value}</p>
-      {hint ? <p className="mt-1 text-xs text-slate-500">{hint}</p> : null}
+      <p className="mt-2 text-2xl font-bold text-foreground">{value}</p>
+      {hint ? <p className="mt-1 text-xs text-muted-foreground">{hint}</p> : null}
     </div>
   );
 }
 
 function ChangeCell({ value }: { value: number | null }) {
   if (value == null || Number.isNaN(value)) {
-    return <span className="text-slate-400">—</span>;
+    return <span className="text-muted-foreground">—</span>;
   }
   const rounded = Math.round(value * 10) / 10;
   if (rounded === 0) {
-    return <span className="text-slate-500">0.0</span>;
+    return <span className="text-muted-foreground">0.0</span>;
   }
   const better = rounded < 0;
   return (
     <span
       className={
         better
-          ? "font-semibold text-emerald-700"
-          : "font-semibold text-rose-700"
+          ? "font-semibold text-emerald-700 dark:text-emerald-300"
+          : "font-semibold text-rose-700 dark:text-rose-300"
       }
     >
       {rounded > 0 ? "+" : ""}

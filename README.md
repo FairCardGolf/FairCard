@@ -242,3 +242,16 @@ npm run lint   # check for code issues
 ## Privacy note (footer)
 
 Form data is only used to contact course managers about FairCard. Analytics events do not use cookies or third-party ad trackers.
+
+
+## Manager Hub appearance & Players (dev branch)
+
+Development branch `cursor/players-ids-dark-mode-02a8` adds:
+
+- Full-width Players table (5 columns) with on-demand player details sheet
+- FairCard Player ID format: clubhouse initials + 5 digits (`src/lib/player-ids`)
+- Manager Hub Light / Dark / System appearance (header + Settings)
+
+**Do not apply** `supabase/migrations/20261217_player_id_prefix_format.sql` or convert existing Player IDs without explicit approval.
+
+UI fixture screenshots (sample data only): set `UI_FIXTURES=1` and open `/ui-fixtures/players` (404 when unset).

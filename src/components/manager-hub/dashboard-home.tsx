@@ -105,15 +105,15 @@ export function DashboardHome({
     <div className="mx-auto max-w-7xl space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900">
+          <h1 className="text-3xl font-bold tracking-tight text-foreground">
             Dashboard
           </h1>
-          <p className="mt-1 text-base text-slate-600">
+          <p className="mt-1 text-base text-muted-foreground">
             Welcome back, {displayName}. Here&apos;s what&apos;s happening at{" "}
             {courseName}.
           </p>
         </div>
-        <p className="text-sm text-slate-500">Last updated {updatedAt}</p>
+        <p className="text-sm text-muted-foreground">Last updated {updatedAt}</p>
       </div>
 
       {/* Row 1 — summary cards */}
@@ -123,13 +123,13 @@ export function DashboardHome({
           return (
             <div
               key={card.label}
-              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+              className="rounded-2xl border border-border bg-card p-5 shadow-sm"
             >
               <div className="flex items-center justify-between gap-3">
-                <p className="text-sm font-medium text-slate-500">{card.label}</p>
+                <p className="text-sm font-medium text-muted-foreground">{card.label}</p>
                 <Icon className="h-4 w-4 text-fairway" />
               </div>
-              <p className="mt-3 text-3xl font-bold tracking-tight text-slate-900">
+              <p className="mt-3 text-3xl font-bold tracking-tight text-foreground">
                 {card.value}
               </p>
             </div>
@@ -139,9 +139,9 @@ export function DashboardHome({
 
       {/* Row 2 — Active Leagues + Active Tournaments */}
       <div className="grid gap-6 xl:grid-cols-2">
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
           <div className="mb-4 flex items-center justify-between gap-3">
-            <h2 className="text-lg font-bold text-slate-900">Active Leagues</h2>
+            <h2 className="text-lg font-bold text-foreground">Active Leagues</h2>
             <Link
               href="/dashboard/leagues"
               className="text-sm font-semibold text-fairway hover:underline"
@@ -150,8 +150,8 @@ export function DashboardHome({
             </Link>
           </div>
           {data.leagues.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center">
-              <p className="text-sm text-slate-600">
+            <div className="rounded-xl border border-dashed border-border bg-muted px-4 py-8 text-center">
+              <p className="text-sm text-muted-foreground">
                 No active or upcoming leagues for this clubhouse yet.
               </p>
               <Link
@@ -167,43 +167,43 @@ export function DashboardHome({
               {data.leagues.map((league) => (
                 <li
                   key={league.id}
-                  className="rounded-xl border border-slate-200 p-4 transition hover:border-fairway/40 hover:bg-fairway-soft/40"
+                  className="rounded-xl border border-border p-4 transition hover:border-fairway/40 hover:bg-fairway-soft/40"
                 >
                   <Link
                     href={`/dashboard/leagues/${league.id}`}
                     className="block"
                   >
                     <div className="flex items-start justify-between gap-3">
-                      <p className="font-semibold text-slate-900">
+                      <p className="font-semibold text-foreground">
                         {league.name}
                       </p>
                       <StatusBadge status={statusLabel(league.status)} />
                     </div>
-                    <dl className="mt-3 grid grid-cols-2 gap-2 text-sm text-slate-600 sm:grid-cols-3">
+                    <dl className="mt-3 grid grid-cols-2 gap-2 text-sm text-muted-foreground sm:grid-cols-3">
                       <div>
-                        <dt className="text-xs text-slate-400">Week</dt>
+                        <dt className="text-xs text-muted-foreground">Week</dt>
                         <dd className="font-medium">
                           {league.currentWeek} / {league.totalWeeks}
                         </dd>
                       </div>
                       <div>
-                        <dt className="text-xs text-slate-400">Next date</dt>
+                        <dt className="text-xs text-muted-foreground">Next date</dt>
                         <dd className="font-medium">
                           {formatDate(league.nextEventDate)}
                         </dd>
                       </div>
                       <div>
-                        <dt className="text-xs text-slate-400">First tee</dt>
+                        <dt className="text-xs text-muted-foreground">First tee</dt>
                         <dd className="font-medium">
                           {league.firstTeeTime || "—"}
                         </dd>
                       </div>
                       <div>
-                        <dt className="text-xs text-slate-400">Holes</dt>
+                        <dt className="text-xs text-muted-foreground">Holes</dt>
                         <dd className="font-medium">{league.holes}</dd>
                       </div>
                       <div>
-                        <dt className="text-xs text-slate-400">Golfers</dt>
+                        <dt className="text-xs text-muted-foreground">Golfers</dt>
                         <dd className="font-medium">
                           {league.registeredGolfers}
                         </dd>
@@ -221,9 +221,9 @@ export function DashboardHome({
           )}
         </section>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
           <div className="mb-4 flex items-center justify-between gap-3">
-            <h2 className="text-lg font-bold text-slate-900">
+            <h2 className="text-lg font-bold text-foreground">
               Active Tournaments
             </h2>
             <Link
@@ -234,12 +234,12 @@ export function DashboardHome({
             </Link>
           </div>
           {data.tournaments.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center">
-              <Trophy className="mx-auto h-8 w-8 text-slate-300" />
-              <p className="mt-3 text-sm font-medium text-slate-700">
+            <div className="rounded-xl border border-dashed border-border bg-muted px-4 py-8 text-center">
+              <Trophy className="mx-auto h-8 w-8 text-muted-foreground/40" />
+              <p className="mt-3 text-sm font-medium text-muted-foreground">
                 No active tournaments
               </p>
-              <p className="mt-1 text-sm text-slate-500">
+              <p className="mt-1 text-sm text-muted-foreground">
                 Create a standalone event from the Tournaments page.
               </p>
               <Link
@@ -254,37 +254,37 @@ export function DashboardHome({
               {data.tournaments.map((tournament) => (
                 <li
                   key={tournament.id}
-                  className="rounded-xl border border-slate-100 px-4 py-3"
+                  className="rounded-xl border border-border px-4 py-3"
                 >
                   <Link
                     href={`/dashboard/tournaments/${tournament.id}`}
                     className="block"
                   >
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-semibold text-slate-900">
+                      <p className="font-semibold text-foreground">
                         {tournament.name}
                       </p>
                       <StatusBadge status={statusLabel(tournament.status)} />
                     </div>
-                    <dl className="mt-2 grid grid-cols-2 gap-2 text-sm text-slate-600 sm:grid-cols-4">
+                    <dl className="mt-2 grid grid-cols-2 gap-2 text-sm text-muted-foreground sm:grid-cols-4">
                       <div>
-                        <dt className="text-xs text-slate-400">Starts</dt>
+                        <dt className="text-xs text-muted-foreground">Starts</dt>
                         <dd className="font-medium">
                           {formatDate(tournament.startDate)}
                         </dd>
                       </div>
                       <div>
-                        <dt className="text-xs text-slate-400">Format</dt>
+                        <dt className="text-xs text-muted-foreground">Format</dt>
                         <dd className="font-medium">{tournament.formatLabel}</dd>
                       </div>
                       <div>
-                        <dt className="text-xs text-slate-400">Rounds</dt>
+                        <dt className="text-xs text-muted-foreground">Rounds</dt>
                         <dd className="font-medium">
                           {tournament.roundsCount}
                         </dd>
                       </div>
                       <div>
-                        <dt className="text-xs text-slate-400">Golfers</dt>
+                        <dt className="text-xs text-muted-foreground">Golfers</dt>
                         <dd className="font-medium">
                           {tournament.registeredGolfers}
                         </dd>
@@ -308,9 +308,9 @@ export function DashboardHome({
 
       {/* Row 4 — Standings + Upcoming Events */}
       <div className="grid gap-6 xl:grid-cols-2">
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
           <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <h2 className="text-lg font-bold text-slate-900">
+            <h2 className="text-lg font-bold text-foreground">
               Live Standings Preview
             </h2>
             <div className="flex items-center gap-2">
@@ -319,7 +319,7 @@ export function DashboardHome({
               </label>
               <select
                 id="standings-league"
-                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm text-slate-700"
+                className="rounded-lg border border-border bg-card px-2.5 py-1.5 text-sm text-muted-foreground"
                 defaultValue={data.standings.leagues[0]?.id ?? ""}
                 disabled={data.standings.leagues.length === 0}
               >
@@ -342,14 +342,14 @@ export function DashboardHome({
             </div>
           </div>
           {!data.standings.available || data.standings.rows.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center text-sm text-slate-600">
+            <div className="rounded-xl border border-dashed border-border bg-muted px-4 py-8 text-center text-sm text-muted-foreground">
               Standings will appear here once scoring data is available for this
               clubhouse.
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="min-w-full text-left text-sm">
-                <thead className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
+                <thead className="border-b border-border text-xs uppercase tracking-wide text-muted-foreground">
                   <tr>
                     <th className="px-2 py-2 font-semibold">Rank</th>
                     <th className="px-2 py-2 font-semibold">Player</th>
@@ -362,18 +362,18 @@ export function DashboardHome({
                   {data.standings.rows.map((row) => (
                     <tr
                       key={row.rank}
-                      className="border-b border-slate-100 last:border-0"
+                      className="border-b border-border last:border-0"
                     >
-                      <td className="px-2 py-3 font-semibold text-slate-900">
+                      <td className="px-2 py-3 font-semibold text-foreground">
                         {row.rank}
                       </td>
-                      <td className="px-2 py-3 text-slate-800">{row.name}</td>
-                      <td className="px-2 py-3 text-slate-600">{row.events}</td>
+                      <td className="px-2 py-3 text-foreground">{row.name}</td>
+                      <td className="px-2 py-3 text-muted-foreground">{row.events}</td>
                       <td className="px-2 py-3 font-semibold text-fairway-dark">
                         {row.points}
                       </td>
                       <td className="px-2 py-3">
-                        <Minus className="h-4 w-4 text-slate-400" />
+                        <Minus className="h-4 w-4 text-muted-foreground" />
                       </td>
                     </tr>
                   ))}
@@ -383,9 +383,9 @@ export function DashboardHome({
           )}
         </section>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
           <div className="mb-4 flex items-center justify-between gap-3">
-            <h2 className="text-lg font-bold text-slate-900">Upcoming Events</h2>
+            <h2 className="text-lg font-bold text-foreground">Upcoming Events</h2>
             <Link
               href="/dashboard/leagues"
               className="inline-flex items-center gap-1 text-sm font-semibold text-fairway hover:underline"
@@ -395,7 +395,7 @@ export function DashboardHome({
             </Link>
           </div>
           {data.upcomingEvents.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center text-sm text-slate-600">
+            <div className="rounded-xl border border-dashed border-border bg-muted px-4 py-8 text-center text-sm text-muted-foreground">
               No upcoming league nights or tournaments scheduled.
             </div>
           ) : (
@@ -404,18 +404,18 @@ export function DashboardHome({
                 <li key={event.id}>
                   <Link
                     href={event.href}
-                    className="block rounded-xl border border-slate-200 p-4 transition hover:border-fairway/40 hover:bg-fairway-soft/40"
+                    className="block rounded-xl border border-border p-4 transition hover:border-fairway/40 hover:bg-fairway-soft/40"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                         {formatDate(event.date)}
                       </p>
                       <StatusBadge status={event.eventType} />
                     </div>
-                    <p className="mt-1 font-semibold text-slate-900">
+                    <p className="mt-1 font-semibold text-foreground">
                       {event.name}
                     </p>
-                    <p className="mt-1 text-sm text-slate-600">
+                    <p className="mt-1 text-sm text-muted-foreground">
                       Tee {event.startTeeTime} · {event.registeredGolfers}{" "}
                       golfers · {statusLabel(event.status)}
                     </p>
@@ -431,13 +431,13 @@ export function DashboardHome({
       <div className="grid gap-6 xl:grid-cols-2">
         <section
           id="needs-attention"
-          className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+          className="rounded-2xl border border-border bg-card p-5 shadow-sm"
         >
-          <h2 className="mb-4 text-lg font-bold text-slate-900">
+          <h2 className="mb-4 text-lg font-bold text-foreground">
             Needs Attention
           </h2>
           {data.needsAttention.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center text-sm text-slate-600">
+            <div className="rounded-xl border border-dashed border-border bg-muted px-4 py-8 text-center text-sm text-muted-foreground">
               Nothing needs attention right now.
             </div>
           ) : (
@@ -446,14 +446,14 @@ export function DashboardHome({
                 <li key={item.id}>
                   <Link
                     href={item.href}
-                    className="flex items-start gap-3 rounded-xl border border-amber-100 bg-amber-50/60 p-4 transition hover:border-amber-200"
+                    className="flex items-start gap-3 rounded-xl border border-amber-100 bg-amber-50/60 p-4 transition hover:border-amber-200 dark:border-amber-800/40 dark:bg-amber-950/30 dark:hover:border-amber-700"
                   >
                     <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
                     <div>
-                      <p className="font-semibold text-slate-900">
+                      <p className="font-semibold text-foreground">
                         {item.title}
                       </p>
-                      <p className="mt-0.5 text-sm text-slate-600">
+                      <p className="mt-0.5 text-sm text-muted-foreground">
                         {item.detail}
                       </p>
                     </div>
@@ -464,34 +464,34 @@ export function DashboardHome({
           )}
         </section>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="mb-4 text-lg font-bold text-slate-900">
+        <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+          <h2 className="mb-4 text-lg font-bold text-foreground">
             Recent Activity
           </h2>
           {data.recentActivity.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center text-sm text-slate-600">
+            <div className="rounded-xl border border-dashed border-border bg-muted px-4 py-8 text-center text-sm text-muted-foreground">
               Clubhouse activity will show here as leagues, golfers, and
               handicaps are updated.
             </div>
           ) : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-border">
               {data.recentActivity.map((item) => (
                 <li key={item.id}>
                   <Link
                     href={item.href}
-                    className="flex items-start justify-between gap-3 py-3 transition hover:bg-slate-50"
+                    className="flex items-start justify-between gap-3 py-3 transition hover:bg-muted"
                   >
                     <div>
-                      <p className="text-sm font-semibold text-slate-900">
+                      <p className="text-sm font-semibold text-foreground">
                         {item.title}
                       </p>
                       {item.summary ? (
-                        <p className="mt-0.5 text-xs text-slate-500">
+                        <p className="mt-0.5 text-xs text-muted-foreground">
                           {item.summary}
                         </p>
                       ) : null}
                     </div>
-                    <span className="shrink-0 text-[11px] text-slate-400">
+                    <span className="shrink-0 text-[11px] text-muted-foreground">
                       {relativeTime(item.createdAt)}
                     </span>
                   </Link>

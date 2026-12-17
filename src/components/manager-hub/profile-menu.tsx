@@ -42,7 +42,7 @@ export function ProfileMenu({
     <div className="relative" ref={ref}>
       <button
         type="button"
-        className="flex items-center gap-3 rounded-xl px-2 py-1.5 text-left transition hover:bg-slate-50"
+        className="flex items-center gap-3 rounded-xl px-2 py-1.5 text-left transition hover:bg-muted"
         aria-expanded={open}
         aria-haspopup="menu"
         onClick={() => setOpen((value) => !value)}
@@ -51,25 +51,25 @@ export function ProfileMenu({
           {initials}
         </span>
         <span className="hidden min-w-0 sm:block">
-          <span className="block truncate text-sm font-semibold text-slate-900">
+          <span className="block truncate text-sm font-semibold text-foreground">
             {displayName}
           </span>
-          <span className="block truncate text-xs text-slate-500">
+          <span className="block truncate text-xs text-muted-foreground">
             Course Manager · {courseName}
           </span>
         </span>
-        <ChevronDown className="hidden h-4 w-4 text-slate-400 sm:block" />
+        <ChevronDown className="hidden h-4 w-4 text-muted-foreground sm:block" />
       </button>
 
       {open ? (
         <div
           role="menu"
-          className="absolute right-0 z-50 mt-2 w-56 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-lg"
+          className="absolute right-0 z-50 mt-2 w-56 overflow-hidden rounded-xl border border-border bg-card py-1 shadow-lg"
         >
           <Link
             href="/dashboard/settings"
             role="menuitem"
-            className="flex items-center gap-2 px-3 py-2.5 text-sm text-slate-700 hover:bg-slate-50"
+            className="flex items-center gap-2 px-3 py-2.5 text-sm text-muted-foreground hover:bg-muted"
             onClick={() => setOpen(false)}
           >
             <Settings className="h-4 w-4" />
@@ -79,7 +79,7 @@ export function ProfileMenu({
             type="button"
             role="menuitem"
             disabled={busy}
-            className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+            className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm text-muted-foreground hover:bg-muted disabled:opacity-60"
             onClick={onLogout}
           >
             <LogOut className="h-4 w-4" />

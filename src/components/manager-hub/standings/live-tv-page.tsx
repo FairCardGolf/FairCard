@@ -86,23 +86,23 @@ export function LiveTvPageClient({
   return (
     <div className="mx-auto max-w-3xl space-y-8">
       <header className="space-y-2">
-        <h1 className="flex items-center gap-3 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+        <h1 className="flex items-center gap-3 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
           <LiveIndicator />
           Live TV Standings
         </h1>
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-muted-foreground">
           Choose a competition to open the full-screen clubhouse television
           leaderboard in a new tab.
         </p>
       </header>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block text-sm font-medium text-slate-700">
+        <label className="block text-sm font-medium text-muted-foreground">
           Competition
           <select
             value={filter}
             onChange={(e) => setFilter(e.target.value as LiveTvFilter)}
-            className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-fairway"
+            className="mt-1.5 w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-foreground outline-none focus:border-fairway"
           >
             {FILTER_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -112,14 +112,14 @@ export function LiveTvPageClient({
           </select>
         </label>
 
-        <label className="block text-sm font-medium text-slate-700">
+        <label className="block text-sm font-medium text-muted-foreground">
           Search
           <input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search by name"
-            className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-fairway"
+            className="mt-1.5 w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-foreground outline-none focus:border-fairway"
           />
         </label>
       </div>
@@ -133,32 +133,32 @@ export function LiveTvPageClient({
         </p>
       ) : null}
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+      <div className="overflow-hidden rounded-2xl border border-border bg-card">
         {pending && items.length === 0 ? (
-          <p className="px-5 py-12 text-center text-sm text-slate-500">
+          <p className="px-5 py-12 text-center text-sm text-muted-foreground">
             Loading competitions…
           </p>
         ) : items.length === 0 ? (
-          <p className="px-5 py-12 text-center text-sm text-slate-500">
+          <p className="px-5 py-12 text-center text-sm text-muted-foreground">
             {emptyCopy(filter, Boolean(query.trim()))}
           </p>
         ) : (
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-border">
             {items.map((item) => (
               <li key={`${item.kind}-${item.id}`}>
                 <button
                   type="button"
                   onClick={() => openCompetition(item)}
                   disabled={openingId === item.id}
-                  className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition hover:bg-slate-50 disabled:opacity-60"
+                  className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition hover:bg-muted disabled:opacity-60"
                 >
                   <div className="min-w-0">
-                    <p className="truncate font-semibold text-slate-900">
+                    <p className="truncate font-semibold text-foreground">
                       {item.name}
                     </p>
-                    <p className="mt-0.5 text-sm text-slate-500">{item.meta}</p>
+                    <p className="mt-0.5 text-sm text-muted-foreground">{item.meta}</p>
                   </div>
-                  <span className="shrink-0 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700">
+                  <span className="shrink-0 rounded-full border border-border bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground">
                     {openingId === item.id ? "Opening…" : item.statusLabel}
                   </span>
                 </button>

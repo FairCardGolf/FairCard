@@ -55,7 +55,7 @@ export function LeagueOptionsMenu({
     <div className="relative">
       <button
         type="button"
-        className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
+        className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border text-muted-foreground hover:bg-muted"
         aria-label={`More options for ${leagueName}`}
         aria-expanded={open}
         onClick={() => {
@@ -75,10 +75,10 @@ export function LeagueOptionsMenu({
             aria-label="Close menu"
             onClick={() => setOpen(false)}
           />
-          <div className="absolute right-0 z-20 mt-1 w-56 rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
+          <div className="absolute right-0 z-20 mt-1 w-56 rounded-xl border border-border bg-card p-1 shadow-lg">
             <button
               type="button"
-              className="block w-full rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50"
+              className="block w-full rounded-lg px-3 py-2 text-left text-sm text-muted-foreground hover:bg-muted"
               onClick={() => {
                 setOpen(false);
                 router.push(`/dashboard/leagues/${leagueId}/edit`);
@@ -89,7 +89,7 @@ export function LeagueOptionsMenu({
             <button
               type="button"
               disabled={pending}
-              className="block w-full rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              className="block w-full rounded-lg px-3 py-2 text-left text-sm text-muted-foreground hover:bg-muted disabled:opacity-50"
               onClick={onDuplicate}
             >
               Duplicate settings
@@ -120,7 +120,7 @@ export function LeagueOptionsMenu({
                   </button>
                   <button
                     type="button"
-                    className="rounded-md px-2.5 py-1 text-xs font-semibold text-slate-600"
+                    className="rounded-md px-2.5 py-1 text-xs font-semibold text-muted-foreground"
                     onClick={() => setConfirmArchive(false)}
                   >
                     Cancel
@@ -131,7 +131,7 @@ export function LeagueOptionsMenu({
             {message ? (
               <p className="px-3 py-2 text-xs text-rose-700">{message}</p>
             ) : null}
-            <p className="px-3 py-2 text-[11px] leading-snug text-slate-400">
+            <p className="px-3 py-2 text-[11px] leading-snug text-muted-foreground">
               Duplicate copies settings and a fresh schedule only — not players
               or scores.
             </p>

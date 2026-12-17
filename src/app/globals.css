@@ -96,6 +96,83 @@
   --sidebar-ring: #6da367;
 }
 
+/*
+ * Manager Hub dark theme (charcoal). Scoped via .hub-dark / .manager-hub.dark
+ * so the public marketing site and Owner Portal stay light unless they opt in.
+ */
+html.hub-dark,
+.manager-hub.dark,
+.dark.manager-hub {
+  --background: #111418;
+  --foreground: #f1f3f5;
+  --card: #1c2228;
+  --card-foreground: #f1f3f5;
+  --popover: #242b32;
+  --popover-foreground: #f1f3f5;
+  --primary: #4f9b70;
+  --primary-foreground: #ffffff;
+  --secondary: #242b32;
+  --secondary-foreground: #f1f3f5;
+  --muted: #1c2228;
+  --muted-foreground: #a7b0ba;
+  --accent: #242b32;
+  --accent-foreground: #f1f3f5;
+  --destructive: #f07167;
+  --border: #303840;
+  --input: #303840;
+  --ring: #4f9b70;
+  --fairway: #4f9b70;
+  --fairway-dark: #8fbf9f;
+  --fairway-soft: #1a2a22;
+  --moss: #6aaa84;
+  --cream: #171b20;
+  --mist: #171b20;
+  --chart-1: #8fbf9f;
+  --chart-2: #4f9b70;
+  --chart-3: #6aaa84;
+  --chart-4: #a7b0ba;
+  --chart-5: #303840;
+  --sidebar: #171b20;
+  --sidebar-foreground: #f1f3f5;
+  --sidebar-primary: #4f9b70;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #1c2228;
+  --sidebar-accent-foreground: #f1f3f5;
+  --sidebar-border: #303840;
+  --sidebar-ring: #4f9b70;
+  color-scheme: dark;
+}
+
+html.hub-dark {
+  background-color: #111418;
+}
+
+/* Print / PDF-friendly: always light tokens regardless of hub dark mode */
+@media print {
+  html.hub-dark,
+  .manager-hub.dark,
+  .dark.manager-hub,
+  .manager-hub {
+    --background: #ffffff !important;
+    --foreground: #1a3c34 !important;
+    --card: #ffffff !important;
+    --card-foreground: #1a3c34 !important;
+    --popover: #ffffff !important;
+    --popover-foreground: #1a3c34 !important;
+    --muted: #f4f6f2 !important;
+    --muted-foreground: #5b6b64 !important;
+    --border: #dde6de !important;
+    --input: #dde6de !important;
+    --fairway: #6da367 !important;
+    --fairway-dark: #1a3c34 !important;
+    --fairway-soft: #eaf3e9 !important;
+    --sidebar: #ffffff !important;
+    --sidebar-foreground: #1a3c34 !important;
+    color-scheme: light !important;
+    background: #ffffff !important;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

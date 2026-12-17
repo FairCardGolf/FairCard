@@ -72,48 +72,48 @@ export function TournamentCourseSetupPanel({
 
   return (
     <div className="space-y-6">
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-lg font-bold text-slate-900">
+      <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+        <h2 className="text-lg font-bold text-foreground">
           Course rating &amp; tees
         </h2>
-        <p className="mt-1 text-sm text-slate-600">
+        <p className="mt-1 text-sm text-muted-foreground">
           Net scoring and FairCard Handicap differentials require course rating,
           slope, and par together. FairCard never substitutes zero values.
         </p>
         <div className="mt-4 grid gap-4 sm:grid-cols-3">
-          <label className="text-sm font-semibold text-slate-800">
+          <label className="text-sm font-semibold text-foreground">
             Course rating
             <input
               type="number"
               step="0.1"
-              className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3"
+              className="mt-1.5 h-11 w-full rounded-xl border border-border px-3"
               value={rating}
               onChange={(e) => setRating(e.target.value)}
               placeholder="e.g. 72.1"
             />
           </label>
-          <label className="text-sm font-semibold text-slate-800">
+          <label className="text-sm font-semibold text-foreground">
             Slope rating
             <input
               type="number"
-              className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3"
+              className="mt-1.5 h-11 w-full rounded-xl border border-border px-3"
               value={slope}
               onChange={(e) => setSlope(e.target.value)}
               placeholder="e.g. 130"
             />
           </label>
-          <label className="text-sm font-semibold text-slate-800">
+          <label className="text-sm font-semibold text-foreground">
             Tee par
             <input
               type="number"
-              className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3"
+              className="mt-1.5 h-11 w-full rounded-xl border border-border px-3"
               value={par}
               onChange={(e) => setPar(e.target.value)}
               placeholder="e.g. 72"
             />
           </label>
         </div>
-        <p className="mt-3 text-xs text-slate-500">
+        <p className="mt-3 text-xs text-muted-foreground">
           Net scoring status:{" "}
           {initial.netReady
             ? "Ready"
@@ -122,13 +122,13 @@ export function TournamentCourseSetupPanel({
         </p>
       </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-lg font-bold text-slate-900">
+            <h2 className="text-lg font-bold text-foreground">
               Hole pars &amp; stroke indexes
             </h2>
-            <p className="mt-1 text-sm text-slate-600">
+            <p className="mt-1 text-sm text-muted-foreground">
               {tournament.holes}-hole card. Stroke index 1 is hardest.
             </p>
           </div>
@@ -142,7 +142,7 @@ export function TournamentCourseSetupPanel({
         </div>
         <div className="mt-4 overflow-x-auto">
           <table className="min-w-full text-left text-sm">
-            <thead className="border-b border-slate-200 text-xs uppercase text-slate-500">
+            <thead className="border-b border-border text-xs uppercase text-muted-foreground">
               <tr>
                 <th className="px-2 py-2">Hole</th>
                 <th className="px-2 py-2">Par</th>
@@ -151,14 +151,14 @@ export function TournamentCourseSetupPanel({
             </thead>
             <tbody>
               {holes.map((h) => (
-                <tr key={h.hole_number} className="border-b border-slate-100">
+                <tr key={h.hole_number} className="border-b border-border">
                   <td className="px-2 py-2 font-semibold">{h.hole_number}</td>
                   <td className="px-2 py-2">
                     <input
                       type="number"
                       min={3}
                       max={6}
-                      className="h-9 w-20 rounded-lg border border-slate-200 px-2"
+                      className="h-9 w-20 rounded-lg border border-border px-2"
                       value={h.par}
                       onChange={(e) =>
                         patchHole(h.hole_number, "par", Number(e.target.value))
@@ -170,7 +170,7 @@ export function TournamentCourseSetupPanel({
                       type="number"
                       min={1}
                       max={tournament.holes}
-                      className="h-9 w-20 rounded-lg border border-slate-200 px-2"
+                      className="h-9 w-20 rounded-lg border border-border px-2"
                       value={h.stroke_index}
                       onChange={(e) =>
                         patchHole(

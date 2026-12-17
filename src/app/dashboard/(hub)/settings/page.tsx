@@ -93,7 +93,7 @@ export default async function SettingsPage() {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto max-w-6xl text-sm text-slate-500">
+        <div className="mx-auto max-w-6xl text-sm text-muted-foreground">
           Loading settings…
         </div>
       }

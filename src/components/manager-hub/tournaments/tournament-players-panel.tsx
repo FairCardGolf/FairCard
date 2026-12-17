@@ -79,30 +79,30 @@ export function TournamentPlayersPanel({
         </div>
       ) : null}
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-lg font-bold text-slate-900">Add golfers</h2>
-        <p className="mt-1 text-sm text-slate-600">
+      <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+        <h2 className="text-lg font-bold text-foreground">Add golfers</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
           Search the clubhouse player database by name or FairCard Player Code.
           Every participant needs an individual FairCard account.
         </p>
         <div className="relative mt-4">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <input
             value={query}
             onChange={(e) => handleSearch(e.target.value)}
             placeholder="Search name or player code"
-            className="h-11 w-full rounded-xl border border-slate-200 pl-10 pr-3 text-sm outline-none focus:border-fairway"
+            className="h-11 w-full rounded-xl border border-border pl-10 pr-3 text-sm outline-none focus:border-fairway"
           />
         </div>
-        <ul className="mt-3 divide-y divide-slate-100">
+        <ul className="mt-3 divide-y divide-border">
           {searchResults.map((g) => (
             <li
               key={g.id}
               className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm"
             >
               <div>
-                <p className="font-semibold text-slate-900">{g.displayName}</p>
-                <p className="text-slate-500">
+                <p className="font-semibold text-foreground">{g.displayName}</p>
+                <p className="text-muted-foreground">
                   {g.playerCode || "No code"} · HCP {g.handicapLabel}
                 </p>
               </div>
@@ -121,15 +121,15 @@ export function TournamentPlayersPanel({
             </li>
           ))}
           {query.trim() && searchResults.length === 0 ? (
-            <li className="py-3 text-sm text-slate-500">No matching golfers.</li>
+            <li className="py-3 text-sm text-muted-foreground">No matching golfers.</li>
           ) : null}
         </ul>
       </section>
 
       {teamMode ? (
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-lg font-bold text-slate-900">Teams</h2>
-          <p className="mt-1 text-sm text-slate-600">
+        <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+          <h2 className="text-lg font-bold text-foreground">Teams</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
             Required team size for this format: {tournament.team_size}. Playing
             group size stays separate in pairings.
           </p>
@@ -138,7 +138,7 @@ export function TournamentPlayersPanel({
               value={teamName}
               onChange={(e) => setTeamName(e.target.value)}
               placeholder="Team name"
-              className="h-11 flex-1 rounded-xl border border-slate-200 px-3 text-sm"
+              className="h-11 flex-1 rounded-xl border border-border px-3 text-sm"
             />
             <button
               type="button"
@@ -153,7 +153,7 @@ export function TournamentPlayersPanel({
                   return result;
                 })
               }
-              className="rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+              className="rounded-xl border border-border px-4 text-sm font-semibold text-foreground hover:bg-muted"
             >
               Create team
             </button>
@@ -162,11 +162,11 @@ export function TournamentPlayersPanel({
             {teams.map((team) => (
               <li
                 key={team.id}
-                className="rounded-xl border border-slate-100 px-3 py-2"
+                className="rounded-xl border border-border px-3 py-2"
               >
-                <p className="font-semibold text-slate-900">
+                <p className="font-semibold text-foreground">
                   {team.name}{" "}
-                  <span className="font-normal text-slate-500">
+                  <span className="font-normal text-muted-foreground">
                     ({team.memberIds.length}/{tournament.team_size})
                   </span>
                 </p>
@@ -176,14 +176,14 @@ export function TournamentPlayersPanel({
         </section>
       ) : null}
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-lg font-bold text-slate-900">
+      <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+        <h2 className="text-lg font-bold text-foreground">
           Registered golfers (
           {players.filter((p) => p.status === "registered").length})
         </h2>
         <div className="mt-4 overflow-x-auto">
           <table className="min-w-full text-left text-sm">
-            <thead className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
+            <thead className="border-b border-border text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
                 <th className="px-2 py-2">Player</th>
                 <th className="px-2 py-2">Code</th>
@@ -200,9 +200,9 @@ export function TournamentPlayersPanel({
                 .map((player) => (
                   <tr
                     key={player.registrationId}
-                    className="border-b border-slate-100 last:border-0"
+                    className="border-b border-border last:border-0"
                   >
-                    <td className="px-2 py-3 font-medium text-slate-900">
+                    <td className="px-2 py-3 font-medium text-foreground">
                       {player.displayName}
                     </td>
                     <td className="px-2 py-3 font-mono text-xs">
@@ -215,14 +215,14 @@ export function TournamentPlayersPanel({
                       <span className="inline-flex items-center gap-1">
                         {formatHandicap(player.tournamentHandicap)}
                         {player.handicapLocked ? (
-                          <Lock className="h-3.5 w-3.5 text-slate-500" />
+                          <Lock className="h-3.5 w-3.5 text-muted-foreground" />
                         ) : null}
                       </span>
                     </td>
                     {teamMode ? (
                       <td className="px-2 py-3">
                         <select
-                          className="h-9 rounded-lg border border-slate-200 px-2"
+                          className="h-9 rounded-lg border border-border px-2"
                           value={player.teamId ?? ""}
                           disabled={pending}
                           onChange={(e) =>
@@ -244,7 +244,7 @@ export function TournamentPlayersPanel({
                         </select>
                       </td>
                     ) : null}
-                    <td className="px-2 py-3 text-slate-600">
+                    <td className="px-2 py-3 text-muted-foreground">
                       {player.eligibility}
                     </td>
                     <td className="px-2 py-3">
@@ -269,12 +269,12 @@ export function TournamentPlayersPanel({
             </tbody>
           </table>
           {players.filter((p) => p.status === "registered").length === 0 ? (
-            <p className="mt-3 text-sm text-slate-500">
+            <p className="mt-3 text-sm text-muted-foreground">
               No golfers registered yet.
             </p>
           ) : null}
         </div>
-        <p className="mt-3 text-xs text-slate-500">
+        <p className="mt-3 text-xs text-muted-foreground">
           FairCard Handicaps are internal estimates, not USGA or GHIN Handicap
           Indexes. Tournament handicaps lock when the event officially starts.
         </p>

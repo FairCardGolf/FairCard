@@ -283,19 +283,19 @@ export function LeagueSchedulePanel({
             .join(" / ");
     return (
       <span>
-        <span className="font-medium text-slate-900">{left}</span>
-        <span className="mx-2 font-semibold text-slate-500">VS.</span>
-        <span className="font-medium text-slate-900">{right}</span>
+        <span className="font-medium text-foreground">{left}</span>
+        <span className="mx-2 font-semibold text-muted-foreground">VS.</span>
+        <span className="font-medium text-foreground">{right}</span>
       </span>
     );
   }
 
   return (
     <section className="space-y-4">
-      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <h2 className="text-lg font-bold text-slate-900">League schedule</h2>
-          <p className="text-sm text-slate-600">
+          <h2 className="text-lg font-bold text-foreground">League schedule</h2>
+          <p className="text-sm text-muted-foreground">
             Weekly tee sheet, full-season grid, PDF download, and substitutes.
           </p>
         </div>
@@ -306,7 +306,7 @@ export function LeagueSchedulePanel({
             className={
               mode === "weekly"
                 ? "rounded-xl bg-fairway px-3 py-2 text-sm font-semibold text-white"
-                : "rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700"
+                : "rounded-xl border border-border px-3 py-2 text-sm font-semibold text-muted-foreground"
             }
           >
             Weekly Schedule
@@ -317,7 +317,7 @@ export function LeagueSchedulePanel({
             className={
               mode === "season"
                 ? "rounded-xl bg-fairway px-3 py-2 text-sm font-semibold text-white"
-                : "rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700"
+                : "rounded-xl border border-border px-3 py-2 text-sm font-semibold text-muted-foreground"
             }
           >
             Full Season Schedule
@@ -326,7 +326,7 @@ export function LeagueSchedulePanel({
             type="button"
             disabled={pending}
             onClick={onGenerate}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-border px-3 py-2 text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-50"
           >
             <RefreshCw className="h-4 w-4" />
             Generate Schedule
@@ -336,7 +336,7 @@ export function LeagueSchedulePanel({
               <button
                 type="button"
                 disabled={pending}
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-800 disabled:opacity-50"
+                className="rounded-xl border border-border px-3 py-2 text-sm font-semibold text-foreground disabled:opacity-50"
                 onClick={() => {
                   startTransition(async () => {
                     const result = await startLeagueWeekAction(
@@ -419,7 +419,7 @@ export function LeagueSchedulePanel({
             <>
               <a
                 href={`/api/leagues/${league.id}/schedule/weekly-pdf?eventId=${selectedEventId}`}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-border px-3 py-2 text-sm font-semibold text-foreground hover:bg-muted"
               >
                 <Download className="h-4 w-4" />
                 Download PDF
@@ -432,7 +432,7 @@ export function LeagueSchedulePanel({
                     "_blank"
                   )
                 }
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-800"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-border px-3 py-2 text-sm font-semibold text-foreground"
               >
                 <Printer className="h-4 w-4" />
                 Print
@@ -443,7 +443,7 @@ export function LeagueSchedulePanel({
             <>
               <a
                 href={`/api/leagues/${league.id}/schedule/season-pdf`}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-800"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-border px-3 py-2 text-sm font-semibold text-foreground"
               >
                 <Download className="h-4 w-4" />
                 Download PDF
@@ -456,7 +456,7 @@ export function LeagueSchedulePanel({
                     "_blank"
                   )
                 }
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-800"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-border px-3 py-2 text-sm font-semibold text-foreground"
               >
                 <Printer className="h-4 w-4" />
                 Print
@@ -467,12 +467,12 @@ export function LeagueSchedulePanel({
       </div>
 
       {message ? (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-800/50 dark:bg-amber-950/40 dark:text-amber-200">
           {message}
         </div>
       ) : null}
       {preview ? (
-        <pre className="overflow-x-auto rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-700 whitespace-pre-wrap">
+        <pre className="overflow-x-auto rounded-xl border border-border bg-muted px-4 py-3 text-xs text-muted-foreground whitespace-pre-wrap">
           {preview}
         </pre>
       ) : null}
@@ -481,9 +481,9 @@ export function LeagueSchedulePanel({
         <div className="space-y-4">
           <div className="flex flex-wrap items-end gap-3">
             <label className="text-sm">
-              <span className="mb-1 block font-medium text-slate-700">Week</span>
+              <span className="mb-1 block font-medium text-muted-foreground">Week</span>
               <select
-                className="h-10 rounded-xl border border-slate-200 px-3"
+                className="h-10 rounded-xl border border-border px-3"
                 value={selectedEventId}
                 onChange={(e) => setSelectedEventId(e.target.value)}
               >
@@ -495,7 +495,7 @@ export function LeagueSchedulePanel({
               </select>
             </label>
             {week ? (
-              <p className="text-sm text-slate-600">
+              <p className="text-sm text-muted-foreground">
                 {formatDisplayDate(week.event_date)} · starting{" "}
                 {formatClock(week.start_time)} · {week.holes} holes ·{" "}
                 {week.status}
@@ -513,9 +513,9 @@ export function LeagueSchedulePanel({
             ) : null}
           </div>
 
-          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="overflow-x-auto rounded-2xl border border-border bg-card shadow-sm">
             <table className="min-w-full text-left text-sm">
-              <thead className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
+              <thead className="border-b border-border text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
                   <th className="px-3 py-2 w-10" aria-label="Drag" />
                   <th className="px-3 py-2">Tee time</th>
@@ -528,7 +528,7 @@ export function LeagueSchedulePanel({
                   <tr>
                     <td
                       colSpan={4}
-                      className="px-3 py-10 text-center text-slate-500"
+                      className="px-3 py-10 text-center text-muted-foreground"
                     >
                       No matchups yet. Select partnerships for this league, then
                       use Generate Schedule.
@@ -538,7 +538,7 @@ export function LeagueSchedulePanel({
                   week!.matchups.map((m) => (
                     <tr
                       key={m.id}
-                      className="border-b border-slate-100 last:border-0"
+                      className="border-b border-border last:border-0"
                       draggable
                       onDragStart={() => setDragMatchupId(m.id)}
                       onDragOver={(e) => e.preventDefault()}
@@ -547,7 +547,7 @@ export function LeagueSchedulePanel({
                         setDragMatchupId(null);
                       }}
                     >
-                      <td className="px-3 py-3 text-slate-400">
+                      <td className="px-3 py-3 text-muted-foreground">
                         <button
                           type="button"
                           className="cursor-grab p-1"
@@ -560,7 +560,7 @@ export function LeagueSchedulePanel({
                       <td className="px-3 py-3">
                         <input
                           type="time"
-                          className="h-9 rounded-lg border border-slate-200 px-2"
+                          className="h-9 rounded-lg border border-border px-2"
                           value={m.tee_time ?? ""}
                           onChange={(e) =>
                             onCascadeTeeTime(m.id, e.target.value)
@@ -574,7 +574,7 @@ export function LeagueSchedulePanel({
                             <button
                               key={p.id}
                               type="button"
-                              className="rounded-lg border border-slate-200 px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-fairway-soft/40"
+                              className="rounded-lg border border-border px-2 py-1 text-xs font-semibold text-muted-foreground hover:bg-fairway-soft/40"
                               onClick={() =>
                                 setSubTarget({
                                   participantId: p.id,
@@ -588,7 +588,7 @@ export function LeagueSchedulePanel({
                             </button>
                           ))}
                           <select
-                            className="h-8 rounded-lg border border-slate-200 px-2 text-xs"
+                            className="h-8 rounded-lg border border-border px-2 text-xs"
                             defaultValue=""
                             aria-label="Move matchup to another tee time"
                             onChange={(e) => {
@@ -618,11 +618,11 @@ export function LeagueSchedulePanel({
 
           {/* Per-week settings (completed weeks remain editable with warning) */}
           {week ? (
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-              <h3 className="text-sm font-semibold text-slate-900">
+            <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+              <h3 className="text-sm font-semibold text-foreground">
                 Edit week settings
               </h3>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-muted-foreground">
                 Completed weeks stay editable. Date changes keep weekly spacing
                 when applied to multiple weeks. Substitutions are never copied
                 to other weeks.
@@ -632,7 +632,7 @@ export function LeagueSchedulePanel({
                   Date
                   <input
                     type="date"
-                    className="mt-1 block h-9 rounded-lg border border-slate-200 px-2"
+                    className="mt-1 block h-9 rounded-lg border border-border px-2"
                     value={weekDate}
                     onChange={(e) => setWeekDate(e.target.value)}
                   />
@@ -641,7 +641,7 @@ export function LeagueSchedulePanel({
                   Start time
                   <input
                     type="time"
-                    className="mt-1 block h-9 rounded-lg border border-slate-200 px-2"
+                    className="mt-1 block h-9 rounded-lg border border-border px-2"
                     value={weekStart}
                     onChange={(e) => setWeekStart(e.target.value)}
                   />
@@ -652,7 +652,7 @@ export function LeagueSchedulePanel({
                     type="number"
                     min={1}
                     max={60}
-                    className="mt-1 block h-9 w-24 rounded-lg border border-slate-200 px-2"
+                    className="mt-1 block h-9 w-24 rounded-lg border border-border px-2"
                     value={weekInterval}
                     onChange={(e) =>
                       setWeekInterval(Number(e.target.value) || 7)
@@ -662,7 +662,7 @@ export function LeagueSchedulePanel({
                 <label className="text-sm">
                   Holes
                   <select
-                    className="mt-1 block h-9 rounded-lg border border-slate-200 px-2"
+                    className="mt-1 block h-9 rounded-lg border border-border px-2"
                     value={weekHoles}
                     onChange={(e) =>
                       setWeekHoles(Number(e.target.value) as 9 | 18)
@@ -675,7 +675,7 @@ export function LeagueSchedulePanel({
                 <label className="text-sm">
                   Apply scope
                   <select
-                    className="mt-1 block h-9 rounded-lg border border-slate-200 px-2"
+                    className="mt-1 block h-9 rounded-lg border border-border px-2"
                     value={applyScope}
                     onChange={(e) =>
                       setApplyScope(e.target.value as WeekSettingsApplyScope)
@@ -690,7 +690,7 @@ export function LeagueSchedulePanel({
                 </label>
               </div>
               {settingsPreview ? (
-                <pre className="mt-3 max-h-40 overflow-auto whitespace-pre-wrap rounded-xl bg-slate-50 p-3 text-xs text-slate-700">
+                <pre className="mt-3 max-h-40 overflow-auto whitespace-pre-wrap rounded-xl bg-muted p-3 text-xs text-muted-foreground">
                   {settingsPreview}
                 </pre>
               ) : null}
@@ -698,7 +698,7 @@ export function LeagueSchedulePanel({
                 <button
                   type="button"
                   disabled={pending}
-                  className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-800 disabled:opacity-50"
+                  className="rounded-xl border border-border px-3 py-2 text-sm font-semibold text-foreground disabled:opacity-50"
                   onClick={() => {
                     startTransition(async () => {
                       const result = await previewWeekSettingsAction({
@@ -795,27 +795,27 @@ export function LeagueSchedulePanel({
         </div>
       ) : (
         <div className="space-y-4">
-          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <h3 className="text-center text-base font-bold text-slate-900">
+          <div className="overflow-x-auto rounded-2xl border border-border bg-card p-4 shadow-sm">
+            <h3 className="text-center text-base font-bold text-foreground">
               {season?.clubhouse_name}
             </h3>
-            <p className="text-center text-sm font-semibold text-slate-800">
+            <p className="text-center text-sm font-semibold text-foreground">
               {season?.season_year} {season?.league_name}
             </p>
-            <p className="mb-3 text-center text-xs text-slate-500">
+            <p className="mb-3 text-center text-xs text-muted-foreground">
               Season Schedule
             </p>
             {!season || season.weeks.every((w) => w.cells.length === 0) ? (
-              <p className="py-8 text-center text-sm text-slate-500">
+              <p className="py-8 text-center text-sm text-muted-foreground">
                 No full-season matchups yet. Generate a schedule first.
               </p>
             ) : (
               <table className="min-w-full border-collapse text-center text-xs">
                 <thead>
                   <tr>
-                    <th className="border border-slate-300 px-2 py-1">Date</th>
+                    <th className="border border-border px-2 py-1">Date</th>
                     {season.tee_times.map((t) => (
-                      <th key={t} className="border border-slate-300 px-2 py-1">
+                      <th key={t} className="border border-border px-2 py-1">
                         {formatClock(t)}
                       </th>
                     ))}
@@ -828,7 +828,7 @@ export function LeagueSchedulePanel({
                     );
                     return (
                       <tr key={w.event_id}>
-                        <td className="border border-slate-300 px-2 py-1 font-medium">
+                        <td className="border border-border px-2 py-1 font-medium">
                           {formatDisplayDate(w.event_date)}
                         </td>
                         {season.tee_times.map((t) => {
@@ -836,7 +836,7 @@ export function LeagueSchedulePanel({
                           return (
                             <td
                               key={`${w.event_id}-${t}`}
-                              className="border border-slate-300 px-2 py-1"
+                              className="border border-border px-2 py-1"
                             >
                               {cell ? (
                                 <button
@@ -865,7 +865,7 @@ export function LeagueSchedulePanel({
             {season?.teams?.length ? (
               <div className="mt-4 grid gap-1 sm:grid-cols-2">
                 {season.teams.map((t) => (
-                  <p key={t.partnership_id} className="text-xs text-slate-700">
+                  <p key={t.partnership_id} className="text-xs text-muted-foreground">
                     <span className="font-semibold">{t.team_number}.</span>{" "}
                     {t.members
                       .map((m) => formatGolferInitialLastName(m))
@@ -876,12 +876,12 @@ export function LeagueSchedulePanel({
             ) : null}
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <h3 className="text-sm font-semibold text-slate-900">
+          <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+            <h3 className="text-sm font-semibold text-foreground">
               League notes and rules
             </h3>
             <textarea
-              className="mt-2 min-h-28 w-full rounded-xl border border-slate-200 p-3 text-sm"
+              className="mt-2 min-h-28 w-full rounded-xl border border-border p-3 text-sm"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Optional notes for the printed season schedule…"
@@ -909,21 +909,21 @@ export function LeagueSchedulePanel({
 
       {subTarget ? (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-xl">
+          <div className="w-full max-w-lg rounded-2xl bg-card p-5 shadow-xl">
             <div className="flex items-center gap-2">
               <UsersRound className="h-5 w-5 text-fairway" />
-              <h3 className="text-lg font-bold text-slate-900">
+              <h3 className="text-lg font-bold text-foreground">
                 Substitute for {subTarget.label}
               </h3>
             </div>
-            <p className="mt-2 text-sm text-slate-600">
+            <p className="mt-2 text-sm text-muted-foreground">
               Applies to this league week only. Permanent partnership membership
               is unchanged.
             </p>
             <label className="mt-4 block text-sm">
               Registered clubhouse golfer
               <select
-                className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3"
+                className="mt-1 h-10 w-full rounded-xl border border-border px-3"
                 value={subGolferId}
                 onChange={(e) => {
                   setSubGolferId(e.target.value);
@@ -941,7 +941,7 @@ export function LeagueSchedulePanel({
             <label className="mt-3 block text-sm">
               Or guest golfer
               <select
-                className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3"
+                className="mt-1 h-10 w-full rounded-xl border border-border px-3"
                 value={subGuestId}
                 onChange={(e) => {
                   setSubGuestId(e.target.value);
@@ -957,7 +957,7 @@ export function LeagueSchedulePanel({
                 ))}
               </select>
             </label>
-            <label className="mt-3 flex items-center gap-2 text-sm text-slate-700">
+            <label className="mt-3 flex items-center gap-2 text-sm text-muted-foreground">
               <input
                 type="checkbox"
                 checked={confirmHistorical}
@@ -966,10 +966,10 @@ export function LeagueSchedulePanel({
               Confirm if this week already has scores (retroactive correction)
             </label>
             {confirmHistorical ? (
-              <label className="mt-3 block text-sm text-slate-700">
+              <label className="mt-3 block text-sm text-muted-foreground">
                 Correction reason (required)
                 <textarea
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                  className="mt-1 w-full rounded-xl border border-border px-3 py-2 text-sm"
                   rows={2}
                   value={correctionReason}
                   onChange={(e) => setCorrectionReason(e.target.value)}
@@ -1009,7 +1009,7 @@ export function LeagueSchedulePanel({
               </button>
               <button
                 type="button"
-                className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold"
+                className="rounded-xl border border-border px-4 py-2 text-sm font-semibold"
                 onClick={() => {
                   startTransition(async () => {
                     const result = await removeSubstituteAction({
@@ -1030,7 +1030,7 @@ export function LeagueSchedulePanel({
               </button>
               <button
                 type="button"
-                className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold"
+                className="rounded-xl border border-border px-4 py-2 text-sm font-semibold"
                 onClick={() => setSubTarget(null)}
               >
                 Cancel

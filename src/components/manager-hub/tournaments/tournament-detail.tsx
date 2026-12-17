@@ -184,16 +184,16 @@ export function TournamentDetail({
             <Link href="/dashboard/tournaments" className="hover:underline">
               Tournaments
             </Link>
-            <span className="text-slate-400"> / </span>
+            <span className="text-muted-foreground"> / </span>
             Manage
           </p>
           <div className="mt-1 flex flex-wrap items-center gap-2">
-            <h1 className="text-3xl font-bold tracking-tight text-slate-900">
+            <h1 className="text-3xl font-bold tracking-tight text-foreground">
               {tournament.name}
             </h1>
             <StatusBadge status={STATUS_LABELS[tournament.status]} />
           </div>
-          <p className="mt-2 text-slate-600">
+          <p className="mt-2 text-muted-foreground">
             {formatDateRange(tournament.start_date, tournament.end_date)} ·{" "}
             {FORMAT_LABELS[tournament.tournament_format]} ·{" "}
             {tournament.registered_golfers} golfers · {tournament.rounds_count}{" "}
@@ -207,21 +207,21 @@ export function TournamentDetail({
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <JoinCodeBadge code={joinCode} size="lg" />
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-muted-foreground">
               Permanent join code — cannot be changed or reused.
             </p>
           </div>
         </div>
         <Link
           href={`/dashboard/tournaments/${tournament.id}/edit`}
-          className="inline-flex h-10 items-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+          className="inline-flex h-10 items-center rounded-xl border border-border bg-card px-4 text-sm font-semibold text-muted-foreground hover:bg-muted"
         >
           Edit settings
         </Link>
       </div>
 
       {justCreated ? (
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-4 text-sm text-emerald-900">
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-4 text-sm text-emerald-900 dark:border-emerald-800/50 dark:bg-emerald-950/40 dark:text-emerald-300">
           <p className="font-semibold">Tournament created</p>
           <p className="mt-1">
             Share join code{" "}
@@ -235,7 +235,7 @@ export function TournamentDetail({
         </div>
       ) : null}
 
-      <div className="overflow-x-auto border-b border-slate-200">
+      <div className="overflow-x-auto border-b border-border">
         <nav className="flex min-w-max gap-1" aria-label="Tournament sections">
           {visibleTabs.map((item) => {
             const active = tab === item.id;
@@ -247,7 +247,7 @@ export function TournamentDetail({
                 className={
                   active
                     ? "border-b-2 border-fairway px-4 py-3 text-sm font-semibold text-fairway-dark"
-                    : "border-b-2 border-transparent px-4 py-3 text-sm font-medium text-slate-500 hover:text-slate-800"
+                    : "border-b-2 border-transparent px-4 py-3 text-sm font-medium text-muted-foreground hover:text-foreground"
                 }
               >
                 {item.label}
@@ -298,13 +298,13 @@ export function TournamentDetail({
               return (
                 <div
                   key={card.label}
-                  className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+                  className="rounded-2xl border border-border bg-card p-4 shadow-sm"
                 >
                   <div className="flex items-center justify-between">
-                    <p className="text-sm text-slate-500">{card.label}</p>
+                    <p className="text-sm text-muted-foreground">{card.label}</p>
                     <Icon className="h-4 w-4 text-fairway" />
                   </div>
-                  <p className="mt-2 text-3xl font-bold text-slate-900">
+                  <p className="mt-2 text-3xl font-bold text-foreground">
                     {card.value}
                   </p>
                 </div>
@@ -313,97 +313,97 @@ export function TournamentDetail({
           </div>
 
           <div className="grid gap-6 lg:grid-cols-2">
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-              <h2 className="text-lg font-bold text-slate-900">
+            <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+              <h2 className="text-lg font-bold text-foreground">
                 Tournament snapshot
               </h2>
               <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
                 <div>
-                  <dt className="text-slate-500">Format</dt>
-                  <dd className="font-semibold text-slate-900">
+                  <dt className="text-muted-foreground">Format</dt>
+                  <dd className="font-semibold text-foreground">
                     {FORMAT_LABELS[tournament.tournament_format]}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-slate-500">Next starting time</dt>
-                  <dd className="font-semibold text-slate-900">
+                  <dt className="text-muted-foreground">Next starting time</dt>
+                  <dd className="font-semibold text-foreground">
                     {nextRound
                       ? `${formatDisplayDate(nextRound.round_date)} · ${formatDisplayTime(nextRound.start_time)}`
                       : "—"}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-slate-500">Course</dt>
-                  <dd className="font-semibold text-slate-900">
+                  <dt className="text-muted-foreground">Course</dt>
+                  <dd className="font-semibold text-foreground">
                     {tournament.holes} holes ·{" "}
                     {COURSE_SIDE_LABELS[tournament.course_side] ??
                       tournament.course_side}
                   </dd>
                 </div>
                 <div>
-                  <dt className="flex items-center gap-1 text-slate-500">
+                  <dt className="flex items-center gap-1 text-muted-foreground">
                     Tournament handicap
                     {handicapsLocked ? (
-                      <Lock className="h-3.5 w-3.5 text-slate-500" aria-hidden />
+                      <Lock className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
                     ) : null}
                   </dt>
-                  <dd className="font-semibold text-slate-900">
+                  <dd className="font-semibold text-foreground">
                     {handicapsLocked
                       ? "Locked for this event"
                       : "Not locked yet"}
                   </dd>
                 </div>
                 <div className="sm:col-span-2">
-                  <dt className="text-slate-500">Live scoring progress</dt>
-                  <dd className="mt-1 font-medium text-slate-700">
+                  <dt className="text-muted-foreground">Live scoring progress</dt>
+                  <dd className="mt-1 font-medium text-muted-foreground">
                     Scoring engine not connected yet. Progress will appear here
                     once scorecards can be submitted.
                   </dd>
                 </div>
               </dl>
-              <p className="mt-4 text-xs text-slate-500">
+              <p className="mt-4 text-xs text-muted-foreground">
                 FairCard Handicaps are internal estimates, not USGA or GHIN
                 Handicap Indexes. Snapshots will lock when a tournament
                 officially begins.
               </p>
             </section>
 
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-              <h2 className="text-lg font-bold text-slate-900">Quick actions</h2>
+            <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+              <h2 className="text-lg font-bold text-foreground">Quick actions</h2>
               <div className="mt-4 grid gap-2 sm:grid-cols-2">
                 <button
                   type="button"
                   onClick={() => selectTab("players")}
                   disabled={!canManagePlayers}
-                  className="rounded-xl border border-slate-200 px-3 py-3 text-left text-sm font-semibold text-slate-800 hover:bg-fairway-soft/50 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="rounded-xl border border-border px-3 py-3 text-left text-sm font-semibold text-foreground hover:bg-fairway-soft/50 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Manage Players
                 </button>
                 <button
                   type="button"
                   onClick={() => selectTab("pairings")}
-                  className="rounded-xl border border-slate-200 px-3 py-3 text-left text-sm font-semibold text-slate-800 hover:bg-fairway-soft/50"
+                  className="rounded-xl border border-border px-3 py-3 text-left text-sm font-semibold text-foreground hover:bg-fairway-soft/50"
                 >
                   Create Pairings
                 </button>
                 <button
                   type="button"
                   onClick={() => selectTab("rounds")}
-                  className="rounded-xl border border-slate-200 px-3 py-3 text-left text-sm font-semibold text-slate-800 hover:bg-fairway-soft/50"
+                  className="rounded-xl border border-border px-3 py-3 text-left text-sm font-semibold text-foreground hover:bg-fairway-soft/50"
                 >
                   Manage Tee Times
                 </button>
                 <button
                   type="button"
                   onClick={() => selectTab("scoring")}
-                  className="rounded-xl border border-slate-200 px-3 py-3 text-left text-sm font-semibold text-slate-800 hover:bg-fairway-soft/50"
+                  className="rounded-xl border border-border px-3 py-3 text-left text-sm font-semibold text-foreground hover:bg-fairway-soft/50"
                 >
                   Enter Scores
                 </button>
                 <button
                   type="button"
                   onClick={() => selectTab("leaderboard")}
-                  className="rounded-xl border border-slate-200 px-3 py-3 text-left text-sm font-semibold text-slate-800 hover:bg-fairway-soft/50"
+                  className="rounded-xl border border-border px-3 py-3 text-left text-sm font-semibold text-foreground hover:bg-fairway-soft/50"
                 >
                   View Leaderboard
                 </button>
@@ -415,7 +415,7 @@ export function TournamentDetail({
                       ? "Locks each golfer's FairCard Handicap snapshot for the event."
                       : "Start is available before the tournament has begun."
                   }
-                  className="rounded-xl border border-slate-200 px-3 py-3 text-left text-sm font-semibold text-slate-800 hover:bg-fairway-soft/50 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="rounded-xl border border-border px-3 py-3 text-left text-sm font-semibold text-foreground hover:bg-fairway-soft/50 disabled:cursor-not-allowed disabled:opacity-50"
                   onClick={() => {
                     setMessage(null);
                     startTransition(async () => {
@@ -435,11 +435,11 @@ export function TournamentDetail({
                 >
                   Start Tournament
                 </button>
-                <div className="rounded-xl border border-slate-200 px-3 py-3 sm:col-span-2">
-                  <p className="text-sm font-semibold text-slate-800">
+                <div className="rounded-xl border border-border px-3 py-3 sm:col-span-2">
+                  <p className="text-sm font-semibold text-foreground">
                     Finalize Tournament
                   </p>
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-1 text-xs text-muted-foreground">
                     Type FINALIZE to confirm. Safe to retry. Eligible individual
                     rounds are marked for FairCard Handicap processing; team
                     scramble/alternate-shot scores are excluded.
@@ -450,7 +450,7 @@ export function TournamentDetail({
                       onChange={(e) => setFinalizeConfirm(e.target.value)}
                       placeholder="FINALIZE"
                       disabled={!canFinalize || pending}
-                      className="h-10 flex-1 rounded-lg border border-slate-200 px-3 text-sm disabled:opacity-50"
+                      className="h-10 flex-1 rounded-lg border border-border px-3 text-sm disabled:opacity-50"
                     />
                     <button
                       type="button"
@@ -459,7 +459,7 @@ export function TournamentDetail({
                         pending ||
                         finalizeConfirm.trim().toUpperCase() !== "FINALIZE"
                       }
-                      className="rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                      className="rounded-lg bg-foreground px-4 text-sm font-semibold text-background disabled:cursor-not-allowed disabled:opacity-50"
                       onClick={() => {
                         setMessage(null);
                         startTransition(async () => {
@@ -484,15 +484,15 @@ export function TournamentDetail({
               </div>
             </section>
 
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-2">
+            <section className="rounded-2xl border border-border bg-card p-5 shadow-sm lg:col-span-2">
               <div className="mb-3 flex items-center gap-2">
                 <CalendarDays className="h-4 w-4 text-fairway" />
-                <h2 className="text-lg font-bold text-slate-900">
+                <h2 className="text-lg font-bold text-foreground">
                   Upcoming rounds
                 </h2>
               </div>
               {rounds.length === 0 ? (
-                <p className="text-sm text-slate-600">
+                <p className="text-sm text-muted-foreground">
                   No rounds configured. Edit the tournament to add round
                   schedules.
                 </p>
@@ -501,13 +501,13 @@ export function TournamentDetail({
                   {rounds.map((round) => (
                     <li
                       key={round.id}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-100 px-3 py-2 text-sm"
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border px-3 py-2 text-sm"
                     >
-                      <span className="font-medium text-slate-800">
+                      <span className="font-medium text-foreground">
                         Round {round.round_number} ·{" "}
                         {formatDisplayDate(round.round_date)}
                       </span>
-                      <span className="text-slate-500 capitalize">
+                      <span className="text-muted-foreground capitalize">
                         {formatDisplayTime(round.start_time)} ·{" "}
                         {round.holes ?? tournament.holes} holes ·{" "}
                         {round.status.replace("_", " ")}
@@ -530,15 +530,15 @@ export function TournamentDetail({
       ) : null}
 
       {tab === "rounds" ? (
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-lg font-bold text-slate-900">Round schedule</h2>
-          <p className="mt-1 text-sm text-slate-600">
+        <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+          <h2 className="text-lg font-bold text-foreground">Round schedule</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
             Dates, start times, and tee settings saved with this tournament.
             Pairing and live tee-sheet overrides will use this schedule.
           </p>
           <div className="mt-4 overflow-x-auto">
             <table className="min-w-full text-left text-sm">
-              <thead className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
+              <thead className="border-b border-border text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
                   <th className="px-2 py-2">Round</th>
                   <th className="px-2 py-2">Date</th>
@@ -553,9 +553,9 @@ export function TournamentDetail({
                 {rounds.map((round) => (
                   <tr
                     key={round.id}
-                    className="border-b border-slate-100 last:border-0"
+                    className="border-b border-border last:border-0"
                   >
-                    <td className="px-2 py-3 font-semibold text-slate-900">
+                    <td className="px-2 py-3 font-semibold text-foreground">
                       {round.round_number}
                     </td>
                     <td className="px-2 py-3">
@@ -608,8 +608,8 @@ export function TournamentDetail({
 
       {tab === "scoring" ? (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm shadow-sm">
-            <p className="text-slate-600">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-sm shadow-sm">
+            <p className="text-muted-foreground">
               Clubhouse-wide live monitoring and audited corrections use the
               shared Live Scoring backend.
             </p>
@@ -617,7 +617,7 @@ export function TournamentDetail({
               href={`/dashboard/scoring?kind=tournament&id=${tournament.id}${
                 currentRound?.id ? `&round=${currentRound.id}` : ""
               }`}
-              className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50"
+              className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted"
             >
               Open Live Scoring
             </Link>
@@ -664,13 +664,13 @@ export function TournamentDetail({
       ) : null}
 
       {tab === "settings" ? (
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div>
-              <h2 className="text-lg font-bold text-slate-900">
+              <h2 className="text-lg font-bold text-foreground">
                 Tournament settings
               </h2>
-              <p className="mt-1 text-sm text-slate-600">
+              <p className="mt-1 text-sm text-muted-foreground">
                 Review saved configuration. Use Edit settings to change values.
               </p>
             </div>
@@ -716,15 +716,15 @@ export function TournamentDetail({
               ["Join code", joinCode || "—"],
             ].map(([label, value]) => (
               <div key={label}>
-                <dt className="text-slate-500">{label}</dt>
-                <dd className="mt-0.5 font-semibold text-slate-900">{value}</dd>
+                <dt className="text-muted-foreground">{label}</dt>
+                <dd className="mt-0.5 font-semibold text-foreground">{value}</dd>
               </div>
             ))}
           </dl>
           {tournament.description ? (
-            <div className="mt-5 border-t border-slate-100 pt-4">
-              <p className="text-sm text-slate-500">Description</p>
-              <p className="mt-1 text-sm text-slate-800">
+            <div className="mt-5 border-t border-border pt-4">
+              <p className="text-sm text-muted-foreground">Description</p>
+              <p className="mt-1 text-sm text-foreground">
                 {tournament.description}
               </p>
             </div>
