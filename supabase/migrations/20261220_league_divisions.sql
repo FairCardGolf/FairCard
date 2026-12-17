@@ -593,10 +593,10 @@ begin
 
   v_scope_division := p_division_scope;
   if v_scope_division is null then
-    select nullif(v_m->>'division_id', '')::uuid
+    select nullif(elem->>'division_id', '')::uuid
     into v_scope_division
-    from jsonb_array_elements(coalesce(p_matchups, '[]'::jsonb)) v_m
-    where nullif(v_m->>'division_id', '') is not null
+    from jsonb_array_elements(coalesce(p_matchups, '[]'::jsonb)) as elem
+    where nullif(elem->>'division_id', '') is not null
     limit 1;
     if v_scope_division is not null
        and exists (

@@ -234,6 +234,15 @@ export async function calculateWeeklyIndividualPayouts(options: {
   );
 
   if (options.finalize) {
+    // Idempotent: if this week already has calculated payouts for these keys,
+    // do not increment the prize pot again.
+    const { count: existingCount } = await supabase
+      .from("league_payout_records")
+      .select("id", { count: "exact", head: true })
+      .eq("league_event_id", options.eventId)
+      .eq("prize_pot_id", pot.id);
+    const alreadyFinalized = (existingCount ?? 0) > 0;
+
     for (const line of calc.lines) {
       const payoutKey = `payout:${options.eventId}:${line.flightIndex}:${line.golferId}`;
       const { error } = await supabase.from("league_payout_records").upsert(
@@ -247,27 +256,42 @@ export async function calculateWeeklyIndividualPayouts(options: {
           status: "calculated",
           payout_key: payoutKey,
         },
-        { onConflict: "payout_key" }
+        { onConflict: "payout_key", ignoreDuplicates: true }
       );
       if (error) {
         console.error("payout upsert:", error);
         return { ok: false, message: "Could not record payouts." };
       }
     }
-    const awardCents = calc.awardedDollars * 100;
-    const { error: potErr } = await supabase
-      .from("league_prize_pots")
-      .update({
-        awarded_cents: Number(pot.awarded_cents) + awardCents,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", pot.id)
-      .eq("awarded_cents", pot.awarded_cents); // optimistic concurrency
-    if (potErr) {
+
+    if (!alreadyFinalized) {
+      const awardCents = calc.awardedDollars * 100;
+      const { data: updated, error: potErr } = await supabase
+        .from("league_prize_pots")
+        .update({
+          awarded_cents: Number(pot.awarded_cents) + awardCents,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", pot.id)
+        .eq("awarded_cents", pot.awarded_cents) // optimistic concurrency
+        .select("id")
+        .maybeSingle();
+      if (potErr || !updated) {
+        return {
+          ok: false,
+          message:
+            "Prize pot was updated concurrently. Reload and retry payout finalization.",
+        };
+      }
+    } else {
       return {
-        ok: false,
-        message:
-          "Prize pot was updated concurrently. Reload and retry payout finalization.",
+        ok: true,
+        awardedDollars: 0,
+        unallocatedDollars: calc.unallocatedDollars,
+        remainingPotDollars:
+          Number(pot.total_pot_cents) / 100 - Number(pot.awarded_cents) / 100,
+        flightCount: options.flightCount,
+        lines: calc.lines,
       };
     }
   }

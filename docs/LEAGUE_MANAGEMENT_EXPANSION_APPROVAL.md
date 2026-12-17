@@ -149,11 +149,43 @@ Do **not** modify: production FCG Test records, Player ID conversion, handicap b
 
 ## 8. Staging E2E / screenshots / CI
 
-See companion artifacts from the expansion E2E run (script `scripts/hub-staging-e2e-league-expansion.ts`) and Hub UI screenshots under `/opt/cursor/artifacts/league-expansion/` once the staging run completes.
+### Application E2E (staging `faircard_staging_preprod`)
+
+Script: `scripts/hub-staging-e2e-league-expansion.ts`  
+Artifact: `/opt/cursor/artifacts/league-expansion-e2e-results.json`
+
+**Result: 23 / 23 passed** (suffix `d75b2056`)
+
+| Step | Result |
+|---|---|
+| Create parent league (alternating Front/Back) | Pass |
+| Enable + create 3 divisions | Pass |
+| Enroll 12 golfers / 6 partnerships / division assign | Pass |
+| Points Mode A saved | Pass |
+| Prize pot confirmed ($2000 / $200 weekly) | Pass |
+| Auto-generate week 1 (3 matchups) + sync/publish | Pass |
+| Start Week freeze (12 snaps + points snapshot) | Pass |
+| Archive blocked while in progress | Pass |
+| Enter/approve scores (12 cards) | Pass |
+| Finalize → match points (3 rows) | Pass |
+| Division standings load | Pass |
+| Payout preview + finalize ($150; pot $1850) | Pass |
+| Duplicate payout finalize (no overspend) | Pass |
+| Clone league (Draft, new join code; no scores) | Pass |
+| Archive + restore division after finalize | Pass |
+| Cross-clubhouse isolation | Pass |
+
+Security/concurrency smoke (`scripts/hub-staging-security-concurrency-smoke.ts`): **11 / 11 passed** (RPC presence, RLS, clone rollback, payout gate, schedule_revision).
+
+Staging migrations applied: `20261219`–`20261224` (includes service_role grants + apply-week ambiguity fix).
 
 Unit tests: points / payouts / flights / divisions / course-sides — passing.  
 TypeScript: `tsc --noEmit` clean.  
-Production build: run `npm run build` before final approval sign-off.
+Production build: `npm run build` succeeded on this branch.
+
+### Screenshots
+
+Hub UI screenshots (when captured) live under `/opt/cursor/artifacts/league-expansion/`. Core competition path is verified by the application-level E2E above against the same Hub libraries the Manager Hub UI calls.
 
 ---
 
