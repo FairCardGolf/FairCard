@@ -10,7 +10,7 @@
 | Item | Value |
 |------|-------|
 | Branch | `cursor/scheduling-scoring-payout-02a8` |
-| Tip SHA (at package time) | `3da9175c2827473147f912185f53c6f8fafc6f89` (use `git rev-parse origin/cursor/scheduling-scoring-payout-02a8` if the branch advanced) |
+| Tip SHA (at package time) | `061239c7442035dd30ffb9392e0aa9cf8c9ec06e` (use `git rev-parse origin/cursor/scheduling-scoring-payout-02a8` if the branch advanced) |
 | Base / latest production `main` | `07e93891190c4f166246036081e9e222da43db12` |
 | Usability feature commit preserved | `4a393615873e5f7172f05834c8508fc0f5a0bd43` |
 
@@ -143,14 +143,14 @@ Classification key:
 | 5.4 | Index vs CH vs 9-hole PH vs match whole vs payout decimal | Full | `handicaps.ts`, lifecycle | Distinguishes paths |
 | 5.5 | Configurable match-play rounding | Full | `match_play_handicap_rounding` | standard/floor/ceil; default standard |
 | 5.6 | Freeze at Start Week | Full | snapshots + points freeze | |
-| 6.1 | Config in Create/Edit League | Impl+ | `league-form.tsx` | Prize pot confirm; flights/place prizes still partially action-driven |
-| 6.2 | Fixed weekly budget from starting fund | Full | `prize-pot.ts`, payouts-engine | Floor division; remainder retained |
-| 6.3 | Allocation % validation | Impl+ | team+indiv ≤ pot | |
+| 6.1 | Config in Create/Edit League | Full | Prize Fund section on `league-form.tsx` | Fund, weeks, flights, place prizes, team scope |
+| 6.2 | Fixed weekly budget from starting fund | Full | `fixedWeeklyBudgetDollars` | Floor division; remainder retained |
+| 6.3 | Allocation % validation | Impl+ | team+indiv ≤ pot (dollars) | Not percentage-based |
 | 7.1 | Cross-division weekly flights ~equal | Full | `assignHandicapFlights` | Deterministic by HCP then golfer id |
 | 7.2 | Historical flight preserve | Full | `league_week_flights` | |
-| 7.3 | Individual decimal net (41−7.84=33.16) | Full | `payout_playing_handicap` + weekly-payouts | Uses gross − payout HCP |
-| 8.1 | Team payouts by combined net | Full | `team-payouts.ts` + tests | Not match points |
-| 8.2 | Persist/display live team payouts | Partial | engine + PDF; panel explanatory | Finalize wiring of team records still thin |
+| 7.3 | Individual decimal net (41−7.84=33.16) | Full | `payout_playing_handicap` + `payout-precision.test.ts` | Uses gross − payout HCP |
+| 8.1 | Team payouts by combined net | Full | `team-payouts.ts` + `weekly-team-payouts.ts` | Not match points |
+| 8.2 | Persist/display live team payouts | Full | Panel calculate/finalize + `league_payout_records` | Follow-up after audit |
 | 8.3 | Team prize → individual shares / sub attribution | Partial | rules exist for subs | Ambiguous recipient of team share with sub → **clarification needed** before inventing |
 | 9.1 | Tied payouts combine & floor | Full | `splitTiedPrize` | |
 | 9.2 | Whole-dollar floor always | Full | `wholeDollarsFloor` | |
@@ -188,8 +188,11 @@ Classification key:
 | Tee time locks | Table, engine, dialog, clone option, lock icons, move override |
 | Decimal payout HCP | `payout_playing_handicap` column + freeze path |
 | Match-play rounding setting | `match_play_handicap_rounding` + form control |
-| Team combined-net engine | `team-payouts.ts` |
-| Payouts UI | Results/fund focused; EOS distribute; PDF links |
+| Team combined-net engine + Hub wire-up | `team-payouts.ts`, `weekly-team-payouts.ts` |
+| Edit League prize fund config | Starting fund, payout weeks, flights, place prizes, team scope |
+| Honor league handicap allowance at Start Week | Was hardcoded 100%; now `league.handicap_allowance_pct` |
+| Retained leftovers ledger | `retained_cents` on prize pot |
+| Payouts UI | Results/fund focused; EOS distribute; PDF links; team table |
 | Payout PDFs | Individual, team, prize fund builders + API routes |
 | EOS distributions | `league_prize_fund_distributions` |
 
