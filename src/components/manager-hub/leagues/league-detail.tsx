@@ -17,7 +17,9 @@ import {
 } from "@/app/dashboard/(hub)/handicaps/actions";
 import { JoinCodeBadge } from "@/components/manager-hub/leagues/join-code-badge";
 import { LeagueDivisionsPanel } from "@/components/manager-hub/leagues/league-divisions-panel";
+import { LeaguePayoutsPanel } from "@/components/manager-hub/leagues/league-payouts-panel";
 import { LeaguePlayersPanel } from "@/components/manager-hub/leagues/league-players-panel";
+import { LeaguePointsPanel } from "@/components/manager-hub/leagues/league-points-panel";
 import { LeagueSchedulePanel } from "@/components/manager-hub/leagues/league-schedule-panel";
 import { StatusBadge } from "@/components/manager-hub/status-badge";
 import {
@@ -43,6 +45,8 @@ const TABS = [
   { id: "schedule", label: "Schedule" },
   { id: "pairings", label: "Pairings" },
   { id: "scoring", label: "Scoring" },
+  { id: "points", label: "Points" },
+  { id: "payouts", label: "Payouts" },
   { id: "standings", label: "Standings" },
   { id: "results", label: "Results" },
   { id: "settings", label: "Settings" },
@@ -421,6 +425,12 @@ export function LeagueDetail({
           </ul>
         </section>
       ) : null}
+
+      {tab === "points" ? (
+        <LeaguePointsPanel league={league} divisions={divisions} />
+      ) : null}
+
+      {tab === "payouts" ? <LeaguePayoutsPanel league={league} /> : null}
 
       {tab === "scoring" ? (
         <section className="space-y-4">

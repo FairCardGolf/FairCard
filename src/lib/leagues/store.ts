@@ -758,6 +758,103 @@ export async function archiveLeagueForManager(
   }
 }
 
+export async function restoreLeagueForManager(
+  session: ManagerSession,
+  leagueId: string
+): Promise<void> {
+  const existing = await getLeagueForManager(session, leagueId);
+  if (!existing) throw new Error("League not found.");
+  if (!existing.clubhouse_id) {
+    throw new Error("League is missing clubhouse authorization.");
+  }
+  const supabase = requireSupabase();
+  const now = new Date().toISOString();
+  const { error } = await supabase
+    .from("leagues")
+    .update({
+      status: "draft",
+      archived_at: null,
+      updated_at: now,
+    })
+    .eq("id", leagueId)
+    .eq("clubhouse_id", existing.clubhouse_id);
+  if (error) throw new Error("Could not restore the league.");
+}
+
+/**
+ * Permanent delete only when the league has no protected historical records.
+ * Never deletes golfers, Player IDs, memberships outside this league, or
+ * reusable clubhouse partnerships. Join codes are never reused (row deleted).
+ */
+export async function deleteLeagueForManager(
+  session: ManagerSession,
+  leagueId: string,
+  confirmName: string
+): Promise<void> {
+  const existing = await getLeagueForManager(session, leagueId);
+  if (!existing) throw new Error("League not found.");
+  if (!existing.clubhouse_id) {
+    throw new Error("League is missing clubhouse authorization.");
+  }
+  if (confirmName.trim() !== existing.name) {
+    throw new Error("Type the exact league name to confirm permanent deletion.");
+  }
+
+  const supabase = requireSupabase();
+  const eventIds = (existing.events ?? []).map((e) => e.id);
+
+  if (eventIds.length) {
+    const { count: scorecards } = await supabase
+      .from("league_scorecards")
+      .select("id", { count: "exact", head: true })
+      .in("league_event_id", eventIds);
+    if ((scorecards ?? 0) > 0) {
+      throw new Error(
+        "This league has scorecards. Archive it instead of deleting."
+      );
+    }
+    const { count: snaps } = await supabase
+      .from("league_event_handicap_snapshots")
+      .select("id", { count: "exact", head: true })
+      .in("league_event_id", eventIds);
+    if ((snaps ?? 0) > 0) {
+      throw new Error(
+        "This league has handicap locks. Archive it instead of deleting."
+      );
+    }
+    const { count: points } = await supabase
+      .from("league_match_point_results")
+      .select("id", { count: "exact", head: true })
+      .eq("league_id", leagueId);
+    if ((points ?? 0) > 0) {
+      throw new Error(
+        "This league has points history. Archive it instead of deleting."
+      );
+    }
+    const { count: payouts } = await supabase
+      .from("league_payout_records")
+      .select("id", { count: "exact", head: true })
+      .eq("league_id", leagueId);
+    if ((payouts ?? 0) > 0) {
+      throw new Error(
+        "This league has payout records. Archive it instead of deleting."
+      );
+    }
+  }
+
+  const { error } = await supabase
+    .from("leagues")
+    .delete()
+    .eq("id", leagueId)
+    .eq("clubhouse_id", existing.clubhouse_id);
+  if (error) {
+    console.error("deleteLeague:", error);
+    throw new Error(
+      "Could not delete the league. Archive it if historical dependencies remain."
+    );
+  }
+}
+
 export async function updateLeagueEventForManager(
   session: ManagerSession,
   leagueId: string,

@@ -8,7 +8,9 @@ import {
 import {
   archiveLeagueForManager,
   createLeagueForManager,
+  deleteLeagueForManager,
   duplicateLeagueForManager,
+  restoreLeagueForManager,
   updateLeagueEventForManager,
   updateLeagueForManager,
   updateManagerCourseCodePrefix,
@@ -126,6 +128,42 @@ export async function archiveLeagueAction(
       ok: false,
       message:
         error instanceof Error ? error.message : "Could not archive the league.",
+    };
+  }
+}
+
+export async function restoreLeagueAction(
+  leagueId: string
+): Promise<ActionResult> {
+  try {
+    const session = await requireLeagueManager();
+    await restoreLeagueForManager(session, leagueId);
+    revalidateLeague(leagueId);
+    return { ok: true, id: leagueId };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof Error ? error.message : "Could not restore the league.",
+    };
+  }
+}
+
+export async function deleteLeagueAction(
+  leagueId: string,
+  confirmName: string
+): Promise<ActionResult> {
+  try {
+    const session = await requireLeagueManager();
+    await deleteLeagueForManager(session, leagueId, confirmName);
+    revalidatePath("/dashboard/leagues");
+    revalidatePath("/dashboard");
+    return { ok: true, id: leagueId };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof Error ? error.message : "Could not delete the league.",
     };
   }
 }

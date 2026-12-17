@@ -2,7 +2,7 @@
 
 **Branch:** `cursor/league-management-expansion-02a8`  
 **Base:** production `main` @ `74a62f3`  
-**Status:** Phase A implemented on branch (staging migration applied to `faircard_staging_preprod` only). **No production merge / deploy / migration until explicit approval.**
+**Status:** Phases A–E foundations on branch. Staging migrations applied to `faircard_staging_preprod` only (`20261219`, `20261220`, `20261221`). **No production merge / deploy / migration until explicit approval.**
 
 ## Identity inventory (reuse first)
 
@@ -71,17 +71,18 @@ Week override changes **only** that event’s `course_side` / `holes`; does not 
 - Atomic RPCs persist `division_id` / optional `team_*_id`; `p_division_scope` limits deletes to one division
 - Hub Divisions tab + Schedule division selector
 
-## Later phases (planned)
+## Phases C–E (foundations shipped)
 
-- **C:** Points rules + combined team match-play engine + division standings
-- **D:** Prize pots, handicap flights, whole-dollar payouts
-- **E:** Clone / Archive / Delete league; collapsible Hub sidebar
+- **C:** Pure `points-engine` (combined team match play + standings aggregation) with automated tests; Points tab + configurable `extra_hole_points_rule`; DB tables for settings/results.
+- **D:** Pure `payouts-engine` (whole-dollar floor, tied splits, flights, pot caps) with tests; Payouts tab preview; prize pot / payout / flight tables.
+- **E:** League options menu (Manage / Clone / Archive / Restore / Delete-with-name-confirm); collapsible Manager Hub sidebar (56↔120, overlay expand, pin + localStorage); delete blocked when protected history exists.
 
-## Open business-rule questions (stop rather than invent)
+## Open business-rule questions (still need confirmation)
 
-1. When combined handicap difference > 9, exact interaction of **extra strokes vs extra hole points** needs confirmation before Phase C ships defaults beyond “configurable”.
+1. Default for handicap difference > 9: UI defaults to **extra strokes + extra hole points**, with **strokes_only** as the alternate — confirm production default.
 2. Whether individual weekly flights must exclude guests / substitutes by default.
 3. Whether archiving a division freezes only that division’s weeks or the whole parent season UI.
+4. Full clone wizard (copy enrollment / divisions / prize pot confirmation) beyond the current draft settings duplicate.
 
 ## Compatibility
 
