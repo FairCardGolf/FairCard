@@ -636,6 +636,23 @@ export async function assignSubstitute(options: {
   if (!league) return { ok: false, message: "League not found." };
   const supabase = requireSupabase();
 
+  const { data: eventPhase } = await supabase
+    .from("league_events")
+    .select("finalized_at, competition_phase")
+    .eq("id", options.eventId)
+    .maybeSingle();
+  if (
+    (eventPhase?.finalized_at ||
+      eventPhase?.competition_phase === "finalized") &&
+    !options.confirmHistorical
+  ) {
+    return {
+      ok: false,
+      message:
+        "This week is finalized. Use the audited substitute correction workflow (with confirmation) to change who played.",
+    };
+  }
+
   const { data: part } = await supabase
     .from("league_event_matchup_participants")
     .select("*")
@@ -961,6 +978,23 @@ export async function removeSubstitute(options: {
 }): Promise<{ ok: true } | { ok: false; message: string }> {
   const clubhouse = await requireClubhouse(options.session);
   const supabase = requireSupabase();
+
+  const { data: eventPhase } = await supabase
+    .from("league_events")
+    .select("finalized_at, competition_phase")
+    .eq("id", options.eventId)
+    .maybeSingle();
+  if (
+    eventPhase?.finalized_at ||
+    eventPhase?.competition_phase === "finalized"
+  ) {
+    return {
+      ok: false,
+      message:
+        "This week is finalized. Restoring the original golfer requires the audited correction workflow so scorecard identities stay intact.",
+    };
+  }
+
   const { data: part } = await supabase
     .from("league_event_matchup_participants")
     .select("*")
