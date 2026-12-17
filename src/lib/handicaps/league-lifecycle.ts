@@ -84,8 +84,28 @@ export async function startLeagueWeek(options: {
   }
 
   const layout = await getPrimaryCourseLayout(options.session);
-  const tee = layout?.tees?.[0] ?? null;
-  const coursePar = layout?.totals?.totalPar ?? null;
+  const {
+    findClubhouseTee,
+    parForSide,
+    resolveTeeRatingsForSide,
+  } = await import("@/lib/tournaments/clubhouse-course");
+  const courseSide =
+    event.course_side ??
+    league.course_side ??
+    (event.holes === 9 ? "front_nine" : "full_course");
+  const tee =
+    findClubhouseTee(layout?.tees ?? [], league.tee_selection) ??
+    layout?.tees?.[0] ??
+    null;
+  const sidePar =
+    layout?.holes?.length && layout.holes.length > 0
+      ? parForSide(layout.holes, courseSide)
+      : null;
+  const resolvedRatings = resolveTeeRatingsForSide(
+    tee,
+    courseSide,
+    sidePar != null && sidePar > 0 ? sidePar : null
+  );
   const holes = (event.holes === 9 ? 9 : 18) as 9 | 18;
   const allowance = 100;
 
@@ -200,14 +220,15 @@ export async function startLeagueWeek(options: {
 
     let courseHandicap: number | null = null;
     let playingHandicap: number | null = null;
+    // Never invent ratings — only use clubhouse side-specific CR/Slope/par.
     const teeRatings =
-      tee?.course_rating != null &&
-      tee?.slope_rating != null &&
-      coursePar != null
+      resolvedRatings.course_rating != null &&
+      resolvedRatings.slope_rating != null &&
+      resolvedRatings.tee_par != null
         ? {
-            course_rating: Number(tee.course_rating),
-            slope_rating: Number(tee.slope_rating),
-            par: Number(coursePar),
+            course_rating: Number(resolvedRatings.course_rating),
+            slope_rating: Number(resolvedRatings.slope_rating),
+            par: Number(resolvedRatings.tee_par),
           }
         : null;
     if (teeRatings) {
@@ -236,7 +257,8 @@ export async function startLeagueWeek(options: {
       course_rating: teeRatings?.course_rating ?? null,
       slope_rating: teeRatings?.slope_rating ?? null,
       tee_par: teeRatings?.par ?? null,
-      tee_selection: null,
+      tee_selection: league.tee_selection ?? null,
+      course_side: courseSide,
     });
   }
 

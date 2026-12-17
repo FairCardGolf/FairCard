@@ -44,7 +44,12 @@ export type WeekScheduleView = {
   event_date: string;
   start_time: string;
   holes: number;
+  course_side: "front_nine" | "back_nine" | "full_course";
   status: string;
+  competition_phase?: string | null;
+  started_at?: string | null;
+  finalized_at?: string | null;
+  scorecard_count?: number;
   /** Optimistic concurrency token for atomic Schedule saves. */
   schedule_revision: number;
   matchups: ScheduleMatchup[];

@@ -1,11 +1,13 @@
 import {
   COMPETITION_TYPES,
+  COURSE_SIDE_MODES,
   COURSE_SIDES,
   PAIRING_MODES,
   SCORING_BASES,
   SCORING_FORMATS,
   START_STYLES,
   WEEKDAYS,
+  type CourseSideMode,
   type LeagueInput,
 } from "@/lib/leagues/types";
 
@@ -74,6 +76,25 @@ export function validateLeagueInput(
 
   if (!raw.course_side || !COURSE_SIDES.includes(raw.course_side)) {
     fieldErrors.course_side = "Choose front nine, back nine, or full course.";
+  }
+
+  const course_side_mode: CourseSideMode =
+    raw.course_side_mode && COURSE_SIDE_MODES.includes(raw.course_side_mode)
+      ? raw.course_side_mode
+      : "static";
+  let alternate_start_side: "front_nine" | "back_nine" | null =
+    raw.alternate_start_side === "back_nine"
+      ? "back_nine"
+      : raw.alternate_start_side === "front_nine"
+        ? "front_nine"
+        : null;
+  if (course_side_mode === "alternate") {
+    if (!alternate_start_side) {
+      fieldErrors.alternate_start_side =
+        "Choose whether Week 1 starts on the Front 9 or Back 9.";
+    }
+  } else {
+    alternate_start_side = null;
   }
 
   if (
@@ -196,6 +217,8 @@ export function validateLeagueInput(
       default_start_time,
       holes: holes as 9 | 18,
       course_side: raw.course_side!,
+      course_side_mode,
+      alternate_start_side,
       tee_selection: raw.tee_selection!,
       competition_type: raw.competition_type!,
       scoring_format: raw.scoring_format!,

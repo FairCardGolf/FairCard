@@ -177,6 +177,7 @@ export async function previewWeekSettingsAction(input: {
     start_time?: string;
     tee_interval_minutes?: number | null;
     holes?: number;
+    course_side?: "front_nine" | "back_nine" | "full_course";
     first_tee_time?: string | null;
   };
 }) {
@@ -206,6 +207,7 @@ export async function applyWeekSettingsAction(input: {
     start_time?: string;
     tee_interval_minutes?: number | null;
     holes?: number;
+    course_side?: "front_nine" | "back_nine" | "full_course";
     first_tee_time?: string | null;
   };
   confirmAffectsScores?: boolean;

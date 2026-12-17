@@ -40,12 +40,14 @@ import {
   formatDisplayDate,
   formatDisplayTime,
 } from "@/lib/leagues/schedule";
+import { courseSideLabel } from "@/lib/leagues/course-sides";
 import { addMinutesToTime } from "@/lib/leagues/tee-times";
 import type { LeaguePlayerRow } from "@/lib/leagues/players";
-import type { League } from "@/lib/leagues/types";
+import type { CourseSide, League } from "@/lib/leagues/types";
 import { formatGolferInitialLastName } from "@/lib/schedule/display-names";
 import { computeUnassignedGolferIds } from "@/lib/schedule/unassigned";
 import { cascadeTeeTimesAfterChange } from "@/lib/schedule/tee-time-adjust";
+import { describeWeekProtection } from "@/lib/schedule/week-protection";
 import type {
   FullSeasonScheduleView,
   LeagueTeamNumber,
@@ -148,6 +150,9 @@ export function LeagueSchedulePanel({
   const [weekStart, setWeekStart] = useState("");
   const [weekInterval, setWeekInterval] = useState(7);
   const [weekHoles, setWeekHoles] = useState<9 | 18>(18);
+  const [weekCourseSide, setWeekCourseSide] =
+    useState<CourseSide>("full_course");
+  const [autoGenerateOpen, setAutoGenerateOpen] = useState(false);
   const [applyScope, setApplyScope] =
     useState<WeekSettingsApplyScope>("this");
   const [settingsPreview, setSettingsPreview] = useState<string | null>(null);
@@ -219,10 +224,22 @@ export function LeagueSchedulePanel({
         ev.tee_interval_minutes ?? league.tee_interval_minutes ?? 7
       );
       setWeekHoles((ev.holes === 9 ? 9 : 18) as 9 | 18);
+      setWeekCourseSide(
+        (ev.course_side as CourseSide) ||
+          league.course_side ||
+          (ev.holes === 9 ? "front_nine" : "full_course")
+      );
       setSettingsPreview(null);
+      setAutoGenerateOpen(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedEventId, league.id]);
+
+  useEffect(() => {
+    if (!week) return;
+    setWeekCourseSide(week.course_side);
+    setWeekHoles((week.holes === 9 ? 9 : 18) as 9 | 18);
+  }, [week]);
 
   useEffect(() => {
     if (mode === "season") refreshSeason();
@@ -269,11 +286,20 @@ export function LeagueSchedulePanel({
 
   function beginEdit() {
     if (!week) return;
+    const protection = describeWeekProtection({
+      event: week,
+      scorecardCount: week.scorecard_count,
+    });
+    if (!protection.editable) {
+      setMessage(protection.reason);
+      return;
+    }
     setBaselineWeek(week);
     setRemovedStack([]);
     setPendingRemovals([]);
     setEditing(true);
     setDirty(false);
+    setAutoGenerateOpen(false);
   }
 
   function cancelEdit() {
@@ -462,6 +488,7 @@ export function LeagueSchedulePanel({
         start_time: weekStart,
         tee_interval_minutes: weekInterval,
         holes: weekHoles,
+        course_side: weekCourseSide,
         first_tee_time: weekStart || null,
       };
       let result = await applyWeekSettingsAction({
@@ -502,6 +529,13 @@ export function LeagueSchedulePanel({
     if (!confirmLeaveEdit()) return;
     setMessage(null);
     setPreview(null);
+    if (scope === "week" && !scheduleEditable) {
+      setMessage(
+        weekProtection.reason ??
+          "This week is protected and cannot be regenerated."
+      );
+      return;
+    }
     startTransition(async () => {
       if (scope === "week") {
         if (!selectedEventId) return;
@@ -810,6 +844,23 @@ export function LeagueSchedulePanel({
 
   const isTeamLeague = league.competition_type === "team";
   const selectedEvent = events.find((e) => e.id === selectedEventId);
+  const weekProtection = useMemo(() => {
+    if (!week) {
+      return describeWeekProtection({
+        event: {
+          status: selectedEvent?.status ?? "scheduled",
+          competition_phase: selectedEvent?.competition_phase ?? null,
+          started_at: selectedEvent?.started_at ?? null,
+          finalized_at: selectedEvent?.finalized_at ?? null,
+        },
+      });
+    }
+    return describeWeekProtection({
+      event: week,
+      scorecardCount: week.scorecard_count,
+    });
+  }, [week, selectedEvent]);
+  const scheduleEditable = weekProtection.editable;
 
   return (
     <section className="space-y-4">
@@ -829,6 +880,9 @@ export function LeagueSchedulePanel({
               {events.map((e) => (
                 <option key={e.id} value={e.id}>
                   Week {e.week_number}
+                  {e.course_side
+                    ? ` · ${courseSideLabel(e.course_side)}`
+                    : ""}
                 </option>
               ))}
             </select>
@@ -842,8 +896,27 @@ export function LeagueSchedulePanel({
               className="h-10 rounded-xl border border-border bg-background px-3"
               value={weekDate}
               onChange={(e) => setWeekDate(e.target.value)}
-              disabled={mode !== "weekly"}
+              disabled={mode !== "weekly" || !scheduleEditable}
             />
+          </label>
+          <label className="text-sm">
+            <span className="mb-1 block font-medium text-muted-foreground">
+              Course side
+            </span>
+            <select
+              className="h-10 rounded-xl border border-border bg-background px-3"
+              value={weekCourseSide}
+              onChange={(e) => {
+                const side = e.target.value as CourseSide;
+                setWeekCourseSide(side);
+                setWeekHoles(side === "full_course" ? 18 : 9);
+              }}
+              disabled={mode !== "weekly" || !scheduleEditable}
+            >
+              <option value="front_nine">Front 9</option>
+              <option value="back_nine">Back 9</option>
+              <option value="full_course">18 Holes</option>
+            </select>
           </label>
           <label className="text-sm">
             <span className="mb-1 block font-medium text-muted-foreground">
@@ -854,7 +927,7 @@ export function LeagueSchedulePanel({
               className="h-10 rounded-xl border border-border bg-background px-3"
               value={weekStart}
               onChange={(e) => setWeekStart(e.target.value)}
-              disabled={mode !== "weekly"}
+              disabled={mode !== "weekly" || !scheduleEditable}
             />
           </label>
           <label className="text-sm">
@@ -868,10 +941,10 @@ export function LeagueSchedulePanel({
               className="h-10 w-24 rounded-xl border border-border bg-background px-3"
               value={weekInterval}
               onChange={(e) => setWeekInterval(Number(e.target.value) || 7)}
-              disabled={mode !== "weekly"}
+              disabled={mode !== "weekly" || !scheduleEditable}
             />
           </label>
-          {mode === "weekly" ? (
+          {mode === "weekly" && scheduleEditable ? (
             <button
               type="button"
               disabled={pending}
@@ -1012,6 +1085,19 @@ export function LeagueSchedulePanel({
 
       {mode === "weekly" ? (
         <div className="space-y-4">
+          {!scheduleEditable && weekProtection.reason ? (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-800/50 dark:bg-amber-950/40 dark:text-amber-200">
+              <p className="font-semibold">Week protected</p>
+              <p className="mt-1">{weekProtection.reason}</p>
+              {weekProtection.allowAuditedCorrections ? (
+                <p className="mt-1 text-xs">
+                  Substitute and audited correction tools remain available where
+                  authorized.
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+
           <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div>
@@ -1026,6 +1112,7 @@ export function LeagueSchedulePanel({
                       ? formatDisplayDate(selectedEvent.event_date)
                       : "—"}
                   {week ? ` · ${week.status}` : ""}
+                  {` · ${courseSideLabel(weekCourseSide)}`}
                 </p>
                 <p className="mt-1 text-sm text-muted-foreground">
                   Assigned{" "}
@@ -1039,38 +1126,88 @@ export function LeagueSchedulePanel({
                   </span>
                 </p>
               </div>
-              <div className="flex flex-wrap gap-2">
-                {editing ? (
-                  <>
-                    <button
-                      type="button"
-                      disabled={pending}
-                      onClick={saveEdit}
-                      className="h-10 rounded-xl bg-fairway px-4 text-sm font-semibold text-white disabled:opacity-50"
-                    >
-                      Save Schedule
-                    </button>
-                    <button
-                      type="button"
-                      disabled={pending}
-                      onClick={cancelEdit}
-                      className="h-10 rounded-xl border border-border px-4 text-sm font-semibold disabled:opacity-50"
-                    >
-                      Cancel
-                    </button>
-                  </>
-                ) : (
+            </div>
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              {editing ? (
+                <>
                   <button
                     type="button"
-                    disabled={pending || !week}
-                    onClick={beginEdit}
-                    className="h-10 rounded-xl bg-fairway px-4 text-sm font-semibold text-white disabled:opacity-50"
+                    disabled={pending}
+                    onClick={saveEdit}
+                    className="h-11 min-w-[9rem] rounded-xl bg-fairway px-5 text-sm font-semibold text-white disabled:opacity-50"
                   >
-                    Edit Schedule
+                    Save Schedule
                   </button>
-                )}
-              </div>
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={cancelEdit}
+                    className="h-11 min-w-[7rem] rounded-xl border border-border px-5 text-sm font-semibold disabled:opacity-50"
+                  >
+                    Cancel
+                  </button>
+                </>
+              ) : (
+                <>
+                  {scheduleEditable ? (
+                    <button
+                      type="button"
+                      disabled={pending || !week}
+                      onClick={beginEdit}
+                      className="h-11 min-w-[9rem] rounded-xl bg-fairway px-5 text-sm font-semibold text-white disabled:opacity-50"
+                    >
+                      Edit Schedule
+                    </button>
+                  ) : null}
+                  {scheduleEditable ? (
+                    <button
+                      type="button"
+                      disabled={pending || !week}
+                      onClick={() => setAutoGenerateOpen((o) => !o)}
+                      className="inline-flex h-11 min-w-[9rem] items-center justify-center gap-1.5 rounded-xl border border-fairway/40 bg-fairway-soft/40 px-5 text-sm font-semibold text-foreground hover:bg-fairway-soft/70 disabled:opacity-50"
+                    >
+                      <RefreshCw className="h-4 w-4" />
+                      Auto Generate
+                    </button>
+                  ) : null}
+                </>
+              )}
             </div>
+
+            {autoGenerateOpen && scheduleEditable && !editing ? (
+              <div className="mt-3 rounded-xl border border-border bg-muted/40 p-3">
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={() => {
+                      setAutoGenerateOpen(false);
+                      onGenerate("week");
+                    }}
+                    className="h-10 rounded-xl border border-border bg-background px-4 text-sm font-semibold hover:bg-muted disabled:opacity-50"
+                  >
+                    Generate selected week
+                  </button>
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={() => {
+                      setAutoGenerateOpen(false);
+                      onGenerate("season");
+                    }}
+                    className="h-10 rounded-xl border border-border bg-background px-4 text-sm font-semibold hover:bg-muted disabled:opacity-50"
+                  >
+                    Generate entire season
+                  </button>
+                </div>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Uses the existing round-robin engine. Started, scored, and
+                  finalized weeks stay protected. Edit the result before saving
+                  if needed.
+                </p>
+              </div>
+            ) : null}
 
             <div className="mt-4 overflow-x-auto">
               <table className="min-w-full text-left text-sm">
@@ -1097,8 +1234,8 @@ export function LeagueSchedulePanel({
                         colSpan={editing ? 6 : 5}
                         className="px-3 py-12 text-center text-muted-foreground"
                       >
-                        No tee times yet. Add a tee time to build this week
-                        manually, or generate a schedule below.
+                        No tee times yet. Use Edit Schedule to add tee times
+                        manually, or Auto Generate above.
                       </td>
                     </tr>
                   ) : (
@@ -1243,25 +1380,27 @@ export function LeagueSchedulePanel({
               </table>
             </div>
 
-            <div className="mt-4 flex flex-wrap gap-2">
-              <button
-                type="button"
-                disabled={pending}
-                onClick={() => addTeeTime()}
-                className="h-10 rounded-xl border border-border px-4 text-sm font-semibold hover:bg-muted disabled:opacity-50"
-              >
-                Add Tee Time
-              </button>
-              {removedStack.length > 0 ? (
+            {editing ? (
+              <div className="mt-4 flex flex-wrap gap-2">
                 <button
                   type="button"
-                  onClick={undoLastRemove}
-                  className="h-10 rounded-xl border border-border px-4 text-sm font-semibold hover:bg-muted"
+                  disabled={pending}
+                  onClick={() => addTeeTime()}
+                  className="h-10 rounded-xl border border-border px-4 text-sm font-semibold hover:bg-muted disabled:opacity-50"
                 >
-                  Undo remove
+                  Add Tee Time
                 </button>
-              ) : null}
-            </div>
+                {removedStack.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={undoLastRemove}
+                    className="h-10 rounded-xl border border-border px-4 text-sm font-semibold hover:bg-muted"
+                  >
+                    Undo remove
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
           </div>
 
           {/* Unassigned */}
@@ -1312,146 +1451,124 @@ export function LeagueSchedulePanel({
             ) : null}
           </div>
 
-          {/* Generate */}
-          <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
-            <h3 className="text-sm font-semibold text-foreground">
-              Generate Schedule
-            </h3>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Uses the existing round-robin engine. Preview before replacing.
-              Manual edits remain available afterward.
-            </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <button
-                type="button"
-                disabled={pending}
-                onClick={() => onGenerate("week")}
-                className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-border px-4 text-sm font-semibold hover:bg-muted disabled:opacity-50"
-              >
-                <RefreshCw className="h-4 w-4" />
-                Generate selected week
-              </button>
-              <button
-                type="button"
-                disabled={pending}
-                onClick={() => onGenerate("season")}
-                className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-border px-4 text-sm font-semibold hover:bg-muted disabled:opacity-50"
-              >
-                <RefreshCw className="h-4 w-4" />
-                Generate full season
-              </button>
-            </div>
-          </div>
-
           {/* Advanced */}
-          <div className="rounded-2xl border border-border bg-card shadow-sm">
-            <button
-              type="button"
-              className="flex w-full items-center justify-between px-4 py-3 text-left"
-              onClick={() => setAdvancedOpen((o) => !o)}
-            >
-              <span className="text-sm font-semibold text-foreground">
-                Advanced Week Settings
-              </span>
-              <ChevronDown
-                className={`h-4 w-4 text-muted-foreground transition ${
-                  advancedOpen ? "rotate-180" : ""
-                }`}
-              />
-            </button>
-            {advancedOpen ? (
-              <div className="space-y-3 border-t border-border px-4 py-4">
-                <p className="text-xs text-muted-foreground">
-                  Default apply scope is this week only. Substitutions are never
-                  copied to other weeks.
-                </p>
-                <div className="flex flex-wrap gap-3">
-                  <label className="text-sm">
-                    Holes
-                    <select
-                      className="mt-1 block h-9 rounded-lg border border-border px-2"
-                      value={weekHoles}
-                      onChange={(e) =>
-                        setWeekHoles(Number(e.target.value) as 9 | 18)
-                      }
-                    >
-                      <option value={9}>9</option>
-                      <option value={18}>18</option>
-                    </select>
-                  </label>
-                  <label className="text-sm">
-                    Apply scope
-                    <select
-                      className="mt-1 block h-9 rounded-lg border border-border px-2"
-                      value={applyScope}
-                      onChange={(e) =>
-                        setApplyScope(e.target.value as WeekSettingsApplyScope)
-                      }
-                    >
-                      <option value="this">This week only</option>
-                      <option value="following">
-                        This week and following weeks
-                      </option>
-                      <option value="all">All weeks</option>
-                    </select>
-                  </label>
-                </div>
-                {settingsPreview ? (
-                  <pre className="max-h-40 overflow-auto whitespace-pre-wrap rounded-xl bg-muted p-3 text-xs text-muted-foreground">
-                    {settingsPreview}
-                  </pre>
-                ) : null}
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    disabled={pending || !week}
-                    className="rounded-xl border border-border px-3 py-2 text-sm font-semibold disabled:opacity-50"
-                    onClick={() => {
-                      if (!week) return;
-                      startTransition(async () => {
-                        const result = await previewWeekSettingsAction({
-                          leagueId: league.id,
-                          eventId: week.event_id,
-                          scope: applyScope,
-                          patch: {
-                            event_date: weekDate,
-                            start_time: weekStart,
-                            tee_interval_minutes: weekInterval,
-                            holes: weekHoles,
-                            first_tee_time: weekStart || null,
-                          },
-                        });
-                        if (!result.ok) {
-                          setMessage(result.message);
-                          return;
+          {scheduleEditable ? (
+            <div className="rounded-2xl border border-border bg-card shadow-sm">
+              <button
+                type="button"
+                className="flex w-full items-center justify-between px-4 py-3 text-left"
+                onClick={() => setAdvancedOpen((o) => !o)}
+              >
+                <span className="text-sm font-semibold text-foreground">
+                  Advanced Week Settings
+                </span>
+                <ChevronDown
+                  className={`h-4 w-4 text-muted-foreground transition ${
+                    advancedOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+              {advancedOpen ? (
+                <div className="space-y-3 border-t border-border px-4 py-4">
+                  <p className="text-xs text-muted-foreground">
+                    Default apply scope is this week only. A course-side change
+                    for this week does not rewrite the season alternate pattern.
+                    Substitutions are never copied to other weeks.
+                  </p>
+                  <div className="flex flex-wrap gap-3">
+                    <label className="text-sm">
+                      Course side
+                      <select
+                        className="mt-1 block h-9 rounded-lg border border-border px-2"
+                        value={weekCourseSide}
+                        onChange={(e) => {
+                          const side = e.target.value as CourseSide;
+                          setWeekCourseSide(side);
+                          setWeekHoles(side === "full_course" ? 18 : 9);
+                        }}
+                      >
+                        <option value="front_nine">Front 9</option>
+                        <option value="back_nine">Back 9</option>
+                        <option value="full_course">18 Holes</option>
+                      </select>
+                    </label>
+                    <label className="text-sm">
+                      Apply scope
+                      <select
+                        className="mt-1 block h-9 rounded-lg border border-border px-2"
+                        value={applyScope}
+                        onChange={(e) =>
+                          setApplyScope(
+                            e.target.value as WeekSettingsApplyScope
+                          )
                         }
-                        setSettingsPreview(
-                          result.affected
-                            .map(
-                              (a) =>
-                                `Week ${a.weekNumber}: ${a.fromDate} → ${a.toDate}${
-                                  a.hasScores ? " [has scores]" : ""
-                                } (${a.status})`
-                            )
-                            .join("\n")
-                        );
-                      });
-                    }}
-                  >
-                    Preview affected weeks
-                  </button>
-                  <button
-                    type="button"
-                    disabled={pending || !week}
-                    onClick={applyWeekSettings}
-                    className="rounded-xl bg-fairway px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
-                  >
-                    Apply settings
-                  </button>
+                      >
+                        <option value="this">This week only</option>
+                        <option value="following">
+                          This week and following weeks
+                        </option>
+                        <option value="all">All weeks</option>
+                      </select>
+                    </label>
+                  </div>
+                  {settingsPreview ? (
+                    <pre className="max-h-40 overflow-auto whitespace-pre-wrap rounded-xl bg-muted p-3 text-xs text-muted-foreground">
+                      {settingsPreview}
+                    </pre>
+                  ) : null}
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={pending || !week}
+                      className="rounded-xl border border-border px-3 py-2 text-sm font-semibold disabled:opacity-50"
+                      onClick={() => {
+                        if (!week) return;
+                        startTransition(async () => {
+                          const result = await previewWeekSettingsAction({
+                            leagueId: league.id,
+                            eventId: week.event_id,
+                            scope: applyScope,
+                            patch: {
+                              event_date: weekDate,
+                              start_time: weekStart,
+                              tee_interval_minutes: weekInterval,
+                              holes: weekHoles,
+                              course_side: weekCourseSide,
+                              first_tee_time: weekStart || null,
+                            },
+                          });
+                          if (!result.ok) {
+                            setMessage(result.message);
+                            return;
+                          }
+                          setSettingsPreview(
+                            result.affected
+                              .map(
+                                (a) =>
+                                  `Week ${a.weekNumber}: ${a.fromDate} → ${a.toDate}${
+                                    a.hasScores ? " [has scores]" : ""
+                                  } (${a.status})`
+                              )
+                              .join("\n")
+                          );
+                        });
+                      }}
+                    >
+                      Preview affected weeks
+                    </button>
+                    <button
+                      type="button"
+                      disabled={pending || !week}
+                      onClick={applyWeekSettings}
+                      className="rounded-xl bg-fairway px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                    >
+                      Apply settings
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ) : null}
-          </div>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       ) : (
         <div className="space-y-4">

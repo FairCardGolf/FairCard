@@ -17,14 +17,13 @@ import {
   calculateGroupCount,
 } from "@/lib/leagues/tee-times";
 import type {
+  CourseSide,
   League,
   LeagueInput,
   Weekday,
 } from "@/lib/leagues/types";
 import {
   COMPETITION_TYPES,
-  COURSE_SIDES,
-  COURSE_SIDE_LABELS,
   NON_OPERATIONAL_COMPETITION_NOTES,
   PAIRING_MODES,
   SCORING_BASES,
@@ -35,6 +34,15 @@ import {
   WEEKDAYS,
   WEEKDAY_LABELS,
 } from "@/lib/leagues/types";
+import {
+  choiceFromLeagueFields,
+  courseSideLabel,
+  leagueFieldsFromChoice,
+  previewAlternatingSeason,
+  type LeagueCourseSideChoice,
+  LEAGUE_COURSE_SIDE_CHOICES,
+  LEAGUE_COURSE_SIDE_CHOICE_LABELS,
+} from "@/lib/leagues/course-sides";
 
 type FormState = {
   name: string;
@@ -47,6 +55,8 @@ type FormState = {
   default_start_time: string;
   holes: 9 | 18;
   course_side: LeagueInput["course_side"];
+  course_side_mode: NonNullable<LeagueInput["course_side_mode"]>;
+  alternate_start_side: "front_nine" | "back_nine";
   tee_selection: LeagueInput["tee_selection"];
   competition_type: LeagueInput["competition_type"];
   scoring_format: LeagueInput["scoring_format"];
@@ -67,6 +77,7 @@ type Override = {
   event_date: string;
   start_time: string;
   holes: number;
+  course_side: CourseSide;
   notes: string;
 };
 
@@ -84,6 +95,8 @@ function defaults(courseYear: number): FormState {
     default_start_time: "17:30",
     holes: 18,
     course_side: "full_course",
+    course_side_mode: "static",
+    alternate_start_side: "front_nine",
     tee_selection: "white",
     competition_type: "individual",
     scoring_format: "stroke_play",
@@ -112,6 +125,9 @@ function fromLeague(league: League): FormState {
     default_start_time: league.default_start_time,
     holes: league.holes as 9 | 18,
     course_side: league.course_side,
+    course_side_mode: league.course_side_mode ?? "static",
+    alternate_start_side:
+      league.alternate_start_side === "back_nine" ? "back_nine" : "front_nine",
     tee_selection: league.tee_selection,
     competition_type: league.competition_type,
     scoring_format: league.scoring_format,
@@ -191,9 +207,40 @@ export function LeagueForm({
       event_date: e.event_date,
       start_time: e.start_time,
       holes: e.holes,
+      course_side: e.course_side ?? league?.course_side ?? "full_course",
       notes: e.notes,
     }))
   );
+
+  const courseSideChoice = choiceFromLeagueFields({
+    mode: form.course_side_mode,
+    course_side: form.course_side,
+  });
+
+  const alternatingPreview = useMemo(() => {
+    if (form.course_side_mode !== "alternate") return [];
+    return previewAlternatingSeason({
+      weekCount: Math.min(form.scheduled_weeks || 0, 12),
+      startSide: form.alternate_start_side,
+    });
+  }, [
+    form.course_side_mode,
+    form.scheduled_weeks,
+    form.alternate_start_side,
+  ]);
+
+  function applyCourseSideChoice(choice: LeagueCourseSideChoice) {
+    const fields = leagueFieldsFromChoice(choice, form.alternate_start_side);
+    setForm((prev) => ({
+      ...prev,
+      course_side_mode: fields.course_side_mode,
+      course_side: fields.course_side,
+      alternate_start_side:
+        fields.alternate_start_side ?? prev.alternate_start_side,
+      holes: fields.holes,
+      starting_hole: fields.starting_hole,
+    }));
+  }
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -209,17 +256,37 @@ export function LeagueForm({
       endDate: form.end_date || null,
     });
     const map = new Map(overrides.map((o) => [o.week_number, o]));
+    const altWeeks =
+      form.course_side_mode === "alternate"
+        ? previewAlternatingSeason({
+            weekCount: form.scheduled_weeks,
+            startSide: form.alternate_start_side,
+          })
+        : null;
     return base.map((event) => {
       const o = map.get(event.week_number);
-      return o
-        ? {
-            ...event,
-            event_date: o.event_date,
-            start_time: o.start_time,
-            holes: o.holes,
-            notes: o.notes,
-          }
-        : { ...event, notes: "" };
+      const patternedSide =
+        altWeeks?.find((w) => w.weekNumber === event.week_number)?.course_side ??
+        form.course_side;
+      if (o) {
+        return {
+          ...event,
+          event_date: o.event_date,
+          start_time: o.start_time,
+          holes: o.holes,
+          course_side: o.course_side,
+          notes: o.notes,
+        };
+      }
+      return {
+        ...event,
+        holes:
+          form.course_side_mode === "alternate"
+            ? 9
+            : event.holes,
+        course_side: patternedSide,
+        notes: "",
+      };
     });
   }, [form, overrides]);
 
@@ -260,6 +327,11 @@ export function LeagueForm({
         event_date: existing?.event_date ?? base.event_date,
         start_time: existing?.start_time ?? base.start_time,
         holes: existing?.holes ?? base.holes,
+        course_side:
+          existing?.course_side ??
+          ("course_side" in base
+            ? (base as { course_side: CourseSide }).course_side
+            : form.course_side),
         notes: existing?.notes ?? "",
         ...patch,
       };
@@ -270,6 +342,10 @@ export function LeagueForm({
   function buildPayload(status: LeagueInput["status"]): Partial<LeagueInput> {
     return {
       ...form,
+      alternate_start_side:
+        form.course_side_mode === "alternate"
+          ? form.alternate_start_side
+          : null,
       end_date: form.end_date || null,
       groups_count_override: form.groups_count_override.trim()
         ? Number(form.groups_count_override)
@@ -280,6 +356,7 @@ export function LeagueForm({
         event_date: p.event_date,
         start_time: p.start_time,
         holes: p.holes,
+        course_side: p.course_side,
         notes: "notes" in p ? String(p.notes ?? "") : "",
       })),
     };
@@ -477,43 +554,78 @@ export function LeagueForm({
         <h2 className="text-lg font-bold text-foreground">Course configuration</h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-3">
           <div>
-            <label className={labelClass} htmlFor="holes">
-              Holes *
-            </label>
-            <select
-              id="holes"
-              className={fieldClass}
-              value={form.holes}
-              onChange={(e) =>
-                update("holes", Number(e.target.value) as 9 | 18)
-              }
-            >
-              <option value={9}>9 holes</option>
-              <option value={18}>18 holes</option>
-            </select>
-          </div>
-          <div>
             <label className={labelClass} htmlFor="course_side">
               Course side *
             </label>
             <select
               id="course_side"
               className={fieldClass}
-              value={form.course_side}
+              value={courseSideChoice}
               onChange={(e) =>
-                update(
-                  "course_side",
-                  e.target.value as LeagueInput["course_side"]
+                applyCourseSideChoice(
+                  e.target.value as LeagueCourseSideChoice
                 )
               }
             >
-              {COURSE_SIDES.map((side) => (
-                <option key={side} value={side}>
-                  {COURSE_SIDE_LABELS[side]}
+              {LEAGUE_COURSE_SIDE_CHOICES.map((choice) => (
+                <option key={choice} value={choice}>
+                  {LEAGUE_COURSE_SIDE_CHOICE_LABELS[choice]}
                 </option>
               ))}
             </select>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {form.course_side_mode === "alternate"
+                ? "Holes are set to 9 and rotate Front/Back each week."
+                : `Plays ${form.holes} holes (${courseSideLabel(form.course_side)}).`}
+            </p>
           </div>
+          {form.course_side_mode === "alternate" ? (
+            <div>
+              <label className={labelClass} htmlFor="alternate_start_side">
+                Week 1 starts on *
+              </label>
+              <select
+                id="alternate_start_side"
+                className={fieldClass}
+                value={form.alternate_start_side}
+                onChange={(e) => {
+                  const start =
+                    e.target.value === "back_nine"
+                      ? "back_nine"
+                      : "front_nine";
+                  const fields = leagueFieldsFromChoice("alternating", start);
+                  setForm((prev) => ({
+                    ...prev,
+                    alternate_start_side: start,
+                    course_side: fields.course_side,
+                    holes: fields.holes,
+                    starting_hole: fields.starting_hole,
+                  }));
+                }}
+              >
+                <option value="front_nine">Front 9</option>
+                <option value="back_nine">Back 9</option>
+              </select>
+            </div>
+          ) : (
+            <div>
+              <label className={labelClass} htmlFor="holes">
+                Holes *
+              </label>
+              <select
+                id="holes"
+                className={fieldClass}
+                value={form.holes}
+                disabled
+              >
+                <option value={9}>9 holes</option>
+                <option value={18}>18 holes</option>
+              </select>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Driven by the course side selection.
+              </p>
+            </div>
+          )}
           <div>
             <label className={labelClass} htmlFor="tee_selection">
               Tee selection *
@@ -548,6 +660,31 @@ export function LeagueForm({
             )}
           </div>
         </div>
+        {form.course_side_mode === "alternate" &&
+        alternatingPreview.length > 0 ? (
+          <div className="mt-4 rounded-xl border border-border bg-muted/50 p-4">
+            <p className="text-sm font-semibold text-foreground">
+              Alternating side preview
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Week overrides later change only that week — the rest of the
+              pattern stays intact.
+            </p>
+            <ul className="mt-2 grid gap-1 text-sm text-muted-foreground sm:grid-cols-2">
+              {alternatingPreview.map((w) => (
+                <li key={w.weekNumber}>
+                  Week {w.weekNumber}: {courseSideLabel(w.course_side)}
+                </li>
+              ))}
+            </ul>
+            {form.scheduled_weeks > alternatingPreview.length ? (
+              <p className="mt-2 text-xs text-muted-foreground">
+                Showing first {alternatingPreview.length} of{" "}
+                {form.scheduled_weeks} weeks.
+              </p>
+            ) : null}
+          </div>
+        ) : null}
       </section>
 
       <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
@@ -805,17 +942,16 @@ export function LeagueForm({
             <select
               id="course_side_sched"
               className={fieldClass}
-              value={form.course_side}
+              value={courseSideChoice}
               onChange={(e) =>
-                update(
-                  "course_side",
-                  e.target.value as LeagueInput["course_side"]
+                applyCourseSideChoice(
+                  e.target.value as LeagueCourseSideChoice
                 )
               }
             >
-              {COURSE_SIDES.map((side) => (
-                <option key={side} value={side}>
-                  {COURSE_SIDE_LABELS[side]}
+              {LEAGUE_COURSE_SIDE_CHOICES.map((choice) => (
+                <option key={choice} value={choice}>
+                  {LEAGUE_COURSE_SIDE_CHOICE_LABELS[choice]}
                 </option>
               ))}
             </select>
@@ -853,7 +989,7 @@ export function LeagueForm({
                 <th className="px-2 py-2">Week</th>
                 <th className="px-2 py-2">Date</th>
                 <th className="px-2 py-2">Time</th>
-                <th className="px-2 py-2">Holes</th>
+                <th className="px-2 py-2">Course side</th>
                 <th className="px-2 py-2">Notes</th>
               </tr>
             </thead>
@@ -901,15 +1037,21 @@ export function LeagueForm({
                   <td className="px-2 py-2">
                     <select
                       className="h-9 rounded-lg border border-border px-2"
-                      value={event.holes}
-                      onChange={(e) =>
+                      value={event.course_side}
+                      onChange={(e) => {
+                        const side = e.target.value as CourseSide;
+                        const holes =
+                          side === "full_course" ? 18 : 9;
                         patchOverride(event.week_number, {
-                          holes: Number(e.target.value),
-                        })
-                      }
+                          course_side: side,
+                          holes,
+                        });
+                      }}
+                      aria-label={`Week ${event.week_number} course side`}
                     >
-                      <option value={9}>9</option>
-                      <option value={18}>18</option>
+                      <option value="front_nine">Front 9</option>
+                      <option value="back_nine">Back 9</option>
+                      <option value="full_course">18 Holes</option>
                     </select>
                   </td>
                   <td className="px-2 py-2">

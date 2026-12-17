@@ -12,7 +12,13 @@ import {
   generateWeeklySchedule,
   inferLeagueLifecycleStatus,
 } from "@/lib/leagues/schedule";
+import {
+  applyCourseSide,
+  resolveEventCourseSide,
+} from "@/lib/leagues/course-sides";
 import type {
+  CourseSide,
+  CourseSideMode,
   EventStatus,
   League,
   LeagueEvent,
@@ -75,6 +81,12 @@ function mapLeagueRow(
     default_start_time: String(row.default_start_time),
     holes: Number(row.holes),
     course_side: row.course_side as League["course_side"],
+    course_side_mode: (row.course_side_mode as CourseSideMode) || "static",
+    alternate_start_side:
+      row.alternate_start_side === "front_nine" ||
+      row.alternate_start_side === "back_nine"
+        ? row.alternate_start_side
+        : null,
     tee_selection: row.tee_selection as League["tee_selection"],
     competition_type: row.competition_type as League["competition_type"],
     scoring_format: row.scoring_format as League["scoring_format"],
@@ -101,13 +113,17 @@ function mapLeagueRow(
 }
 
 function mapEventRow(row: Record<string, unknown>): LeagueEvent {
+  const holes = Number(row.holes);
+  const courseSide = (row.course_side as CourseSide | null) ??
+    (holes === 9 ? "front_nine" : "full_course");
   return {
     id: String(row.id),
     league_id: String(row.league_id),
     week_number: Number(row.week_number),
     event_date: String(row.event_date),
     start_time: String(row.start_time),
-    holes: Number(row.holes),
+    holes,
+    course_side: courseSide,
     status: row.status as EventStatus,
     participating_golfers: Number(row.participating_golfers ?? 0),
     notes: String(row.notes ?? ""),
@@ -122,6 +138,11 @@ function mapEventRow(row: Record<string, unknown>): LeagueEvent {
       row.groups_count_override === undefined
         ? null
         : Number(row.groups_count_override),
+    competition_phase: row.competition_phase
+      ? String(row.competition_phase)
+      : null,
+    started_at: row.started_at ? String(row.started_at) : null,
+    finalized_at: row.finalized_at ? String(row.finalized_at) : null,
     created_at: String(row.created_at),
     updated_at: String(row.updated_at),
   };
@@ -223,15 +244,28 @@ function buildEventsFromInput(
     (input.schedule_overrides ?? []).map((o) => [o.week_number, o])
   );
 
+  const mode: CourseSideMode = input.course_side_mode ?? "static";
+  const altStart =
+    input.alternate_start_side === "back_nine" ? "back_nine" : "front_nine";
+
   return proposed.map((p) => {
     const o = overrides.get(p.week_number);
+    const side = resolveEventCourseSide({
+      weekNumber: p.week_number,
+      mode,
+      leagueSide: input.course_side,
+      alternateStartSide: altStart,
+      eventSide: o?.course_side ?? null,
+    });
+    const applied = applyCourseSide(side);
     return {
       id: randomUUID(),
       league_id: leagueId,
       week_number: p.week_number,
       event_date: o?.event_date ?? p.event_date,
       start_time: o?.start_time ?? p.start_time,
-      holes: o?.holes ?? p.holes,
+      holes: o?.holes ?? applied.holes,
+      course_side: side,
       status: (o?.status ?? "scheduled") as EventStatus,
       participating_golfers: 0,
       notes: o?.notes ?? "",
@@ -457,6 +491,11 @@ export async function createLeagueForManager(
     default_start_time: input.default_start_time,
     holes: input.holes,
     course_side: input.course_side,
+    course_side_mode: input.course_side_mode ?? "static",
+    alternate_start_side:
+      (input.course_side_mode ?? "static") === "alternate"
+        ? input.alternate_start_side ?? "front_nine"
+        : null,
     tee_selection: input.tee_selection,
     competition_type: input.competition_type,
     scoring_format: input.scoring_format,
@@ -493,6 +532,7 @@ export async function createLeagueForManager(
       event_date: e.event_date,
       start_time: e.start_time,
       holes: e.holes,
+      course_side: e.course_side,
       status: e.status,
       participating_golfers: 0,
       notes: e.notes,
@@ -571,6 +611,11 @@ export async function updateLeagueForManager(
       default_start_time: input.default_start_time,
       holes: input.holes,
       course_side: input.course_side,
+      course_side_mode: input.course_side_mode ?? "static",
+      alternate_start_side:
+        (input.course_side_mode ?? "static") === "alternate"
+          ? input.alternate_start_side ?? "front_nine"
+          : null,
       tee_selection: input.tee_selection,
       competition_type: input.competition_type,
       scoring_format: input.scoring_format,
@@ -628,9 +673,13 @@ export async function updateLeagueForManager(
         event_date: e.event_date,
         start_time: e.start_time,
         holes: e.holes,
+        course_side: e.course_side,
         status: e.status,
         participating_golfers: 0,
         notes: e.notes,
+        first_tee_time: e.first_tee_time,
+        tee_interval_minutes: input.tee_interval_minutes,
+        groups_count_override: input.groups_count_override,
       }))
     );
     if (insertError) {
@@ -663,6 +712,8 @@ export async function duplicateLeagueForManager(
     default_start_time: source.default_start_time,
     holes: source.holes as 9 | 18,
     course_side: source.course_side,
+    course_side_mode: source.course_side_mode,
+    alternate_start_side: source.alternate_start_side,
     tee_selection: source.tee_selection,
     competition_type: source.competition_type,
     scoring_format: source.scoring_format,
@@ -714,6 +765,7 @@ export async function updateLeagueEventForManager(
     event_date: string;
     start_time: string;
     holes: number;
+    course_side: CourseSide;
     status: EventStatus;
     notes: string;
     first_tee_time: string | null;
@@ -728,11 +780,16 @@ export async function updateLeagueEventForManager(
 
   const supabase = requireSupabase();
   const now = new Date().toISOString();
+  const nextSide = patch.course_side ?? event.course_side;
+  const nextHoles =
+    patch.holes ??
+    (patch.course_side ? applyCourseSide(patch.course_side).holes : event.holes);
   const next: LeagueEvent = {
     ...event,
     event_date: patch.event_date ?? event.event_date,
     start_time: patch.start_time ?? event.start_time,
-    holes: patch.holes ?? event.holes,
+    holes: nextHoles,
+    course_side: nextSide,
     status: patch.status ?? event.status,
     notes: patch.notes ?? event.notes,
     first_tee_time:
@@ -756,6 +813,7 @@ export async function updateLeagueEventForManager(
       event_date: next.event_date,
       start_time: next.start_time,
       holes: next.holes,
+      course_side: next.course_side,
       status: next.status,
       notes: next.notes,
       first_tee_time: next.first_tee_time,

@@ -170,9 +170,15 @@ export async function loadWeekSchedule(
   const supabase = requireSupabase();
   const { data: eventMeta } = await supabase
     .from("league_events")
-    .select("schedule_revision")
+    .select(
+      "schedule_revision, course_side, competition_phase, started_at, finalized_at"
+    )
     .eq("id", eventId)
     .maybeSingle();
+  const { count: scorecardCount } = await supabase
+    .from("league_scorecards")
+    .select("id", { count: "exact", head: true })
+    .eq("league_event_id", eventId);
 
   const { data: matchupRows, error } = await supabase
     .from("league_event_matchups")
@@ -200,13 +206,29 @@ export async function loadWeekSchedule(
     }
   }
 
+  const courseSide =
+    (eventMeta?.course_side as WeekScheduleView["course_side"] | null) ??
+    event.course_side ??
+    (event.holes === 9 ? "front_nine" : "full_course");
+
   return {
     event_id: event.id,
     week_number: event.week_number,
     event_date: event.event_date,
     start_time: event.start_time,
     holes: event.holes,
+    course_side: courseSide,
     status: event.status,
+    competition_phase: eventMeta?.competition_phase
+      ? String(eventMeta.competition_phase)
+      : event.competition_phase ?? null,
+    started_at: eventMeta?.started_at
+      ? String(eventMeta.started_at)
+      : event.started_at ?? null,
+    finalized_at: eventMeta?.finalized_at
+      ? String(eventMeta.finalized_at)
+      : event.finalized_at ?? null,
+    scorecard_count: scorecardCount ?? 0,
     schedule_revision: Number(eventMeta?.schedule_revision ?? 1),
     matchups: (matchupRows ?? []).map((row) =>
       mapMatchup(
@@ -1016,6 +1038,7 @@ export async function previewWeekSettingsApply(
     start_time?: string;
     tee_interval_minutes?: number | null;
     holes?: number;
+    course_side?: "front_nine" | "back_nine" | "full_course";
     first_tee_time?: string | null;
   },
   scope: WeekSettingsApplyScope
@@ -1085,6 +1108,7 @@ export async function applyWeekSettingsBulk(
     start_time?: string;
     tee_interval_minutes?: number | null;
     holes?: number;
+    course_side?: "front_nine" | "back_nine" | "full_course";
     first_tee_time?: string | null;
   },
   scope: WeekSettingsApplyScope,
@@ -1142,6 +1166,14 @@ export async function applyWeekSettingsBulk(
       body.tee_interval_minutes = patch.tee_interval_minutes;
     }
     if (patch.holes != null) body.holes = patch.holes;
+    if (patch.course_side != null) {
+      body.course_side = patch.course_side;
+      // Week-only override: do not rewrite other weeks' alternate pattern.
+      if (scope === "this" && patch.holes == null) {
+        const { applyCourseSide } = await import("@/lib/leagues/course-sides");
+        body.holes = applyCourseSide(patch.course_side).holes;
+      }
+    }
     if (patch.first_tee_time !== undefined) {
       body.first_tee_time = patch.first_tee_time;
     }

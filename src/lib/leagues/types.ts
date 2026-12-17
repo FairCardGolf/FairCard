@@ -23,6 +23,10 @@ export type Weekday = (typeof WEEKDAYS)[number];
 export const COURSE_SIDES = ["front_nine", "back_nine", "full_course"] as const;
 export type CourseSide = (typeof COURSE_SIDES)[number];
 
+/** How the season assigns Front/Back/18 — see course-sides.ts. */
+export const COURSE_SIDE_MODES = ["static", "alternate"] as const;
+export type CourseSideMode = (typeof COURSE_SIDE_MODES)[number];
+
 export const COMPETITION_TYPES = ["individual", "team"] as const;
 export type CompetitionType = (typeof COMPETITION_TYPES)[number];
 
@@ -68,12 +72,18 @@ export type LeagueEvent = {
   event_date: string;
   start_time: string;
   holes: number;
+  /** Played side for this week (may override league alternate pattern). */
+  course_side: CourseSide;
   status: EventStatus;
   participating_golfers: number;
   notes: string;
   first_tee_time: string | null;
   tee_interval_minutes: number | null;
   groups_count_override: number | null;
+  /** Competition lifecycle when present (from handicap engine columns). */
+  competition_phase?: string | null;
+  started_at?: string | null;
+  finalized_at?: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -122,6 +132,8 @@ export type League = {
   default_start_time: string;
   holes: number;
   course_side: CourseSide;
+  course_side_mode: CourseSideMode;
+  alternate_start_side: "front_nine" | "back_nine" | null;
   tee_selection: TeeSelection;
   competition_type: CompetitionType;
   scoring_format: ScoringFormat;
@@ -157,6 +169,8 @@ export type LeagueInput = {
   default_start_time: string;
   holes: 9 | 18;
   course_side: CourseSide;
+  course_side_mode?: CourseSideMode;
+  alternate_start_side?: "front_nine" | "back_nine" | null;
   tee_selection: TeeSelection;
   competition_type: CompetitionType;
   scoring_format: ScoringFormat;
@@ -176,6 +190,7 @@ export type LeagueInput = {
     event_date: string;
     start_time: string;
     holes: number;
+    course_side?: CourseSide;
     status?: EventStatus;
     notes?: string;
   }>;
