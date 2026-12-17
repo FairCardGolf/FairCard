@@ -149,7 +149,12 @@ export function TournamentForm({
   mode: "create" | "edit";
   courseName: string;
   tournament?: Tournament;
-  configuredTees?: Array<{ id: string; name: string }>;
+  configuredTees?: Array<{
+    id: string;
+    name: string;
+    rating?: number | null;
+    slope?: number | null;
+  }>;
   competitionDefaults?: {
     tee_interval_minutes: number;
     default_group_size: number;
@@ -751,13 +756,24 @@ export function TournamentForm({
                     <option value="shotgun">Shotgun</option>
                   </select>
                 </label>
+                <div className="rounded-xl border border-dashed border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground sm:col-span-2 lg:col-span-3">
+                  <p className="font-semibold text-foreground">
+                    Ratings from Settings → Course
+                  </p>
+                  <p className="mt-1">
+                    On save, Course Rating, Slope, and par are filled from the
+                    selected tee and hole side. Leave override fields blank
+                    unless an authorized correction is required. FairCard never
+                    invents ratings or substitutes zeros.
+                  </p>
+                </div>
                 <label className="block text-xs font-semibold text-muted-foreground">
-                  Course rating (optional)
+                  Course rating override (optional)
                   <input
                     type="number"
                     step="0.1"
                     className={fieldClass}
-                    placeholder="Uses tournament default"
+                    placeholder="Auto from clubhouse tee"
                     value={round.course_rating ?? ""}
                     onChange={(e) =>
                       patchRound(
@@ -769,11 +785,11 @@ export function TournamentForm({
                   />
                 </label>
                 <label className="block text-xs font-semibold text-muted-foreground">
-                  Slope (optional)
+                  Slope override (optional)
                   <input
                     type="number"
                     className={fieldClass}
-                    placeholder="Uses tournament default"
+                    placeholder="Auto from clubhouse tee"
                     value={round.slope_rating ?? ""}
                     onChange={(e) =>
                       patchRound(
@@ -785,11 +801,11 @@ export function TournamentForm({
                   />
                 </label>
                 <label className="block text-xs font-semibold text-muted-foreground">
-                  Tee par (optional)
+                  Tee par override (optional)
                   <input
                     type="number"
                     className={fieldClass}
-                    placeholder="Uses tournament default"
+                    placeholder="Auto from clubhouse layout"
                     value={round.tee_par ?? ""}
                     onChange={(e) =>
                       patchRound(

@@ -36,7 +36,12 @@ export function HubShell({
         />
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 border-b border-border bg-card">
+          {/*
+            Sticky at the top of the scrolling viewport only. shrink-0 keeps the
+            bar from collapsing; isolate + solid bg prevent mid-page stacking
+            artifacts when long pages scroll under the chrome.
+          */}
+          <header className="sticky top-0 z-30 isolate shrink-0 border-b border-border bg-card">
             <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6">
               <div className="flex min-w-0 items-center gap-3">
                 <button
@@ -68,7 +73,7 @@ export function HubShell({
             </div>
           </header>
 
-          <main className="flex-1 overflow-x-hidden px-4 py-6 sm:px-6 lg:px-8">
+          <main className="relative z-0 min-h-0 flex-1 overflow-x-hidden px-4 py-6 sm:px-6 lg:px-8">
             {children}
           </main>
         </div>

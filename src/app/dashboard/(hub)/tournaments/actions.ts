@@ -10,6 +10,8 @@ import {
   createTournamentForManager,
   duplicateTournamentForManager,
   updateTournamentForManager,
+  updateTournamentRoundConfig,
+  type TournamentRoundConfigInput,
 } from "@/lib/tournaments/store";
 import {
   assignGolferToTeam,
@@ -415,6 +417,28 @@ export async function saveTournamentCourseSetupAction(
         error instanceof Error
           ? error.message
           : "Could not save course setup.",
+    };
+  }
+}
+
+export async function updateTournamentRoundConfigAction(
+  tournamentId: string,
+  roundId: string,
+  input: TournamentRoundConfigInput
+): Promise<ActionResult> {
+  try {
+    const session = await requireTournamentManager();
+    await assertSameOriginMutation();
+    await updateTournamentRoundConfig(session, tournamentId, roundId, input);
+    revalidateTournament(tournamentId);
+    return { ok: true, id: tournamentId };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Could not update tournament round.",
     };
   }
 }

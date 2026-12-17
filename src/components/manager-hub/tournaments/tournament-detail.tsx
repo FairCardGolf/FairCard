@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -24,11 +24,11 @@ import {
 import { TournamentLeaderboardPanel } from "@/components/manager-hub/tournaments/tournament-leaderboard-panel";
 import { TournamentPairingsPanel } from "@/components/manager-hub/tournaments/tournament-pairings-panel";
 import { TournamentPlayersPanel } from "@/components/manager-hub/tournaments/tournament-players-panel";
-import { TournamentCourseSetupPanel } from "@/components/manager-hub/tournaments/tournament-course-setup-panel";
 import { TournamentScorecardPanel } from "@/components/manager-hub/tournaments/tournament-scorecard-panel";
 import { TournamentDivisionsPanel } from "@/components/manager-hub/tournaments/tournament-divisions-panel";
 import { TournamentMatchesPanel } from "@/components/manager-hub/tournaments/tournament-matches-panel";
 import { TournamentResultsPanel } from "@/components/manager-hub/tournaments/tournament-results-panel";
+import { TournamentRoundsPanel } from "@/components/manager-hub/tournaments/tournament-rounds-panel";
 import type {
   TournamentPlayerRow,
   TournamentTeamRow,
@@ -42,6 +42,7 @@ import type { TournamentDivisionRow } from "@/lib/tournaments/divisions";
 import type { TournamentMatchRow } from "@/lib/tournaments/matches";
 import type { FinalizationPreview } from "@/lib/tournaments/lifecycle";
 import type { HoleSetup } from "@/lib/scoring/types";
+import type { CourseLayoutBundle } from "@/lib/settings/types";
 import {
   FORMAT_LABELS,
   STATUS_LABELS,
@@ -51,7 +52,6 @@ import {
 const TABS = [
   { id: "overview", label: "Overview" },
   { id: "players", label: "Players" },
-  { id: "course", label: "Course" },
   { id: "flights", label: "Flights" },
   { id: "rounds", label: "Rounds" },
   { id: "pairings", label: "Pairings" },
@@ -62,13 +62,25 @@ const TABS = [
   { id: "settings", label: "Settings" },
 ] as const;
 
-type TabId = (typeof TABS)[number]["id"];
+type TabId = (typeof TABS)[number]["id"] | "course";
 
 const COURSE_SIDE_LABELS: Record<string, string> = {
   front_nine: "Front nine",
   back_nine: "Back nine",
   full_course: "Full course",
 };
+
+function resolveInitialTab(
+  raw: string | null,
+  visible: ReadonlyArray<{ id: string }>
+): Exclude<TabId, "course"> {
+  // Legacy Course tab links redirect to Rounds (course config lives there + Settings).
+  if (raw === "course") return "rounds";
+  if (raw && visible.some((t) => t.id === raw)) {
+    return raw as Exclude<TabId, "course">;
+  }
+  return "overview";
+}
 
 function formatDateRange(start: string, end: string | null) {
   const startLabel = formatDisplayDate(start);
@@ -83,6 +95,7 @@ export function TournamentDetail({
   pairingsByRound = {},
   leaderboard = [],
   courseSetup,
+  courseLayout = null,
   persistedHoles = [],
   divisions = [],
   matches = [],
@@ -104,6 +117,7 @@ export function TournamentDetail({
     holes: HoleSetup[];
     netReady: boolean;
   };
+  courseLayout?: CourseLayoutBundle | null;
   persistedHoles?: HoleSetup[];
   divisions?: TournamentDivisionRow[];
   matches?: TournamentMatchRow[];
@@ -120,7 +134,6 @@ export function TournamentDetail({
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const initialTab = (searchParams.get("tab") as TabId) || "overview";
   const justCreated = searchParams.get("created") === "1";
   const visibleTabs = TABS.filter((t) => {
     if (t.id === "matches") {
@@ -131,8 +144,8 @@ export function TournamentDetail({
     }
     return true;
   });
-  const [tab, setTab] = useState<TabId>(
-    visibleTabs.some((t) => t.id === initialTab) ? initialTab : "overview"
+  const [tab, setTab] = useState<Exclude<TabId, "course">>(() =>
+    resolveInitialTab(searchParams.get("tab"), visibleTabs)
   );
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<string | null>(null);
@@ -167,7 +180,7 @@ export function TournamentDetail({
     Boolean(tournament.started_at) && !tournament.finalized_at;
   const [finalizeConfirm, setFinalizeConfirm] = useState("");
 
-  function selectTab(next: TabId) {
+  function selectTab(next: Exclude<TabId, "course">) {
     setTab(next);
     const url = new URL(window.location.href);
     url.searchParams.set("tab", next);
@@ -175,6 +188,16 @@ export function TournamentDetail({
       scroll: false,
     });
   }
+
+  useEffect(() => {
+    if (searchParams.get("tab") !== "course") return;
+    const url = new URL(window.location.href);
+    url.searchParams.set("tab", "rounds");
+    setTab("rounds");
+    router.replace(`${url.pathname}?${url.searchParams.toString()}`, {
+      scroll: false,
+    });
+  }, [searchParams, router]);
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
@@ -311,6 +334,34 @@ export function TournamentDetail({
               );
             })}
           </div>
+
+          {!courseSetup.netReady ? (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-800/50 dark:bg-amber-950/40 dark:text-amber-200">
+              <p className="font-semibold">
+                Course ratings incomplete for net scoring
+              </p>
+              <p className="mt-1">
+                Configure tee boxes and ratings under Settings → Course, then
+                set each round&apos;s tee on the Rounds tab. FairCard never
+                invents Course Rating, Slope, or zero substitutes.
+              </p>
+              <div className="mt-2 flex flex-wrap gap-3">
+                <Link
+                  href="/dashboard/settings?tab=course"
+                  className="font-semibold text-fairway underline-offset-2 hover:underline"
+                >
+                  Open Settings → Course
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => selectTab("rounds")}
+                  className="font-semibold text-fairway underline-offset-2 hover:underline"
+                >
+                  Open Rounds tab
+                </button>
+              </div>
+            </div>
+          ) : null}
 
           <div className="grid gap-6 lg:grid-cols-2">
             <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
@@ -530,72 +581,16 @@ export function TournamentDetail({
       ) : null}
 
       {tab === "rounds" ? (
-        <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-          <h2 className="text-lg font-bold text-foreground">Round schedule</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Dates, start times, and tee settings saved with this tournament.
-            Pairing and live tee-sheet overrides will use this schedule.
-          </p>
-          <div className="mt-4 overflow-x-auto">
-            <table className="min-w-full text-left text-sm">
-              <thead className="border-b border-border text-xs uppercase tracking-wide text-muted-foreground">
-                <tr>
-                  <th className="px-2 py-2">Round</th>
-                  <th className="px-2 py-2">Date</th>
-                  <th className="px-2 py-2">Start</th>
-                  <th className="px-2 py-2">Tee</th>
-                  <th className="px-2 py-2">Style</th>
-                  <th className="px-2 py-2">Holes</th>
-                  <th className="px-2 py-2">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rounds.map((round) => (
-                  <tr
-                    key={round.id}
-                    className="border-b border-border last:border-0"
-                  >
-                    <td className="px-2 py-3 font-semibold text-foreground">
-                      {round.round_number}
-                    </td>
-                    <td className="px-2 py-3">
-                      {formatDisplayDate(round.round_date)}
-                    </td>
-                    <td className="px-2 py-3">
-                      {formatDisplayTime(round.start_time)}
-                    </td>
-                    <td className="px-2 py-3 capitalize">
-                      {round.tee_selection ?? tournament.tee_selection}
-                    </td>
-                    <td className="px-2 py-3">
-                      {(round.start_style ?? tournament.start_style) ===
-                      "shotgun"
-                        ? "Shotgun"
-                        : "Tee times"}
-                    </td>
-                    <td className="px-2 py-3">
-                      {round.holes ?? tournament.holes}
-                    </td>
-                    <td className="px-2 py-3 capitalize">{round.status}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
+        <TournamentRoundsPanel
+          tournament={tournament}
+          courseLayout={courseLayout}
+        />
       ) : null}
 
       {tab === "pairings" ? (
         <TournamentPairingsPanel
           tournament={tournament}
           pairingsByRound={pairingsByRound}
-        />
-      ) : null}
-
-      {tab === "course" ? (
-        <TournamentCourseSetupPanel
-          tournament={tournament}
-          initial={courseSetup}
         />
       ) : null}
 
