@@ -83,14 +83,14 @@ export function TournamentResultsPanel({
         </p>
 
         {tournament.finalized_at ? (
-          <p className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+          <p className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 dark:border-emerald-800/50 dark:bg-emerald-950/40 dark:text-emerald-300">
             Finalized {new Date(tournament.finalized_at).toLocaleString()}.
             Results are locked.
           </p>
         ) : (
           <div className="mt-4 space-y-3">
             {preview?.blockers?.length ? (
-              <ul className="list-disc space-y-1 rounded-xl border border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-950">
+              <ul className="list-disc space-y-1 rounded-xl border border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-950 dark:border-amber-800/50 dark:bg-amber-950/40 dark:text-amber-200">
                 {preview.blockers.map((b) => (
                   <li key={b}>{b}</li>
                 ))}

@@ -192,7 +192,7 @@ export function ScoreCorrectionModal({
           </label>
 
           {preview ? (
-            <div className="rounded-xl border border-emerald-100 bg-emerald-50/70 px-3 py-2 text-emerald-900">
+            <div className="rounded-xl border border-emerald-100 bg-emerald-50/70 px-3 py-2 text-emerald-900 dark:border-emerald-800/40 dark:bg-emerald-950/40 dark:text-emerald-300">
               Preview: hole {holeNumber} → {preview.next}
               {preview.grossDelta != null
                 ? ` · estimated gross total ${preview.grossDelta}`

@@ -446,7 +446,7 @@ export function DashboardHome({
                 <li key={item.id}>
                   <Link
                     href={item.href}
-                    className="flex items-start gap-3 rounded-xl border border-amber-100 bg-amber-50/60 p-4 transition hover:border-amber-200"
+                    className="flex items-start gap-3 rounded-xl border border-amber-100 bg-amber-50/60 p-4 transition hover:border-amber-200 dark:border-amber-800/40 dark:bg-amber-950/30 dark:hover:border-amber-700"
                   >
                     <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
                     <div>

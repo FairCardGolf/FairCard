@@ -20,9 +20,11 @@ const LIVE_REFRESH_MS = 15_000;
 
 function FreshnessBadge({ value }: { value: string }) {
   const styles: Record<string, string> = {
-    live: "border-emerald-200 bg-emerald-50 text-emerald-800",
-    provisional: "border-amber-200 bg-amber-50 text-amber-900",
-    awaiting_review: "border-orange-200 bg-orange-50 text-orange-900",
+    live: "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/50 dark:bg-emerald-950/40 dark:text-emerald-300",
+    provisional:
+      "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-800/50 dark:bg-amber-950/40 dark:text-amber-200",
+    awaiting_review:
+      "border-orange-200 bg-orange-50 text-orange-900 dark:border-orange-800/50 dark:bg-orange-950/40 dark:text-orange-200",
     finalized: "border-border bg-muted text-muted-foreground",
   };
   const labels: Record<string, string> = {
@@ -355,7 +357,7 @@ export function StandingsPageClient({
           className={`mt-2 rounded-xl border px-3 py-2 text-sm print:hidden ${
             tvPath
               ? "border-border bg-muted text-muted-foreground"
-              : "border-amber-200 bg-amber-50 text-amber-950"
+              : "border-amber-200 bg-amber-50 text-amber-950 dark:border-amber-800/50 dark:bg-amber-950/40 dark:text-amber-200"
           }`}
         >
           {tvMessage}{" "}
@@ -590,7 +592,7 @@ export function StandingsPageClient({
                     <FreshnessBadge value={weekBoard.freshness} />
                   ) : null}
                 </div>
-                <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+                <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-800/50 dark:bg-amber-950/40 dark:text-amber-200">
                   {leagueMeta.seasonPointsLimitation}
                 </p>
                 {leagueMeta.matchPlayLimitation ? (
@@ -666,7 +668,7 @@ export function StandingsPageClient({
                   <FreshnessBadge value={tournamentBoard.freshness} />
                 </div>
                 {tournamentBoard.meta.netLimitation ? (
-                  <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+                  <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-800/50 dark:bg-amber-950/40 dark:text-amber-200">
                     {tournamentBoard.meta.netLimitation}
                   </p>
                 ) : null}

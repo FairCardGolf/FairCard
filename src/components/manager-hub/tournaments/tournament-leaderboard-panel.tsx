@@ -62,7 +62,7 @@ export function TournamentLeaderboardPanel({
         </div>
         <div className="flex flex-col items-start gap-2 sm:items-end">
           {shouldLive ? (
-            <span className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">
+            <span className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 dark:border-emerald-800/50 dark:bg-emerald-950/40 dark:text-emerald-300">
               <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
               Live · syncs every {LIVE_REFRESH_MS / 1000}s
             </span>
@@ -87,7 +87,7 @@ export function TournamentLeaderboardPanel({
 
       {isMatch ? (
         <div className="mt-4 space-y-3">
-          <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800/50 dark:bg-amber-950/40 dark:text-amber-200">
             Match play uses head-to-head results (All Square, N Up, N &amp; M),
             not total-stroke rankings.
           </p>

@@ -150,7 +150,7 @@ export function PairingsEditor({
           <button
             type="button"
             disabled={pending}
-            className="inline-flex h-10 items-center rounded-xl border border-amber-300 bg-amber-50 px-4 text-sm font-semibold text-amber-900 disabled:opacity-50"
+            className="inline-flex h-10 items-center rounded-xl border border-amber-300 bg-amber-50 px-4 text-sm font-semibold text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200 disabled:opacity-50"
             onClick={() => {
               const ok = window.confirm(
                 "Regenerate tee times and overwrite existing group assignments for this night?"

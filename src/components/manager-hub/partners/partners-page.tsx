@@ -122,7 +122,7 @@ export function PartnersPage({
                   <span
                     className={
                       p.status === "active"
-                        ? "rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800"
+                        ? "rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
                         : "rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground"
                     }
                   >

@@ -715,7 +715,7 @@ export function LiveScoringPage({
                 </div>
 
                 {scorecard.holes.length === 0 ? (
-                  <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                  <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800/50 dark:bg-amber-950/40 dark:text-amber-200">
                     Course hole setup is missing. Configure pars and stroke
                     indexes before scoring. Missing course data is never
                     invented.
@@ -866,7 +866,7 @@ export function LiveScoringPage({
                 <h3 className="text-lg font-semibold text-foreground">
                   Live Leaderboard
                 </h3>
-                <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">
+                <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
                   Provisional
                 </span>
               </div>
@@ -918,7 +918,7 @@ export function LiveScoringPage({
             </div>
 
             {readiness && readiness.blockers.length > 0 ? (
-              <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+              <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800/50 dark:bg-amber-950/40 dark:text-amber-200">
                 <p className="font-medium">Finalization checklist</p>
                 <ul className="mt-2 list-disc space-y-1 pl-5">
                   {readiness.blockers.map((b) => (

@@ -149,7 +149,7 @@ export function LeagueDetail({
       </div>
 
       {justCreated ? (
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-4 text-sm text-emerald-900">
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-4 text-sm text-emerald-900 dark:border-emerald-800/50 dark:bg-emerald-950/40 dark:text-emerald-300">
           <p className="font-semibold">League created</p>
           <p className="mt-1">
             Share join code <span className="font-mono font-bold">{joinCode}</span>{" "}

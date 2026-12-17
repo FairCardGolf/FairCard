@@ -43,7 +43,7 @@ function SummaryCard({ label, value }: { label: string; value: number }) {
 
 function LimitationBanner({ text }: { text: string }) {
   return (
-    <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+    <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-800/50 dark:bg-amber-950/40 dark:text-amber-200">
       {text}
     </p>
   );

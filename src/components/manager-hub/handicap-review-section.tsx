@@ -92,7 +92,7 @@ export function HandicapReviewSection({
       </div>
 
       {pendingReviews.length === 0 ? (
-        <div className="flex items-start gap-3 rounded-xl border border-emerald-100 bg-emerald-50/70 px-4 py-5 text-sm text-emerald-900">
+        <div className="flex items-start gap-3 rounded-xl border border-emerald-100 bg-emerald-50/70 px-4 py-5 text-sm text-emerald-900 dark:border-emerald-800/40 dark:bg-emerald-950/40 dark:text-emerald-300">
           <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
           <p>
             You&apos;re all caught up. No new players require handicap review.

@@ -80,7 +80,7 @@ export function EditPartnershipForm({
           <span
             className={
               partnership.status === "active"
-                ? "rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800"
+                ? "rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
                 : "rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground"
             }
           >
@@ -97,7 +97,7 @@ export function EditPartnershipForm({
         <div
           className={`rounded-xl border px-4 py-3 text-sm ${
             message === "Changes saved."
-              ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+              ? "border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-800/50 dark:bg-emerald-950/40 dark:text-emerald-300"
               : "border-rose-200 bg-rose-50 text-rose-800"
           }`}
         >

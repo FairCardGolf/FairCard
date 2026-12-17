@@ -142,7 +142,7 @@ export function TournamentScorecardPanel({
 
   if (!holes.length) {
     return (
-      <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">
+      <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900 dark:border-amber-800/50 dark:bg-amber-950/40 dark:text-amber-200">
         Configure hole pars and stroke indexes under Course setup before
         entering scores.
       </div>
