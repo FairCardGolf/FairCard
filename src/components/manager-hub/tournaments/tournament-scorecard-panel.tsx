@@ -151,9 +151,9 @@ export function TournamentScorecardPanel({
 
   return (
     <div className="space-y-5">
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-lg font-bold text-slate-900">Digital scorecard</h2>
-        <p className="mt-1 text-sm text-slate-600">
+      <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+        <h2 className="text-lg font-bold text-foreground">Digital scorecard</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
           {defaults.requires_teams
             ? teamMode
               ? "Team formats share one scorecard per team."
@@ -163,10 +163,10 @@ export function TournamentScorecardPanel({
 
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           {teamMode ? (
-            <label className="text-sm font-semibold text-slate-800">
+            <label className="text-sm font-semibold text-foreground">
               Team
               <select
-                className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3"
+                className="mt-1.5 h-11 w-full rounded-xl border border-border px-3"
                 value={teamId}
                 onChange={(e) => {
                   setTeamId(e.target.value);
@@ -182,10 +182,10 @@ export function TournamentScorecardPanel({
               </select>
             </label>
           ) : (
-            <label className="text-sm font-semibold text-slate-800">
+            <label className="text-sm font-semibold text-foreground">
               Player
               <select
-                className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3"
+                className="mt-1.5 h-11 w-full rounded-xl border border-border px-3"
                 value={golferId}
                 onChange={(e) => {
                   setGolferId(e.target.value);
@@ -206,7 +206,7 @@ export function TournamentScorecardPanel({
               </select>
             </label>
           )}
-          <div className="rounded-xl border border-slate-100 bg-slate-50 px-4 py-3 text-sm text-slate-700">
+          <div className="rounded-xl border border-border bg-muted px-4 py-3 text-sm text-muted-foreground">
             <p>
               Through {totals.holes} / {holes.length} · Gross{" "}
               {totals.gross || "—"}
@@ -224,9 +224,9 @@ export function TournamentScorecardPanel({
         </div>
       </section>
 
-      <section className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <section className="overflow-x-auto rounded-2xl border border-border bg-card shadow-sm">
         <table className="min-w-full text-left text-sm">
-          <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500">
+          <thead className="border-b border-border bg-muted text-xs uppercase text-muted-foreground">
             <tr>
               <th className="px-3 py-3">Hole</th>
               <th className="px-3 py-3">Par</th>
@@ -239,7 +239,7 @@ export function TournamentScorecardPanel({
             {draft.map((row, idx) => {
               const hole = holes[idx];
               return (
-                <tr key={row.hole_number} className="border-b border-slate-100">
+                <tr key={row.hole_number} className="border-b border-border">
                   <td className="px-3 py-2 font-semibold">{row.hole_number}</td>
                   <td className="px-3 py-2">{hole?.par ?? "—"}</td>
                   <td className="px-3 py-2">{hole?.stroke_index ?? "—"}</td>
@@ -248,7 +248,7 @@ export function TournamentScorecardPanel({
                       type="number"
                       min={1}
                       max={20}
-                      className="h-9 w-20 rounded-lg border border-slate-200 px-2"
+                      className="h-9 w-20 rounded-lg border border-border px-2"
                       value={row.gross}
                       onChange={(e) =>
                         patch(row.hole_number, { gross: e.target.value })
@@ -307,7 +307,7 @@ export function TournamentScorecardPanel({
           type="button"
           disabled={pending || Boolean(tournament.finalized_at)}
           onClick={() => save(false)}
-          className="inline-flex h-11 items-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50"
+          className="inline-flex h-11 items-center rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-50"
         >
           {pending ? "Saving…" : "Save progress"}
         </button>

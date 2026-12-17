@@ -72,11 +72,11 @@ export function TournamentResultsPanel({
 
   return (
     <div className="space-y-5">
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-lg font-bold text-slate-900">
+      <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+        <h2 className="text-lg font-bold text-foreground">
           Results &amp; finalization
         </h2>
-        <p className="mt-1 text-sm text-slate-600">
+        <p className="mt-1 text-sm text-muted-foreground">
           {FORMAT_LABELS[tournament.tournament_format]}. Finalization locks
           scorecards, records standings, and runs centralized FairCard Handicap
           recalculation for eligible individual rounds.
@@ -96,14 +96,14 @@ export function TournamentResultsPanel({
                 ))}
               </ul>
             ) : (
-              <p className="rounded-xl border border-slate-100 bg-slate-50 px-4 py-3 text-sm text-slate-700">
+              <p className="rounded-xl border border-border bg-muted px-4 py-3 text-sm text-muted-foreground">
                 Ready to finalize when you confirm below.
               </p>
             )}
-            <label className="block text-sm font-semibold text-slate-800">
+            <label className="block text-sm font-semibold text-foreground">
               Type FINALIZE to confirm
               <input
-                className="mt-1.5 h-11 w-full max-w-xs rounded-xl border border-slate-200 px-3 uppercase tracking-wide"
+                className="mt-1.5 h-11 w-full max-w-xs rounded-xl border border-border px-3 uppercase tracking-wide"
                 value={confirm}
                 onChange={(e) => setConfirm(e.target.value)}
                 placeholder="FINALIZE"
@@ -117,7 +117,7 @@ export function TournamentResultsPanel({
                 !preview?.canFinalize
               }
               onClick={finalize}
-              className="inline-flex h-11 items-center rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white disabled:opacity-50"
+              className="inline-flex h-11 items-center rounded-xl bg-foreground px-4 text-sm font-semibold text-background disabled:opacity-50"
             >
               {pending ? "Finalizing…" : "Finalize tournament"}
             </button>
@@ -126,21 +126,21 @@ export function TournamentResultsPanel({
       </section>
 
       {isMatch ? (
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h3 className="font-semibold text-slate-900">Match results</h3>
+        <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+          <h3 className="font-semibold text-foreground">Match results</h3>
           {matches.length === 0 ? (
-            <p className="mt-2 text-sm text-slate-600">No matches recorded.</p>
+            <p className="mt-2 text-sm text-muted-foreground">No matches recorded.</p>
           ) : (
-            <ul className="mt-3 divide-y divide-slate-100">
+            <ul className="mt-3 divide-y divide-border">
               {matches.map((m) => (
                 <li
                   key={m.id}
                   className="flex flex-col gap-1 py-3 text-sm sm:flex-row sm:items-center sm:justify-between"
                 >
-                  <span className="font-medium text-slate-900">
+                  <span className="font-medium text-foreground">
                     {m.playerAName} vs {m.playerBName}
                   </span>
-                  <span className="text-slate-600">
+                  <span className="text-muted-foreground">
                     {m.resultLabel ?? m.status}
                   </span>
                 </li>
@@ -149,19 +149,19 @@ export function TournamentResultsPanel({
           )}
         </section>
       ) : (
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h3 className="font-semibold text-slate-900">Standing snapshot</h3>
+        <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+          <h3 className="font-semibold text-foreground">Standing snapshot</h3>
           {leaderboard.length === 0 ? (
-            <p className="mt-2 text-sm text-slate-600">No scores yet.</p>
+            <p className="mt-2 text-sm text-muted-foreground">No scores yet.</p>
           ) : (
             <ol className="mt-3 space-y-2 text-sm">
               {leaderboard.slice(0, 10).map((row) => (
                 <li
                   key={row.id}
-                  className="flex items-center justify-between rounded-lg border border-slate-100 px-3 py-2"
+                  className="flex items-center justify-between rounded-lg border border-border px-3 py-2"
                 >
                   <span>
-                    <span className="mr-2 font-semibold text-slate-500">
+                    <span className="mr-2 font-semibold text-muted-foreground">
                       {row.rank > 0
                         ? row.tied
                           ? `T${row.rank}`
@@ -170,7 +170,7 @@ export function TournamentResultsPanel({
                     </span>
                     {row.name}
                   </span>
-                  <span className="tabular-nums text-slate-700">
+                  <span className="tabular-nums text-muted-foreground">
                     {tournament.tournament_format === "stableford"
                       ? `${row.pointsTotal ?? "—"} pts`
                       : `G ${row.grossTotal ?? "—"} / N ${row.netTotal ?? "—"}`}
@@ -183,11 +183,11 @@ export function TournamentResultsPanel({
       )}
 
       {tournament.finalized_at ? (
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h3 className="font-semibold text-slate-900">
+        <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+          <h3 className="font-semibold text-foreground">
             FairCard Handicap processing
           </h3>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-muted-foreground">
             Eligible individual rounds append to golf history and recalculate
             FairCard estimates. Team scramble / alternate-shot scores are
             excluded. Official handicaps are never overwritten.
@@ -195,19 +195,19 @@ export function TournamentResultsPanel({
           {handicapSummary ? (
             <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-4">
               <div>
-                <dt className="text-slate-500">Processed</dt>
+                <dt className="text-muted-foreground">Processed</dt>
                 <dd className="font-semibold">{handicapSummary.processed}</dd>
               </div>
               <div>
-                <dt className="text-slate-500">Pending</dt>
+                <dt className="text-muted-foreground">Pending</dt>
                 <dd className="font-semibold">{handicapSummary.pending}</dd>
               </div>
               <div>
-                <dt className="text-slate-500">Skipped</dt>
+                <dt className="text-muted-foreground">Skipped</dt>
                 <dd className="font-semibold">{handicapSummary.skipped}</dd>
               </div>
               <div>
-                <dt className="text-slate-500">Errors</dt>
+                <dt className="text-muted-foreground">Errors</dt>
                 <dd className="font-semibold">{handicapSummary.errors}</dd>
               </div>
             </dl>
@@ -217,7 +217,7 @@ export function TournamentResultsPanel({
               type="button"
               disabled={pending}
               onClick={retryHandicaps}
-              className="mt-4 inline-flex h-10 items-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-800 disabled:opacity-50"
+              className="mt-4 inline-flex h-10 items-center rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground disabled:opacity-50"
             >
               Retry handicap processing
             </button>

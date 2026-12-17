@@ -64,20 +64,20 @@ export function PairingsEditor({
           <Link href="/dashboard/leagues" className="hover:underline">
             Leagues
           </Link>
-          <span className="text-slate-400"> / </span>
+          <span className="text-muted-foreground"> / </span>
           <Link
             href={`/dashboard/leagues/${league.id}?tab=pairings`}
             className="hover:underline"
           >
             {league.name}
           </Link>
-          <span className="text-slate-400"> / </span>
+          <span className="text-muted-foreground"> / </span>
           Pairings
         </p>
-        <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900">
+        <h1 className="mt-1 text-3xl font-bold tracking-tight text-foreground">
           Week {event.week_number} pairings
         </h1>
-        <p className="mt-1 text-slate-600">
+        <p className="mt-1 text-muted-foreground">
           {formatDisplayDate(event.event_date)} ·{" "}
           {formatDisplayTime(event.start_time)} · {league.name}
         </p>
@@ -89,41 +89,41 @@ export function PairingsEditor({
         </div>
       ) : null}
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-lg font-bold text-slate-900">
+      <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+        <h2 className="text-lg font-bold text-foreground">
           Night tee time controls
         </h2>
-        <p className="mt-1 text-sm text-slate-600">
+        <p className="mt-1 text-sm text-muted-foreground">
           Changes here apply only to this league night.
         </p>
         <div className="mt-4 grid gap-4 sm:grid-cols-3">
-          <label className="text-sm font-medium text-slate-700">
+          <label className="text-sm font-medium text-muted-foreground">
             First tee time
             <input
               type="time"
-              className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3"
+              className="mt-1.5 h-11 w-full rounded-xl border border-border px-3"
               value={firstTeeTime}
               onChange={(e) => setFirstTeeTime(e.target.value)}
             />
           </label>
-          <label className="text-sm font-medium text-slate-700">
+          <label className="text-sm font-medium text-muted-foreground">
             Interval (minutes)
             <input
               type="number"
               min={1}
               max={60}
-              className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3"
+              className="mt-1.5 h-11 w-full rounded-xl border border-border px-3"
               value={intervalMinutes}
               onChange={(e) => setIntervalMinutes(Number(e.target.value))}
             />
           </label>
-          <label className="text-sm font-medium text-slate-700">
+          <label className="text-sm font-medium text-muted-foreground">
             Number of groups
             <input
               type="number"
               min={1}
               max={200}
-              className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3"
+              className="mt-1.5 h-11 w-full rounded-xl border border-border px-3"
               value={groupCount}
               onChange={(e) => setGroupCount(Number(e.target.value))}
             />
@@ -171,7 +171,7 @@ export function PairingsEditor({
           <button
             type="button"
             disabled={pending}
-            className="inline-flex h-10 items-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 disabled:opacity-50"
+            className="inline-flex h-10 items-center rounded-xl border border-border bg-card px-4 text-sm font-semibold text-muted-foreground disabled:opacity-50"
             onClick={() =>
               run(() => addPairingGroupAction(league.id, event.id))
             }
@@ -193,7 +193,7 @@ export function PairingsEditor({
 
       <section className="space-y-3">
         {initialPairings.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-600">
+          <div className="rounded-2xl border border-dashed border-border bg-card p-8 text-center text-sm text-muted-foreground">
             No pairings yet. Generate automatic pairings or add a group
             manually.
           </div>
@@ -201,16 +201,16 @@ export function PairingsEditor({
           initialPairings.map((group) => (
             <div
               key={group.id}
-              className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+              className="rounded-2xl border border-border bg-card p-4 shadow-sm"
             >
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div className="grid flex-1 gap-2 sm:grid-cols-3">
-                  <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                     Group #
                     <input
                       type="number"
                       min={1}
-                      className="mt-1 h-10 w-full rounded-lg border border-slate-200 px-2 text-sm font-semibold text-slate-900"
+                      className="mt-1 h-10 w-full rounded-lg border border-border px-2 text-sm font-semibold text-foreground"
                       defaultValue={group.group_number}
                       onBlur={(e) => {
                         const value = Number(e.target.value);
@@ -227,11 +227,11 @@ export function PairingsEditor({
                       }}
                     />
                   </label>
-                  <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                     Tee time
                     <input
                       type="time"
-                      className="mt-1 h-10 w-full rounded-lg border border-slate-200 px-2 text-sm text-slate-900"
+                      className="mt-1 h-10 w-full rounded-lg border border-border px-2 text-sm text-foreground"
                       defaultValue={group.tee_time ?? ""}
                       onBlur={(e) => {
                         if (e.target.value !== (group.tee_time ?? "")) {
@@ -247,11 +247,11 @@ export function PairingsEditor({
                       }}
                     />
                   </label>
-                  <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                     Label
                     <input
                       type="text"
-                      className="mt-1 h-10 w-full rounded-lg border border-slate-200 px-2 text-sm text-slate-900"
+                      className="mt-1 h-10 w-full rounded-lg border border-border px-2 text-sm text-foreground"
                       defaultValue={group.label ?? ""}
                       onBlur={(e) => {
                         if (e.target.value !== (group.label ?? "")) {
@@ -283,9 +283,9 @@ export function PairingsEditor({
                 </button>
               </div>
 
-              <ul className="mt-3 space-y-1 border-t border-slate-100 pt-3 text-sm">
+              <ul className="mt-3 space-y-1 border-t border-border pt-3 text-sm">
                 {group.players.length === 0 ? (
-                  <li className="text-slate-500">
+                  <li className="text-muted-foreground">
                     No golfers assigned yet. Permanent FairCard golfer accounts
                     will appear here after clubhouse enrollment.
                   </li>
@@ -305,7 +305,7 @@ export function PairingsEditor({
                       </span>
                       <button
                         type="button"
-                        className="text-xs font-semibold text-slate-500 hover:text-rose-700"
+                        className="text-xs font-semibold text-muted-foreground hover:text-rose-700"
                         onClick={() =>
                           run(() =>
                             removePairingPlayerAction(
@@ -342,12 +342,12 @@ export function PairingsEditor({
                 <input
                   name="display_name"
                   placeholder="Add temporary name / placeholder"
-                  className="h-10 flex-1 rounded-lg border border-slate-200 px-3 text-sm"
+                  className="h-10 flex-1 rounded-lg border border-border px-3 text-sm"
                 />
                 <button
                   type="submit"
                   disabled={pending}
-                  className="h-10 rounded-lg border border-slate-200 px-3 text-sm font-semibold text-slate-700 disabled:opacity-50"
+                  className="h-10 rounded-lg border border-border px-3 text-sm font-semibold text-muted-foreground disabled:opacity-50"
                 >
                   Add to group
                 </button>
@@ -361,7 +361,7 @@ export function PairingsEditor({
         <button
           type="button"
           disabled={pending}
-          className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-800 disabled:opacity-50"
+          className="inline-flex h-11 items-center justify-center rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground disabled:opacity-50"
           onClick={() =>
             run(() => publishPairingsAction(league.id, event.id, false))
           }
@@ -380,7 +380,7 @@ export function PairingsEditor({
         </button>
       </div>
 
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-muted-foreground">
         Scoring permission rule (server-ready): only authenticated golfers in
         the same published group may enter scores for others in that group.
         Permanent golfer accounts are not connected yet — join codes prepare

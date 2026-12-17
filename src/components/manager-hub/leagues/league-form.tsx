@@ -132,8 +132,8 @@ function fromLeague(league: League): FormState {
 }
 
 const fieldClass =
-  "mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none ring-fairway/30 focus:ring-2";
-const labelClass = "block text-sm font-medium text-slate-700";
+  "mt-1.5 h-11 w-full rounded-xl border border-border bg-card px-3 text-sm text-foreground outline-none ring-fairway/30 focus:ring-2";
+const labelClass = "block text-sm font-medium text-muted-foreground";
 
 export function LeagueForm({
   mode,
@@ -317,13 +317,13 @@ export function LeagueForm({
             <Link href="/dashboard/leagues" className="hover:underline">
               Leagues
             </Link>
-            <span className="text-slate-400"> / </span>
+            <span className="text-muted-foreground"> / </span>
             {mode === "create" ? "Create" : "Edit"}
           </p>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900">
+          <h1 className="mt-1 text-3xl font-bold tracking-tight text-foreground">
             {mode === "create" ? "Create League" : "Edit League"}
           </h1>
-          <p className="mt-1 text-slate-600">
+          <p className="mt-1 text-muted-foreground">
             Simple setup for {courseName}. Save as draft anytime.
           </p>
         </div>
@@ -344,8 +344,8 @@ export function LeagueForm({
         </div>
       ) : null}
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-lg font-bold text-slate-900">General information</h2>
+      <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+        <h2 className="text-lg font-bold text-foreground">General information</h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <label className={labelClass} htmlFor="name">
@@ -368,7 +368,7 @@ export function LeagueForm({
             <textarea
               id="description"
               rows={3}
-              className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none ring-fairway/30 focus:ring-2"
+              className="mt-1.5 w-full rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground outline-none ring-fairway/30 focus:ring-2"
               value={form.description}
               onChange={(e) => update("description", e.target.value)}
             />
@@ -395,7 +395,7 @@ export function LeagueForm({
               value={courseName}
               readOnly
             />
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-muted-foreground">
               Automatically set from your clubhouse.
             </p>
           </div>
@@ -473,8 +473,8 @@ export function LeagueForm({
         </div>
       </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-lg font-bold text-slate-900">Course configuration</h2>
+      <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+        <h2 className="text-lg font-bold text-foreground">Course configuration</h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-3">
           <div>
             <label className={labelClass} htmlFor="holes">
@@ -538,11 +538,11 @@ export function LeagueForm({
               ))}
             </select>
             {configuredTees.length > 0 ? (
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-muted-foreground">
                 Loaded from clubhouse course configuration.
               </p>
             ) : (
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-muted-foreground">
                 Configure tee boxes in Settings to replace these defaults.
               </p>
             )}
@@ -550,8 +550,8 @@ export function LeagueForm({
         </div>
       </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-lg font-bold text-slate-900">Competition settings</h2>
+      <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+        <h2 className="text-lg font-bold text-foreground">Competition settings</h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div>
             <label className={labelClass} htmlFor="competition_type">
@@ -636,12 +636,12 @@ export function LeagueForm({
             />
           </div>
           <div className="sm:col-span-2">
-            <label className="inline-flex items-center gap-2 text-sm text-slate-700">
+            <label className="inline-flex items-center gap-2 text-sm text-muted-foreground">
               <input
                 type="checkbox"
                 checked={form.skins_enabled}
                 onChange={(e) => update("skins_enabled", e.target.checked)}
-                className="h-4 w-4 rounded border-slate-300 text-fairway"
+                className="h-4 w-4 rounded border-border text-fairway"
               />
               Enable skins competition (setting only — not calculated yet)
             </label>
@@ -649,11 +649,11 @@ export function LeagueForm({
         </div>
       </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-lg font-bold text-slate-900">
+      <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+        <h2 className="text-lg font-bold text-foreground">
           League tee time settings
         </h2>
-        <p className="mt-1 text-sm text-slate-600">
+        <p className="mt-1 text-sm text-muted-foreground">
           Configure how groups go off each league night. Tee times after the
           first are calculated automatically from the interval.
         </p>
@@ -704,7 +704,7 @@ export function LeagueForm({
                 update("tee_interval_minutes", Number(e.target.value))
               }
             />
-            <p className="mt-1 text-xs text-slate-500">Default is 7 minutes.</p>
+            <p className="mt-1 text-xs text-muted-foreground">Default is 7 minutes.</p>
             {fieldErrors.tee_interval_minutes ? (
               <p className="mt-1 text-xs text-rose-600">
                 {fieldErrors.tee_interval_minutes}
@@ -743,7 +743,7 @@ export function LeagueForm({
               }
               disabled={form.competition_type !== "team"}
             />
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-muted-foreground">
               Default is 2 for team leagues (two teams / four golfers per tee).
             </p>
           </div>
@@ -822,11 +822,11 @@ export function LeagueForm({
           </div>
         </div>
 
-        <div className="mt-5 rounded-xl border border-slate-100 bg-slate-50 p-4">
-          <p className="text-sm font-semibold text-slate-800">
+        <div className="mt-5 rounded-xl border border-border bg-muted p-4">
+          <p className="text-sm font-semibold text-foreground">
             Sample tee sheet preview
           </p>
-          <ul className="mt-2 space-y-1 text-sm text-slate-700">
+          <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
             {teePreview.map((slot) => (
               <li key={slot.groupNumber}>
                 <span className="font-medium">
@@ -840,15 +840,15 @@ export function LeagueForm({
         </div>
       </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-lg font-bold text-slate-900">Proposed weekly schedule</h2>
-        <p className="mt-1 text-sm text-slate-600">
+      <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+        <h2 className="text-lg font-bold text-foreground">Proposed weekly schedule</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
           Generated from your dates and recurring day. Edit individual nights
           for holidays, rainouts, or changes.
         </p>
         <div className="mt-4 overflow-x-auto">
           <table className="min-w-full text-left text-sm">
-            <thead className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
+            <thead className="border-b border-border text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
                 <th className="px-2 py-2">Week</th>
                 <th className="px-2 py-2">Date</th>
@@ -861,15 +861,15 @@ export function LeagueForm({
               {proposed.map((event) => (
                 <tr
                   key={event.week_number}
-                  className="border-b border-slate-100 last:border-0"
+                  className="border-b border-border last:border-0"
                 >
-                  <td className="px-2 py-2 font-semibold text-slate-800">
+                  <td className="px-2 py-2 font-semibold text-foreground">
                     {event.week_number}
                   </td>
                   <td className="px-2 py-2">
                     <input
                       type="date"
-                      className="h-9 rounded-lg border border-slate-200 px-2"
+                      className="h-9 rounded-lg border border-border px-2"
                       value={event.event_date}
                       onChange={(e) =>
                         patchOverride(event.week_number, {
@@ -878,14 +878,14 @@ export function LeagueForm({
                       }
                       aria-label={`Week ${event.week_number} date`}
                     />
-                    <p className="mt-0.5 text-xs text-slate-400">
+                    <p className="mt-0.5 text-xs text-muted-foreground">
                       {formatDisplayDate(event.event_date)}
                     </p>
                   </td>
                   <td className="px-2 py-2">
                     <input
                       type="time"
-                      className="h-9 rounded-lg border border-slate-200 px-2"
+                      className="h-9 rounded-lg border border-border px-2"
                       value={event.start_time}
                       onChange={(e) =>
                         patchOverride(event.week_number, {
@@ -894,13 +894,13 @@ export function LeagueForm({
                       }
                       aria-label={`Week ${event.week_number} time`}
                     />
-                    <p className="mt-0.5 text-xs text-slate-400">
+                    <p className="mt-0.5 text-xs text-muted-foreground">
                       {formatDisplayTime(event.start_time)}
                     </p>
                   </td>
                   <td className="px-2 py-2">
                     <select
-                      className="h-9 rounded-lg border border-slate-200 px-2"
+                      className="h-9 rounded-lg border border-border px-2"
                       value={event.holes}
                       onChange={(e) =>
                         patchOverride(event.week_number, {
@@ -916,7 +916,7 @@ export function LeagueForm({
                     <input
                       type="text"
                       placeholder="Holiday / rainout note"
-                      className="h-9 w-full min-w-[10rem] rounded-lg border border-slate-200 px-2"
+                      className="h-9 w-full min-w-[10rem] rounded-lg border border-border px-2"
                       value={"notes" in event ? String(event.notes ?? "") : ""}
                       onChange={(e) =>
                         patchOverride(event.week_number, {
@@ -935,7 +935,7 @@ export function LeagueForm({
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
         <Link
           href="/dashboard/leagues"
-          className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700"
+          className="inline-flex h-11 items-center justify-center rounded-xl border border-border bg-card px-4 text-sm font-semibold text-muted-foreground"
         >
           Cancel
         </Link>
@@ -943,7 +943,7 @@ export function LeagueForm({
           type="button"
           disabled={pending}
           onClick={() => submit("draft")}
-          className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-800 disabled:opacity-50"
+          className="inline-flex h-11 items-center justify-center rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground disabled:opacity-50"
         >
           Save as draft
         </button>

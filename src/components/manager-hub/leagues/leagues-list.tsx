@@ -60,10 +60,10 @@ export function LeaguesList({
     <div className="mx-auto max-w-7xl space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900">
+          <h1 className="text-3xl font-bold tracking-tight text-foreground">
             Leagues
           </h1>
-          <p className="mt-1 text-base text-slate-600">
+          <p className="mt-1 text-base text-muted-foreground">
             Manage weekly leagues for {courseName}.
           </p>
         </div>
@@ -96,28 +96,28 @@ export function LeaguesList({
         ].map((card) => (
           <div
             key={card.label}
-            className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+            className="rounded-2xl border border-border bg-card p-4 shadow-sm"
           >
-            <p className="text-sm text-slate-500">{card.label}</p>
-            <p className="mt-1 text-3xl font-bold text-slate-900">
+            <p className="text-sm text-muted-foreground">{card.label}</p>
+            <p className="mt-1 text-3xl font-bold text-foreground">
               {card.value}
             </p>
           </div>
         ))}
       </div>
 
-      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:flex-row lg:items-center">
+      <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm lg:flex-row lg:items-center">
         <div className="relative min-w-0 flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search leagues by name"
-            className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-sm text-slate-900 outline-none ring-fairway/30 focus:ring-2"
+            className="h-11 w-full rounded-xl border border-border bg-card pl-10 pr-3 text-sm text-foreground outline-none ring-fairway/30 focus:ring-2"
           />
         </div>
-        <label className="flex items-center gap-2 text-sm text-slate-600">
+        <label className="flex items-center gap-2 text-sm text-muted-foreground">
           <span className="whitespace-nowrap">Season</span>
           <select
             value={season === "all" ? "all" : String(season)}
@@ -126,7 +126,7 @@ export function LeaguesList({
                 e.target.value === "all" ? "all" : Number(e.target.value)
               )
             }
-            className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800"
+            className="h-11 rounded-xl border border-border bg-card px-3 text-sm text-foreground"
           >
             <option value="all">All years</option>
             {seasons.map((year) => (
@@ -150,7 +150,7 @@ export function LeaguesList({
               className={
                 active
                   ? "rounded-full bg-fairway-soft px-3.5 py-1.5 text-sm font-semibold text-fairway-dark ring-1 ring-fairway/30"
-                  : "rounded-full bg-white px-3.5 py-1.5 text-sm font-medium text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50"
+                  : "rounded-full bg-card px-3.5 py-1.5 text-sm font-medium text-muted-foreground ring-1 ring-border hover:bg-muted"
               }
             >
               {label}
@@ -160,9 +160,9 @@ export function LeaguesList({
       </div>
 
       {filtered.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
-          <p className="text-lg font-semibold text-slate-900">No leagues yet</p>
-          <p className="mt-2 text-sm text-slate-600">
+        <div className="rounded-2xl border border-dashed border-border bg-card p-10 text-center">
+          <p className="text-lg font-semibold text-foreground">No leagues yet</p>
+          <p className="mt-2 text-sm text-muted-foreground">
             Create your first league to generate a weekly schedule for{" "}
             {courseName}.
           </p>
@@ -188,17 +188,17 @@ export function LeaguesList({
             return (
               <li
                 key={league.id}
-                className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+                className="rounded-2xl border border-border bg-card p-5 shadow-sm"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="truncate text-lg font-bold text-slate-900">
+                      <h2 className="truncate text-lg font-bold text-foreground">
                         {league.name}
                       </h2>
                       <StatusBadge status={STATUS_LABELS[league.status]} />
                     </div>
-                    <p className="mt-1 text-sm text-slate-500">
+                    <p className="mt-1 text-sm text-muted-foreground">
                       {WEEKDAY_LABELS[league.recurring_day]}s ·{" "}
                       {formatDisplayTime(league.default_start_time)} ·{" "}
                       {league.holes} holes · {league.season_year}
@@ -212,7 +212,7 @@ export function LeaguesList({
                 </div>
 
                 {league.description ? (
-                  <p className="mt-3 line-clamp-2 text-sm text-slate-600">
+                  <p className="mt-3 line-clamp-2 text-sm text-muted-foreground">
                     {league.description}
                   </p>
                 ) : null}
@@ -223,9 +223,9 @@ export function LeaguesList({
                   </div>
                 ) : null}
 
-                <div className="mt-4 flex flex-wrap gap-4 text-sm text-slate-600">
+                <div className="mt-4 flex flex-wrap gap-4 text-sm text-muted-foreground">
                   <span className="inline-flex items-center gap-1.5">
-                    <Users className="h-4 w-4 text-slate-400" />
+                    <Users className="h-4 w-4 text-muted-foreground" />
                     {league.registered_players} registered
                   </span>
                   <span>
@@ -234,11 +234,11 @@ export function LeaguesList({
                 </div>
 
                 <div className="mt-3">
-                  <div className="mb-1 flex justify-between text-xs text-slate-500">
+                  <div className="mb-1 flex justify-between text-xs text-muted-foreground">
                     <span>Season progress</span>
                     <span>{progress}%</span>
                   </div>
-                  <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+                  <div className="h-2 overflow-hidden rounded-full bg-muted">
                     <div
                       className="h-full rounded-full bg-fairway"
                       style={{ width: `${progress}%` }}
@@ -255,13 +255,13 @@ export function LeaguesList({
                   </Link>
                   <Link
                     href={`/dashboard/leagues/${league.id}?tab=pairings`}
-                    className="inline-flex h-10 items-center rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                    className="inline-flex h-10 items-center rounded-xl border border-border bg-card px-3.5 text-sm font-semibold text-muted-foreground hover:bg-muted"
                   >
                     Pairings
                   </Link>
                   <Link
                     href={`/dashboard/leagues/${league.id}?tab=standings`}
-                    className="inline-flex h-10 items-center rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                    className="inline-flex h-10 items-center rounded-xl border border-border bg-card px-3.5 text-sm font-semibold text-muted-foreground hover:bg-muted"
                   >
                     Standings
                   </Link>

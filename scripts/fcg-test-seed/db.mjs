@@ -23,13 +23,18 @@ export async function withClient(fn) {
   }
 }
 
-export function allocateFaircardPlayerId(rngBytes = randomBytes) {
-  const bytes = rngBytes(8);
-  let out = "FC";
-  for (let i = 0; i < 8; i += 1) {
-    out += PLAYER_CODE_ALPHABET[bytes[i] % PLAYER_CODE_ALPHABET.length];
-  }
-  return out;
+/**
+ * New FairCard Player ID: clubhouse prefix + five digits.
+ * FCG Test clubhouse uses FCGT (name-derived). Leading zeros preserved.
+ */
+export function allocateFaircardPlayerId(
+  rngBytes = randomBytes,
+  prefix = "FCGT"
+) {
+  const bytes = rngBytes(4);
+  const n = ((bytes[0] << 24) | (bytes[1] << 16) | (bytes[2] << 8) | bytes[3]) >>> 0;
+  const digits = String(n % 100_000).padStart(5, "0");
+  return `${String(prefix).replace(/[^A-Za-z]/g, "").toUpperCase().slice(0, 5)}${digits}`;
 }
 
 export function allocatePlayerCode(rngBytes = randomBytes) {

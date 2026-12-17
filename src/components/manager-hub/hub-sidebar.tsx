@@ -68,7 +68,7 @@ export function HubSidebar({
       {mobileOpen ? (
         <button
           type="button"
-          className="fixed inset-0 z-40 bg-slate-900/40 lg:hidden"
+          className="fixed inset-0 z-40 bg-black/50 lg:hidden"
           aria-label="Close navigation"
           onClick={onClose}
         />
@@ -76,12 +76,12 @@ export function HubSidebar({
 
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-slate-200 bg-white transition-transform lg:static lg:translate-x-0",
+          "fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-border bg-card transition-transform lg:static lg:translate-x-0",
           mobileOpen ? "translate-x-0" : "-translate-x-full"
         )}
       >
-        <div className="border-b border-slate-200 px-5 py-5 lg:hidden">
-          <p className="text-sm font-semibold text-slate-900">Manager Hub</p>
+        <div className="border-b border-border px-5 py-5 lg:hidden">
+          <p className="text-sm font-semibold text-foreground">Manager Hub</p>
         </div>
 
         <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4" aria-label="Manager">
@@ -99,7 +99,7 @@ export function HubSidebar({
                   "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition",
                   active
                     ? "bg-fairway-soft text-fairway-dark"
-                    : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
                 )}
               >
                 {item.live ? (
@@ -116,23 +116,23 @@ export function HubSidebar({
           })}
         </nav>
 
-        <div className="border-t border-slate-200 p-4">
-          <div className="rounded-2xl bg-slate-50 p-3">
+        <div className="border-t border-border p-4">
+          <div className="rounded-2xl bg-muted p-3">
             <div className="flex items-start gap-3">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-fairway text-white">
                 <Flag className="h-4 w-4" />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold text-slate-900">
+                <p className="truncate text-sm font-semibold text-foreground">
                   {courseName}
                 </p>
-                <p className="text-xs text-slate-500">Course Manager</p>
+                <p className="text-xs text-muted-foreground">Course Manager</p>
               </div>
             </div>
-            <label className="mt-3 block text-xs font-medium text-slate-500">
+            <label className="mt-3 block text-xs font-medium text-muted-foreground">
               Course
               <select
-                className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm text-slate-800 outline-none focus:border-fairway"
+                className="mt-1 w-full rounded-lg border border-border bg-card px-2.5 py-2 text-sm text-foreground outline-none focus:border-fairway"
                 defaultValue={courseName}
                 aria-label="Select course"
               >
@@ -144,7 +144,7 @@ export function HubSidebar({
           <button
             type="button"
             onClick={onLogout}
-            className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+            className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-border px-3 py-2.5 text-sm font-semibold text-muted-foreground transition hover:bg-muted"
           >
             <LogOut className="h-4 w-4" />
             Log Out
@@ -153,7 +153,7 @@ export function HubSidebar({
           <Link
             href="/"
             onClick={onClose}
-            className="mt-2 flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-slate-500 hover:text-fairway-dark"
+            className="mt-2 flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-muted-foreground hover:text-fairway-dark"
           >
             <CalendarDays className="h-3.5 w-3.5" />
             Public website

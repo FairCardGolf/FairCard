@@ -295,7 +295,7 @@ export function TournamentForm({
   }
 
   const fieldClass =
-    "mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-fairway";
+    "mt-1.5 h-11 w-full rounded-xl border border-border px-3 text-sm outline-none focus:border-fairway";
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -306,18 +306,18 @@ export function TournamentForm({
         >
           ← Back to Tournaments
         </Link>
-        <h1 className="mt-3 text-3xl font-bold tracking-tight text-slate-900">
+        <h1 className="mt-3 text-3xl font-bold tracking-tight text-foreground">
           {mode === "create" ? "Create Tournament" : "Edit Tournament"}
         </h1>
-        <p className="mt-1 text-base text-slate-600">
+        <p className="mt-1 text-base text-muted-foreground">
           Standalone event settings for {courseName}. FairCard Handicaps used in
           tournaments are internal estimates, not USGA Handicap Indexes.
         </p>
       </div>
 
-      <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-lg font-bold text-slate-900">General information</h2>
-        <label className="block text-sm font-semibold text-slate-800">
+      <section className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-sm">
+        <h2 className="text-lg font-bold text-foreground">General information</h2>
+        <label className="block text-sm font-semibold text-foreground">
           Tournament name
           <input
             className={fieldClass}
@@ -330,17 +330,17 @@ export function TournamentForm({
             </span>
           ) : null}
         </label>
-        <label className="block text-sm font-semibold text-slate-800">
+        <label className="block text-sm font-semibold text-foreground">
           Description
           <textarea
             rows={3}
-            className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-fairway"
+            className="mt-1.5 w-full rounded-xl border border-border px-3 py-2 text-sm outline-none focus:border-fairway"
             value={form.description}
             onChange={(e) => patch("description", e.target.value)}
           />
         </label>
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block text-sm font-semibold text-slate-800">
+          <label className="block text-sm font-semibold text-foreground">
             Start date
             <input
               type="date"
@@ -349,7 +349,7 @@ export function TournamentForm({
               onChange={(e) => patch("start_date", e.target.value)}
             />
           </label>
-          <label className="block text-sm font-semibold text-slate-800">
+          <label className="block text-sm font-semibold text-foreground">
             End date (optional)
             <input
               type="date"
@@ -360,7 +360,7 @@ export function TournamentForm({
               }
             />
           </label>
-          <label className="block text-sm font-semibold text-slate-800">
+          <label className="block text-sm font-semibold text-foreground">
             Number of rounds
             <input
               type="number"
@@ -371,7 +371,7 @@ export function TournamentForm({
               onChange={(e) => patch("rounds_count", Number(e.target.value))}
             />
           </label>
-          <label className="block text-sm font-semibold text-slate-800">
+          <label className="block text-sm font-semibold text-foreground">
             Maximum golfers
             <input
               type="number"
@@ -382,10 +382,10 @@ export function TournamentForm({
               onChange={(e) => patch("max_golfers", Number(e.target.value))}
             />
           </label>
-          <label className="block text-sm font-semibold text-slate-800 sm:col-span-2">
+          <label className="block text-sm font-semibold text-foreground sm:col-span-2">
             Golf course
             <input
-              className={`${fieldClass} bg-slate-50`}
+              className={`${fieldClass} bg-muted`}
               value={courseName}
               readOnly
             />
@@ -393,10 +393,10 @@ export function TournamentForm({
         </div>
       </section>
 
-      <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-lg font-bold text-slate-900">Course configuration</h2>
+      <section className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-sm">
+        <h2 className="text-lg font-bold text-foreground">Course configuration</h2>
         <div className="grid gap-4 sm:grid-cols-3">
-          <label className="block text-sm font-semibold text-slate-800">
+          <label className="block text-sm font-semibold text-foreground">
             Holes per round
             <select
               className={fieldClass}
@@ -407,7 +407,7 @@ export function TournamentForm({
               <option value={9}>9</option>
             </select>
           </label>
-          <label className="block text-sm font-semibold text-slate-800">
+          <label className="block text-sm font-semibold text-foreground">
             Side
             <select
               className={fieldClass}
@@ -421,7 +421,7 @@ export function TournamentForm({
               <option value="back_nine">Back nine</option>
             </select>
           </label>
-          <label className="block text-sm font-semibold text-slate-800">
+          <label className="block text-sm font-semibold text-foreground">
             Tee selection
             <select
               className={fieldClass}
@@ -439,23 +439,23 @@ export function TournamentForm({
                 </option>
               ))}
             </select>
-            <span className="mt-1 block text-xs font-normal text-slate-500">
+            <span className="mt-1 block text-xs font-normal text-muted-foreground">
               {configuredTees.length > 0
                 ? "Loaded from clubhouse course configuration."
                 : "Configure tee boxes in Settings to replace these defaults."}
             </span>
           </label>
         </div>
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-muted-foreground">
           Different tees per division will be available when Flights / Divisions
           are enabled and division management is completed.
         </p>
       </section>
 
-      <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-lg font-bold text-slate-900">Competition settings</h2>
+      <section className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-sm">
+        <h2 className="text-lg font-bold text-foreground">Competition settings</h2>
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block text-sm font-semibold text-slate-800 sm:col-span-2">
+          <label className="block text-sm font-semibold text-foreground sm:col-span-2">
             Tournament format
             <select
               className={fieldClass}
@@ -474,7 +474,7 @@ export function TournamentForm({
                 </option>
               ))}
             </select>
-            <span className="mt-1 block text-xs text-slate-500">
+            <span className="mt-1 block text-xs text-muted-foreground">
               Competition type, team size, and default handicap allowance update
               automatically for the selected format. Playing group size stays
               separate under Scheduling.
@@ -485,7 +485,7 @@ export function TournamentForm({
               </span>
             ) : null}
           </label>
-          <label className="block text-sm font-semibold text-slate-800">
+          <label className="block text-sm font-semibold text-foreground">
             Individual or team
             <select
               className={fieldClass}
@@ -502,7 +502,7 @@ export function TournamentForm({
               <option value="team">Team</option>
             </select>
           </label>
-          <label className="block text-sm font-semibold text-slate-800">
+          <label className="block text-sm font-semibold text-foreground">
             Team size
             <input
               type="number"
@@ -514,7 +514,7 @@ export function TournamentForm({
               onChange={(e) => patch("team_size", Number(e.target.value))}
             />
           </label>
-          <label className="block text-sm font-semibold text-slate-800">
+          <label className="block text-sm font-semibold text-foreground">
             Scoring basis
             <select
               className={fieldClass}
@@ -531,7 +531,7 @@ export function TournamentForm({
               <option value="combined">Combined</option>
             </select>
           </label>
-          <label className="block text-sm font-semibold text-slate-800">
+          <label className="block text-sm font-semibold text-foreground">
             Handicap allowance %
             <input
               type="number"
@@ -547,10 +547,10 @@ export function TournamentForm({
         </div>
       </section>
 
-      <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-lg font-bold text-slate-900">Scheduling settings</h2>
+      <section className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-sm">
+        <h2 className="text-lg font-bold text-foreground">Scheduling settings</h2>
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block text-sm font-semibold text-slate-800">
+          <label className="block text-sm font-semibold text-foreground">
             Start style
             <select
               className={fieldClass}
@@ -563,7 +563,7 @@ export function TournamentForm({
               <option value="shotgun">Shotgun start</option>
             </select>
           </label>
-          <label className="block text-sm font-semibold text-slate-800">
+          <label className="block text-sm font-semibold text-foreground">
             First tee time
             <input
               type="time"
@@ -572,7 +572,7 @@ export function TournamentForm({
               onChange={(e) => patch("first_tee_time", e.target.value)}
             />
           </label>
-          <label className="block text-sm font-semibold text-slate-800">
+          <label className="block text-sm font-semibold text-foreground">
             Tee interval (minutes)
             <input
               type="number"
@@ -585,7 +585,7 @@ export function TournamentForm({
               }
             />
           </label>
-          <label className="block text-sm font-semibold text-slate-800">
+          <label className="block text-sm font-semibold text-foreground">
             Default group size
             <input
               type="number"
@@ -598,7 +598,7 @@ export function TournamentForm({
               }
             />
           </label>
-          <label className="block text-sm font-semibold text-slate-800">
+          <label className="block text-sm font-semibold text-foreground">
             Starting hole
             <input
               type="number"
@@ -609,7 +609,7 @@ export function TournamentForm({
               onChange={(e) => patch("starting_hole", Number(e.target.value))}
             />
           </label>
-          <label className="block text-sm font-semibold text-slate-800">
+          <label className="block text-sm font-semibold text-foreground">
             Pairings
             <select
               className={fieldClass}
@@ -625,7 +625,7 @@ export function TournamentForm({
               <option value="automatic">Automatic (coming soon)</option>
             </select>
           </label>
-          <label className="block text-sm font-semibold text-slate-800">
+          <label className="block text-sm font-semibold text-foreground">
             Status
             <select
               className={fieldClass}
@@ -641,11 +641,11 @@ export function TournamentForm({
           </label>
         </div>
 
-        <div className="rounded-xl border border-slate-100 bg-slate-50 p-4">
-          <p className="text-sm font-semibold text-slate-800">
+        <div className="rounded-xl border border-border bg-muted p-4">
+          <p className="text-sm font-semibold text-foreground">
             Example tee sheet preview
           </p>
-          <ul className="mt-2 space-y-1 text-sm text-slate-600">
+          <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
             {preview.map((slot) => (
               <li key={slot.groupNumber}>
                 {slot.label} — {slot.teeTime}
@@ -656,10 +656,10 @@ export function TournamentForm({
 
         {form.rounds_count > 1 ? (
           <div className="space-y-3">
-            <h3 className="text-sm font-bold text-slate-900">
+            <h3 className="text-sm font-bold text-foreground">
               Per-round schedule
             </h3>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-muted-foreground">
               Each round can use its own date, start time, tee, hole count, and
               optional course rating / slope / par. Playing handicaps are
               computed from the tournament-wide frozen FairCard index and that
@@ -669,12 +669,12 @@ export function TournamentForm({
             {form.rounds.map((round) => (
               <div
                 key={round.round_number}
-                className="grid gap-3 rounded-xl border border-slate-200 p-3 sm:grid-cols-2 lg:grid-cols-3"
+                className="grid gap-3 rounded-xl border border-border p-3 sm:grid-cols-2 lg:grid-cols-3"
               >
-                <p className="sm:col-span-2 lg:col-span-3 text-sm font-semibold text-slate-800">
+                <p className="sm:col-span-2 lg:col-span-3 text-sm font-semibold text-foreground">
                   Round {round.round_number}
                 </p>
-                <label className="block text-xs font-semibold text-slate-600">
+                <label className="block text-xs font-semibold text-muted-foreground">
                   Date
                   <input
                     type="date"
@@ -685,7 +685,7 @@ export function TournamentForm({
                     }
                   />
                 </label>
-                <label className="block text-xs font-semibold text-slate-600">
+                <label className="block text-xs font-semibold text-muted-foreground">
                   Start time
                   <input
                     type="time"
@@ -696,7 +696,7 @@ export function TournamentForm({
                     }
                   />
                 </label>
-                <label className="block text-xs font-semibold text-slate-600">
+                <label className="block text-xs font-semibold text-muted-foreground">
                   Tee
                   <select
                     className={fieldClass}
@@ -717,7 +717,7 @@ export function TournamentForm({
                     <option value="forward">Forward</option>
                   </select>
                 </label>
-                <label className="block text-xs font-semibold text-slate-600">
+                <label className="block text-xs font-semibold text-muted-foreground">
                   Holes
                   <select
                     className={fieldClass}
@@ -734,7 +734,7 @@ export function TournamentForm({
                     <option value={9}>9</option>
                   </select>
                 </label>
-                <label className="block text-xs font-semibold text-slate-600">
+                <label className="block text-xs font-semibold text-muted-foreground">
                   Start style
                   <select
                     className={fieldClass}
@@ -751,7 +751,7 @@ export function TournamentForm({
                     <option value="shotgun">Shotgun</option>
                   </select>
                 </label>
-                <label className="block text-xs font-semibold text-slate-600">
+                <label className="block text-xs font-semibold text-muted-foreground">
                   Course rating (optional)
                   <input
                     type="number"
@@ -768,7 +768,7 @@ export function TournamentForm({
                     }
                   />
                 </label>
-                <label className="block text-xs font-semibold text-slate-600">
+                <label className="block text-xs font-semibold text-muted-foreground">
                   Slope (optional)
                   <input
                     type="number"
@@ -784,7 +784,7 @@ export function TournamentForm({
                     }
                   />
                 </label>
-                <label className="block text-xs font-semibold text-slate-600">
+                <label className="block text-xs font-semibold text-muted-foreground">
                   Tee par (optional)
                   <input
                     type="number"
@@ -806,11 +806,11 @@ export function TournamentForm({
         ) : null}
       </section>
 
-      <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-lg font-bold text-slate-900">
+      <section className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-sm">
+        <h2 className="text-lg font-bold text-foreground">
           Optional competitions
         </h2>
-        <p className="text-sm text-slate-500">
+        <p className="text-sm text-muted-foreground">
           Enable tracking options. Automated payouts and scoring for these
           competitions are placeholders until the scoring engine is ready. No
           real-money transfers are collected here.
@@ -827,13 +827,13 @@ export function TournamentForm({
           ).map(([key, label]) => (
             <label
               key={key}
-              className="flex items-center gap-2 text-sm font-medium text-slate-800"
+              className="flex items-center gap-2 text-sm font-medium text-foreground"
             >
               <input
                 type="checkbox"
                 checked={Boolean(form[key])}
                 onChange={(e) => patch(key, e.target.checked)}
-                className="h-4 w-4 rounded border-slate-300 text-fairway"
+                className="h-4 w-4 rounded border-border text-fairway"
               />
               {label}
             </label>
@@ -848,7 +848,7 @@ export function TournamentForm({
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <Link
           href="/dashboard/tournaments"
-          className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+          className="inline-flex h-11 items-center justify-center rounded-xl border border-border px-4 text-sm font-semibold text-muted-foreground hover:bg-muted"
         >
           Cancel
         </Link>
@@ -856,7 +856,7 @@ export function TournamentForm({
           type="button"
           disabled={pending}
           onClick={() => submit(true)}
-          className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+          className="inline-flex h-11 items-center justify-center rounded-xl border border-border px-4 text-sm font-semibold text-muted-foreground hover:bg-muted disabled:opacity-60"
         >
           Save Draft
         </button>

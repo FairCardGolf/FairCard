@@ -41,7 +41,7 @@ export function JoinCodeBadge({
       <button
         type="button"
         onClick={onCopy}
-        className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-white px-2.5 text-xs font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
+        className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-card px-2.5 text-xs font-semibold text-muted-foreground ring-1 ring-border hover:bg-muted"
       >
         {copied ? (
           <>

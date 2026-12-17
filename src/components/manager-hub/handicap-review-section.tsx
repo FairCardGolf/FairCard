@@ -74,19 +74,19 @@ export function HandicapReviewSection({
   return (
     <section
       id="handicap-review"
-      className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+      className="rounded-2xl border border-border bg-card p-5 shadow-sm"
     >
       <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h2 className="text-lg font-bold text-slate-900">
+          <h2 className="text-lg font-bold text-foreground">
             New Players — Handicap Review
           </h2>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-muted-foreground">
             Assign an initial FairCard Handicap. This is not a USGA Handicap
             Index.
           </p>
         </div>
-        <p className="text-sm font-semibold text-slate-700">
+        <p className="text-sm font-semibold text-muted-foreground">
           {pendingReviews.length} awaiting review
         </p>
       </div>
@@ -101,7 +101,7 @@ export function HandicapReviewSection({
       ) : (
         <div className="overflow-x-auto">
           <table className="min-w-full text-left text-sm">
-            <thead className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
+            <thead className="border-b border-border text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
                 <th className="px-2 py-2 font-semibold">Golfer</th>
                 <th className="px-2 py-2 font-semibold">Player ID</th>
@@ -116,21 +116,21 @@ export function HandicapReviewSection({
               {pendingReviews.map((row) => (
                 <tr
                   key={row.membershipId}
-                  className="border-b border-slate-100 last:border-0"
+                  className="border-b border-border last:border-0"
                 >
-                  <td className="px-2 py-3 font-semibold text-slate-900">
+                  <td className="px-2 py-3 font-semibold text-foreground">
                     {row.fullName}
                   </td>
-                  <td className="px-2 py-3 font-mono text-xs text-slate-600">
+                  <td className="px-2 py-3 font-mono text-xs text-muted-foreground">
                     {row.faircardPlayerId}
                   </td>
-                  <td className="px-2 py-3 text-slate-600">
+                  <td className="px-2 py-3 text-muted-foreground">
                     {formatJoined(row.joinedAt)}
                   </td>
-                  <td className="px-2 py-3 text-slate-600">
+                  <td className="px-2 py-3 text-muted-foreground">
                     {row.leagueJoined ?? "—"}
                   </td>
-                  <td className="px-2 py-3 text-slate-700">
+                  <td className="px-2 py-3 text-muted-foreground">
                     {formatHandicap(row.selfReportedHandicap)}
                   </td>
                   <td className="px-2 py-3">
@@ -153,22 +153,22 @@ export function HandicapReviewSection({
       )}
 
       {selected ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="handicap-review-title"
-            className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-xl"
+            className="w-full max-w-lg rounded-2xl bg-card p-5 shadow-xl"
           >
             <div className="mb-4 flex items-start justify-between gap-3">
               <div>
                 <h3
                   id="handicap-review-title"
-                  className="text-lg font-bold text-slate-900"
+                  className="text-lg font-bold text-foreground"
                 >
                   Review FairCard Handicap
                 </h3>
-                <p className="mt-1 text-sm text-slate-500">
+                <p className="mt-1 text-sm text-muted-foreground">
                   Manager-approved values are labeled FairCard Handicap, not
                   Official USGA Handicap Indexes.
                 </p>
@@ -176,61 +176,61 @@ export function HandicapReviewSection({
               <button
                 type="button"
                 onClick={closeReview}
-                className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"
+                className="rounded-lg p-2 text-muted-foreground hover:bg-muted"
                 aria-label="Close"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <dl className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
+            <dl className="grid gap-3 rounded-xl border border-border bg-muted p-4 text-sm">
               <div className="flex justify-between gap-3">
-                <dt className="text-slate-500">Golfer</dt>
-                <dd className="font-semibold text-slate-900">
+                <dt className="text-muted-foreground">Golfer</dt>
+                <dd className="font-semibold text-foreground">
                   {selected.fullName}
                 </dd>
               </div>
               <div className="flex justify-between gap-3">
-                <dt className="text-slate-500">FairCard Player ID</dt>
-                <dd className="font-mono text-xs font-semibold text-slate-800">
+                <dt className="text-muted-foreground">FairCard Player ID</dt>
+                <dd className="font-mono text-xs font-semibold text-foreground">
                   {selected.faircardPlayerId}
                 </dd>
               </div>
               <div className="flex justify-between gap-3">
-                <dt className="text-slate-500">Self-reported</dt>
-                <dd className="font-medium text-slate-800">
+                <dt className="text-muted-foreground">Self-reported</dt>
+                <dd className="font-medium text-foreground">
                   {formatHandicap(selected.selfReportedHandicap)}
                 </dd>
               </div>
               <div className="flex justify-between gap-3">
-                <dt className="text-slate-500">Existing FairCard Handicap</dt>
-                <dd className="font-medium text-slate-800">
+                <dt className="text-muted-foreground">Existing FairCard Handicap</dt>
+                <dd className="font-medium text-foreground">
                   {formatHandicap(selected.existingFaircardHandicap)}
                 </dd>
               </div>
             </dl>
 
-            <label className="mt-4 block text-sm font-semibold text-slate-800">
+            <label className="mt-4 block text-sm font-semibold text-foreground">
               Starting FairCard Handicap
               <input
                 value={startingHandicap}
                 onChange={(e) => setStartingHandicap(e.target.value)}
                 placeholder="e.g. 12.4 or +2.5"
-                className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-fairway"
+                className="mt-1.5 h-11 w-full rounded-xl border border-border px-3 text-sm outline-none focus:border-fairway"
               />
             </label>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-muted-foreground">
               Decimals and plus handicaps are supported (enter +2.5 for a plus
               handicap).
             </p>
 
-            <label className="mt-4 block text-sm font-semibold text-slate-800">
+            <label className="mt-4 block text-sm font-semibold text-foreground">
               Manager notes (optional)
               <textarea
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 rows={3}
-                className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-fairway"
+                className="mt-1.5 w-full rounded-xl border border-border px-3 py-2 text-sm outline-none focus:border-fairway"
                 placeholder="Reason for this starting handicap"
               />
             </label>
@@ -244,7 +244,7 @@ export function HandicapReviewSection({
                 type="button"
                 onClick={closeReview}
                 disabled={isPending}
-                className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                className="rounded-xl border border-border px-4 py-2.5 text-sm font-semibold text-muted-foreground hover:bg-muted"
               >
                 Cancel
               </button>

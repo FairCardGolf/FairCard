@@ -23,7 +23,7 @@ function FreshnessBadge({ value }: { value: string }) {
     live: "border-emerald-200 bg-emerald-50 text-emerald-800",
     provisional: "border-amber-200 bg-amber-50 text-amber-900",
     awaiting_review: "border-orange-200 bg-orange-50 text-orange-900",
-    finalized: "border-slate-200 bg-slate-100 text-slate-700",
+    finalized: "border-border bg-muted text-muted-foreground",
   };
   const labels: Record<string, string> = {
     live: "Live",
@@ -45,11 +45,11 @@ function FreshnessBadge({ value }: { value: string }) {
 
 function SummaryCard({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+    <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
         {label}
       </p>
-      <p className="mt-2 text-3xl font-bold text-slate-900">{value}</p>
+      <p className="mt-2 text-3xl font-bold text-foreground">{value}</p>
     </div>
   );
 }
@@ -292,12 +292,12 @@ export function StandingsPageClient({
     <div className="mx-auto max-w-6xl print:max-w-none">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900">
+          <h1 className="text-3xl font-bold tracking-tight text-foreground">
             Standings
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-muted-foreground">
             League standings and tournament leaderboards for{" "}
-            <span className="font-semibold text-slate-800">
+            <span className="font-semibold text-foreground">
               {bundle.clubhouse.name}
             </span>
             . Rankings use the shared FairCard scoring engine — this page is
@@ -313,7 +313,7 @@ export function StandingsPageClient({
                 setLastSync(new Date());
               });
             }}
-            className="inline-flex h-10 items-center gap-2 rounded-full border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            className="inline-flex h-10 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-semibold text-muted-foreground hover:bg-muted disabled:opacity-50"
             disabled={pending}
           >
             <RefreshCw className={`h-4 w-4 ${pending ? "animate-spin" : ""}`} />
@@ -322,7 +322,7 @@ export function StandingsPageClient({
           <button
             type="button"
             onClick={printBoard}
-            className="inline-flex h-10 items-center gap-2 rounded-full border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            className="inline-flex h-10 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-semibold text-muted-foreground hover:bg-muted"
           >
             <Printer className="h-4 w-4" />
             Print / PDF
@@ -330,7 +330,7 @@ export function StandingsPageClient({
           <button
             type="button"
             onClick={downloadCsv}
-            className="inline-flex h-10 items-center gap-2 rounded-full border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            className="inline-flex h-10 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-semibold text-muted-foreground hover:bg-muted"
           >
             <Download className="h-4 w-4" />
             CSV
@@ -346,7 +346,7 @@ export function StandingsPageClient({
         </div>
       </div>
 
-      <p className="mt-2 text-xs text-slate-500">
+      <p className="mt-2 text-xs text-muted-foreground">
         Last updated {lastSync.toLocaleString()} · Generated{" "}
         {new Date(bundle.summary.generatedAt).toLocaleString()}
       </p>
@@ -354,7 +354,7 @@ export function StandingsPageClient({
         <p
           className={`mt-2 rounded-xl border px-3 py-2 text-sm print:hidden ${
             tvPath
-              ? "border-slate-200 bg-slate-50 text-slate-700"
+              ? "border-border bg-muted text-muted-foreground"
               : "border-amber-200 bg-amber-50 text-amber-950"
           }`}
         >
@@ -399,7 +399,7 @@ export function StandingsPageClient({
             className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
               tab === id
                 ? "bg-fairway text-white"
-                : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                : "border border-border bg-card text-muted-foreground hover:bg-muted"
             }`}
           >
             {label}
@@ -407,13 +407,13 @@ export function StandingsPageClient({
         ))}
       </div>
 
-      <div className="mt-4 grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm print:hidden sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-4 grid gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm print:hidden sm:grid-cols-2 lg:grid-cols-4">
         <label className="text-sm">
-          <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+          <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             Search
           </span>
           <span className="relative block">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -422,7 +422,7 @@ export function StandingsPageClient({
                 if (e.key === "Enter") pushState({ query });
               }}
               placeholder="League or tournament"
-              className="h-10 w-full rounded-xl border border-slate-200 pl-9 pr-3 text-sm"
+              className="h-10 w-full rounded-xl border border-border pl-9 pr-3 text-sm"
             />
           </span>
         </label>
@@ -430,7 +430,7 @@ export function StandingsPageClient({
         {tab === "leagues" ? (
           <>
             <label className="text-sm">
-              <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 Season
               </span>
               <select
@@ -439,7 +439,7 @@ export function StandingsPageClient({
                   setSeason(e.target.value);
                   pushState({ season: e.target.value });
                 }}
-                className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
+                className="h-10 w-full rounded-xl border border-border px-3 text-sm"
               >
                 <option value="all">All seasons</option>
                 {bundle.seasons.map((y) => (
@@ -450,7 +450,7 @@ export function StandingsPageClient({
               </select>
             </label>
             <label className="text-sm">
-              <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 League
               </span>
               <select
@@ -460,7 +460,7 @@ export function StandingsPageClient({
                   setEventId("");
                   pushState({ leagueId: e.target.value, eventId: "" });
                 }}
-                className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
+                className="h-10 w-full rounded-xl border border-border px-3 text-sm"
               >
                 <option value="">Select league</option>
                 {filteredLeagues.map((l) => (
@@ -471,7 +471,7 @@ export function StandingsPageClient({
               </select>
             </label>
             <label className="text-sm">
-              <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 League week
               </span>
               <select
@@ -480,7 +480,7 @@ export function StandingsPageClient({
                   setEventId(e.target.value);
                   pushState({ eventId: e.target.value });
                 }}
-                className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
+                className="h-10 w-full rounded-xl border border-border px-3 text-sm"
                 disabled={!leagueId}
               >
                 <option value="">Select week</option>
@@ -495,7 +495,7 @@ export function StandingsPageClient({
         ) : (
           <>
             <label className="text-sm">
-              <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 Tournament
               </span>
               <select
@@ -508,7 +508,7 @@ export function StandingsPageClient({
                     divisionId: "",
                   });
                 }}
-                className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
+                className="h-10 w-full rounded-xl border border-border px-3 text-sm"
               >
                 <option value="">Select tournament</option>
                 {filteredTournaments.map((t) => (
@@ -519,7 +519,7 @@ export function StandingsPageClient({
               </select>
             </label>
             <label className="text-sm">
-              <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 Flight / division
               </span>
               <select
@@ -528,7 +528,7 @@ export function StandingsPageClient({
                   setDivisionId(e.target.value);
                   pushState({ divisionId: e.target.value });
                 }}
-                className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
+                className="h-10 w-full rounded-xl border border-border px-3 text-sm"
                 disabled={!tournamentBoard?.divisions.length}
               >
                 <option value="">Overall</option>
@@ -543,7 +543,7 @@ export function StandingsPageClient({
         )}
 
         <label className="text-sm">
-          <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+          <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             Gross / Net
           </span>
           <select
@@ -552,7 +552,7 @@ export function StandingsPageClient({
               setBasis(e.target.value);
               pushState({ basis: e.target.value });
             }}
-            className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
+            className="h-10 w-full rounded-xl border border-border px-3 text-sm"
           >
             <option value="gross">Gross</option>
             <option value="net">Net</option>
@@ -573,13 +573,13 @@ export function StandingsPageClient({
             />
           ) : leagueMeta ? (
             <>
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <h2 className="text-xl font-bold text-slate-900">
+                    <h2 className="text-xl font-bold text-foreground">
                       {leagueMeta.name}
                     </h2>
-                    <p className="mt-1 text-sm text-slate-600">
+                    <p className="mt-1 text-sm text-muted-foreground">
                       {leagueMeta.seasonYear} · {leagueMeta.scoringFormat} ·{" "}
                       {leagueMeta.scoringBasis} · Week{" "}
                       {leagueMeta.currentWeek ?? "—"} of {leagueMeta.totalWeeks}{" "}
@@ -594,7 +594,7 @@ export function StandingsPageClient({
                   {leagueMeta.seasonPointsLimitation}
                 </p>
                 {leagueMeta.matchPlayLimitation ? (
-                  <p className="mt-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
+                  <p className="mt-2 rounded-xl border border-border bg-muted px-4 py-3 text-sm text-muted-foreground">
                     {leagueMeta.matchPlayLimitation}
                   </p>
                 ) : null}
@@ -646,13 +646,13 @@ export function StandingsPageClient({
             />
           ) : tournamentBoard ? (
             <>
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <h2 className="text-xl font-bold text-slate-900">
+                    <h2 className="text-xl font-bold text-foreground">
                       {tournamentBoard.meta.name}
                     </h2>
-                    <p className="mt-1 text-sm text-slate-600">
+                    <p className="mt-1 text-sm text-muted-foreground">
                       {tournamentBoard.meta.format} ·{" "}
                       {tournamentBoard.meta.startDate} –{" "}
                       {tournamentBoard.meta.endDate} · Round{" "}
@@ -687,23 +687,23 @@ export function StandingsPageClient({
               </div>
 
               {tournamentBoard.matches.length > 0 ? (
-                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                  <h3 className="text-lg font-bold text-slate-900">
+                <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+                  <h3 className="text-lg font-bold text-foreground">
                     Match play results
                   </h3>
-                  <p className="mt-1 text-sm text-slate-600">
+                  <p className="mt-1 text-sm text-muted-foreground">
                     Match play uses head-to-head outcomes, not stroke totals.
                   </p>
-                  <ul className="mt-4 divide-y divide-slate-100 rounded-xl border border-slate-100">
+                  <ul className="mt-4 divide-y divide-border rounded-xl border border-border">
                     {tournamentBoard.matches.map((m) => (
                       <li
                         key={m.id}
                         className="flex flex-col gap-1 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between"
                       >
-                        <span className="font-medium text-slate-900">
+                        <span className="font-medium text-foreground">
                           {m.playerAName} vs {m.playerBName}
                         </span>
-                        <span className="text-slate-600">
+                        <span className="text-muted-foreground">
                           {m.resultLabel ?? m.status}
                         </span>
                       </li>
@@ -761,9 +761,9 @@ function EmptyState({
   linkLabel?: string;
 }) {
   return (
-    <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center">
-      <h3 className="text-lg font-bold text-slate-900">{title}</h3>
-      <p className="mx-auto mt-2 max-w-lg text-sm text-slate-600">{body}</p>
+    <div className="rounded-2xl border border-dashed border-border bg-card p-6 text-center">
+      <h3 className="text-lg font-bold text-foreground">{title}</h3>
+      <p className="mx-auto mt-2 max-w-lg text-sm text-muted-foreground">{body}</p>
       {href && linkLabel ? (
         <Link
           href={href}
@@ -801,24 +801,24 @@ function BoardTable({
   }>;
 }) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h3 className="text-lg font-bold text-slate-900">{title}</h3>
-          <p className="text-sm text-slate-600">{subtitle}</p>
+          <h3 className="text-lg font-bold text-foreground">{title}</h3>
+          <p className="text-sm text-muted-foreground">{subtitle}</p>
         </div>
       </div>
       {limitation ? (
-        <p className="mt-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
+        <p className="mt-3 rounded-xl border border-border bg-muted px-4 py-3 text-sm text-muted-foreground">
           {limitation}
         </p>
       ) : null}
       {rows.length === 0 ? (
-        <p className="mt-4 text-sm text-slate-500">No ranked competitors yet.</p>
+        <p className="mt-4 text-sm text-muted-foreground">No ranked competitors yet.</p>
       ) : (
         <div className="mt-4 overflow-x-auto">
           <table className="min-w-full text-left text-sm">
-            <thead className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
+            <thead className="border-b border-border text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
                 <th className="px-2 py-2">Pos</th>
                 <th className="px-2 py-2">Name</th>
@@ -838,11 +838,11 @@ function BoardTable({
             </thead>
             <tbody>
               {rows.map((r) => (
-                <tr key={`${r.rank}-${r.name}`} className="border-b border-slate-100">
-                  <td className="px-2 py-2 font-semibold text-slate-900">
+                <tr key={`${r.rank}-${r.name}`} className="border-b border-border">
+                  <td className="px-2 py-2 font-semibold text-foreground">
                     {r.tied ? `T${r.rank}` : r.rank}
                   </td>
-                  <td className="px-2 py-2 text-slate-900">{r.name}</td>
+                  <td className="px-2 py-2 text-foreground">{r.name}</td>
                   {(basis === "gross" || basis === "combined") && (
                     <td className="px-2 py-2">{r.grossTotal ?? "—"}</td>
                   )}
@@ -853,7 +853,7 @@ function BoardTable({
                     <td className="px-2 py-2">{r.pointsTotal ?? "—"}</td>
                   )}
                   <td className="px-2 py-2">{r.holesCompleted}</td>
-                  <td className="px-2 py-2 capitalize text-slate-600">
+                  <td className="px-2 py-2 capitalize text-muted-foreground">
                     {r.status.replaceAll("_", " ")}
                   </td>
                   <td className="px-2 py-2 print:hidden">

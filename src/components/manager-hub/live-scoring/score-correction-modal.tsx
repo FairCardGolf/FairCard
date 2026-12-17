@@ -106,21 +106,21 @@ export function ScoreCorrectionModal({
   }
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-900/45 p-4 sm:items-center">
+    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/50 p-4 sm:items-center">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="score-correction-title"
-        className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-xl"
+        className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-border bg-card shadow-xl"
       >
-        <div className="border-b border-slate-200 px-5 py-4">
+        <div className="border-b border-border px-5 py-4">
           <h2
             id="score-correction-title"
-            className="text-lg font-semibold text-slate-900"
+            className="text-lg font-semibold text-foreground"
           >
             Edit Score
           </h2>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-muted-foreground">
             {scorecard.displayName}
             {scorecard.playerCode ? ` · ${scorecard.playerCode}` : ""}
           </p>
@@ -129,42 +129,42 @@ export function ScoreCorrectionModal({
         <div className="space-y-4 px-5 py-4 text-sm">
           <dl className="grid grid-cols-2 gap-3">
             <div>
-              <dt className="text-xs uppercase tracking-wide text-slate-500">
+              <dt className="text-xs uppercase tracking-wide text-muted-foreground">
                 Event
               </dt>
-              <dd className="font-medium text-slate-900">
+              <dd className="font-medium text-foreground">
                 {scorecard.kind === "tournament" ? "Tournament" : "League"}
               </dd>
             </div>
             <div>
-              <dt className="text-xs uppercase tracking-wide text-slate-500">
+              <dt className="text-xs uppercase tracking-wide text-muted-foreground">
                 Hole
               </dt>
-              <dd className="font-medium text-slate-900">
+              <dd className="font-medium text-foreground">
                 {holeNumber}
                 {hole ? ` · Par ${hole.par}` : ""}
               </dd>
             </div>
             <div>
-              <dt className="text-xs uppercase tracking-wide text-slate-500">
+              <dt className="text-xs uppercase tracking-wide text-muted-foreground">
                 Original score
               </dt>
-              <dd className="font-medium text-slate-900">
+              <dd className="font-medium text-foreground">
                 {original ?? "—"}
               </dd>
             </div>
             <div>
-              <dt className="text-xs uppercase tracking-wide text-slate-500">
+              <dt className="text-xs uppercase tracking-wide text-muted-foreground">
                 Status
               </dt>
-              <dd className="font-medium capitalize text-slate-900">
+              <dd className="font-medium capitalize text-foreground">
                 {scorecard.status.replaceAll("_", " ")}
               </dd>
             </div>
           </dl>
 
           <label className="block">
-            <span className="mb-1 block text-xs font-medium text-slate-700">
+            <span className="mb-1 block text-xs font-medium text-muted-foreground">
               Corrected score
             </span>
             <input
@@ -173,12 +173,12 @@ export function ScoreCorrectionModal({
               max={20}
               value={corrected}
               onChange={(e) => setCorrected(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+              className="w-full rounded-lg border border-border px-3 py-2 text-foreground outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
             />
           </label>
 
           <label className="block">
-            <span className="mb-1 block text-xs font-medium text-slate-700">
+            <span className="mb-1 block text-xs font-medium text-muted-foreground">
               Reason for correction
               {requiresReason ? " (required)" : ""}
             </span>
@@ -187,7 +187,7 @@ export function ScoreCorrectionModal({
               onChange={(e) => setReason(e.target.value)}
               rows={3}
               placeholder="Golfer reported an incorrect score."
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+              className="w-full rounded-lg border border-border px-3 py-2 text-foreground outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
             />
           </label>
 
@@ -216,9 +216,9 @@ export function ScoreCorrectionModal({
               View correction history
             </button>
             {history.length > 0 ? (
-              <ul className="mt-2 max-h-40 space-y-2 overflow-y-auto rounded-lg border border-slate-200 p-2">
+              <ul className="mt-2 max-h-40 space-y-2 overflow-y-auto rounded-lg border border-border p-2">
                 {history.map((row) => (
-                  <li key={row.id} className="text-xs text-slate-600">
+                  <li key={row.id} className="text-xs text-muted-foreground">
                     Hole {row.holeNumber ?? "—"}: {row.originalGross ?? "—"} →{" "}
                     {row.correctedGross ?? "—"} · {row.reason} ·{" "}
                     {new Date(row.createdAt).toLocaleString()}
@@ -229,11 +229,11 @@ export function ScoreCorrectionModal({
           </div>
         </div>
 
-        <div className="flex justify-end gap-2 border-t border-slate-200 px-5 py-4">
+        <div className="flex justify-end gap-2 border-t border-border px-5 py-4">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-muted-foreground hover:bg-muted"
           >
             Cancel
           </button>
