@@ -121,18 +121,28 @@ export async function calculateWeeklyIndividualPayouts(options: {
 
   const { data: snaps } = await supabase
     .from("league_event_handicap_snapshots")
-    .select("golfer_id, frozen_handicap_index, playing_handicap")
+    .select(
+      "golfer_id, frozen_handicap_index, playing_handicap, payout_playing_handicap"
+    )
     .eq("league_event_id", options.eventId);
   const frozenByGolfer = new Map<string, number>();
+  const payoutHcpByGolfer = new Map<string, number>();
   for (const s of snaps ?? []) {
     if (!s.golfer_id) continue;
-    const v =
-      s.frozen_handicap_index != null
-        ? Number(s.frozen_handicap_index)
+    const id = String(s.golfer_id);
+    const payoutHcp =
+      s.payout_playing_handicap != null
+        ? Number(s.payout_playing_handicap)
         : s.playing_handicap != null
           ? Number(s.playing_handicap)
           : null;
-    if (v != null) frozenByGolfer.set(String(s.golfer_id), v);
+    if (payoutHcp != null) payoutHcpByGolfer.set(id, payoutHcp);
+    const v =
+      payoutHcp ??
+      (s.frozen_handicap_index != null
+        ? Number(s.frozen_handicap_index)
+        : null);
+    if (v != null) frozenByGolfer.set(id, v);
   }
 
   const weekParts: WeekParticipantForFlights[] = (participants ?? []).map(
@@ -175,13 +185,23 @@ export async function calculateWeeklyIndividualPayouts(options: {
   const netByGolfer = new Map<string, number>();
   for (const c of cards ?? []) {
     if (!c.golfer_id) continue;
+    const id = String(c.golfer_id);
+    // Prefer decimal payout net = gross − unrounded payout playing handicap.
+    // Do not use prematurely rounded scorecard net_total when decimal HCP exists.
+    const gross =
+      c.gross_total != null && Number.isFinite(Number(c.gross_total))
+        ? Number(c.gross_total)
+        : null;
+    const payoutHcp = payoutHcpByGolfer.get(id);
+    if (gross != null && payoutHcp != null) {
+      netByGolfer.set(id, gross - payoutHcp);
+      continue;
+    }
     const net =
       c.net_total != null
         ? Number(c.net_total)
-        : c.gross_total != null
-          ? Number(c.gross_total)
-          : null;
-    if (net != null) netByGolfer.set(String(c.golfer_id), net);
+        : gross;
+    if (net != null) netByGolfer.set(id, net);
   }
 
   const flightResults = flights.map((f) => {

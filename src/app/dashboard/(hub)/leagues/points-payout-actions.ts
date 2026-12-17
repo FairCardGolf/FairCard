@@ -200,3 +200,66 @@ export async function calculateWeeklyPayoutsAction(
     };
   }
 }
+
+export async function listPrizeFundDistributionsAction(
+  leagueId: string
+): Promise<ActionResult> {
+  try {
+    const session = await requireLeagueManager();
+    const {
+      listPrizeFundDistributions,
+    } = await import("@/lib/leagues/prize-fund-distributions");
+    const data = await listPrizeFundDistributions(session, leagueId);
+    return { ok: true, data };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Could not load prize fund distributions.",
+    };
+  }
+}
+
+export async function distributeRemainingPrizeFundAction(
+  leagueId: string,
+  input: {
+    amountDollars: number;
+    reason: string;
+    recipientGolferId?: string | null;
+    recipientGuestGolferId?: string | null;
+    recipientLeagueTeamId?: string | null;
+  }
+): Promise<ActionResult> {
+  try {
+    const session = await requireLeagueManager();
+    const {
+      distributeRemainingPrizeFund,
+    } = await import("@/lib/leagues/prize-fund-distributions");
+    const result = await distributeRemainingPrizeFund({
+      session,
+      leagueId,
+      amountDollars: input.amountDollars,
+      reason: input.reason,
+      recipientGolferId: input.recipientGolferId,
+      recipientGuestGolferId: input.recipientGuestGolferId,
+      recipientLeagueTeamId: input.recipientLeagueTeamId,
+    });
+    if (!result.ok) return { ok: false, message: result.message };
+    revalidatePath(`/dashboard/leagues/${leagueId}`);
+    return {
+      ok: true,
+      data: result,
+      message: `Distributed $${result.distribution.amount_dollars}. Remaining fund $${result.remainingDollars}.`,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Could not distribute remaining prize fund.",
+    };
+  }
+}

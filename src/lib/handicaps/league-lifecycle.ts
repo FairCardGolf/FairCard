@@ -7,8 +7,10 @@ import { resolveClubhouseForManager } from "@/lib/clubhouse/resolve";
 import { getLeagueForManager } from "@/lib/leagues/store";
 import { getPrimaryCourseLayout } from "@/lib/settings/store";
 import {
-  computeCourseHandicap,
-  computePlayingHandicap,
+  computeUnroundedCourseHandicap,
+  computeUnroundedPlayingHandicap,
+  roundMatchPlayHandicap,
+  type MatchPlayHandicapRounding,
 } from "@/lib/scoring/handicaps";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase";
 import { processEligibleLeagueHandicaps } from "@/lib/handicaps/league-processing";
@@ -108,6 +110,20 @@ export async function startLeagueWeek(options: {
   );
   const holes = (event.holes === 9 ? 9 : 18) as 9 | 18;
   const allowance = 100;
+  let matchPlayRounding: MatchPlayHandicapRounding = "standard";
+  try {
+    const { getLeaguePointsSettings } = await import(
+      "@/lib/leagues/points-settings"
+    );
+    const pts = await getLeaguePointsSettings(
+      options.session,
+      options.leagueId,
+      null
+    );
+    matchPlayRounding = pts.match_play_handicap_rounding ?? "standard";
+  } catch {
+    matchPlayRounding = "standard";
+  }
 
   // Prefer structured matchup participants; fall back to pairing players / memberships
   const { data: participants } = await supabase
@@ -220,6 +236,7 @@ export async function startLeagueWeek(options: {
 
     let courseHandicap: number | null = null;
     let playingHandicap: number | null = null;
+    let payoutPlayingHandicap: number | null = null;
     // Never invent ratings — only use clubhouse side-specific CR/Slope/par.
     const teeRatings =
       resolvedRatings.course_rating != null &&
@@ -232,12 +249,18 @@ export async function startLeagueWeek(options: {
           }
         : null;
     if (teeRatings) {
-      const ch = computeCourseHandicap(frozen, teeRatings);
-      if (ch.ok) {
-        courseHandicap = ch.courseHandicap;
-        const ph = computePlayingHandicap(ch.courseHandicap, allowance);
-        if (ph.ok) playingHandicap = ph.playingHandicap;
-      }
+      // Decimal payout handicap is frozen separately from rounded match-play PH.
+      const unroundedCh = computeUnroundedCourseHandicap(frozen, teeRatings);
+      payoutPlayingHandicap = computeUnroundedPlayingHandicap(
+        unroundedCh,
+        allowance,
+        2
+      );
+      courseHandicap = roundMatchPlayHandicap(unroundedCh, matchPlayRounding);
+      playingHandicap = roundMatchPlayHandicap(
+        payoutPlayingHandicap,
+        matchPlayRounding
+      );
     }
 
     snapshots.push({
@@ -252,6 +275,8 @@ export async function startLeagueWeek(options: {
       frozen_handicap_index: frozen,
       course_handicap: courseHandicap,
       playing_handicap: playingHandicap,
+      match_play_playing_handicap: playingHandicap,
+      payout_playing_handicap: payoutPlayingHandicap,
       allowance_pct: allowance,
       holes,
       course_rating: teeRatings?.course_rating ?? null,

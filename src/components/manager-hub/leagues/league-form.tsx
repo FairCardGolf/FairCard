@@ -187,6 +187,7 @@ export function LeagueForm({
     | "overall_match_point_enabled"
     | "include_unenrolled_registered_subs"
     | "include_guest_subs"
+    | "match_play_handicap_rounding"
     | "notes"
   >;
 }) {
@@ -233,6 +234,9 @@ export function LeagueForm({
   const [overallMatchPoint, setOverallMatchPoint] = useState(
     initialPointsSettings?.overall_match_point_enabled ?? true
   );
+  const [matchPlayRounding, setMatchPlayRounding] = useState<
+    "standard" | "floor" | "ceil"
+  >(initialPointsSettings?.match_play_handicap_rounding ?? "standard");
   const [pointsHelpOpen, setPointsHelpOpen] = useState(false);
   const [showSchedulePreviewConfirm, setShowSchedulePreviewConfirm] =
     useState(false);
@@ -459,6 +463,7 @@ export function LeagueForm({
     const pointsConfig = {
       extra_hole_points_rule: pointsRule,
       overall_match_point_enabled: overallMatchPoint,
+      match_play_handicap_rounding: matchPlayRounding,
     };
     startTransition(async () => {
       const payload = buildPayload(status);
@@ -936,6 +941,30 @@ export function LeagueForm({
               />
               Award overall match point (lowest combined net)
             </label>
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="match_play_rounding">
+              Match-play handicap rounding
+            </label>
+            <select
+              id="match_play_rounding"
+              className={fieldClass}
+              value={matchPlayRounding}
+              onChange={(e) =>
+                setMatchPlayRounding(
+                  e.target.value as "standard" | "floor" | "ceil"
+                )
+              }
+            >
+              <option value="standard">Standard (0.5 rounds up)</option>
+              <option value="floor">Always round down</option>
+              <option value="ceil">Always round up</option>
+            </select>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Converts decimal playing handicaps to whole numbers for stroke
+              allocation. Individual/team payouts keep decimal precision
+              separately. Default: standard.
+            </p>
           </div>
           <div className="sm:col-span-2">
             <button

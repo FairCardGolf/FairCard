@@ -15,6 +15,8 @@ function requireSupabase() {
   return supabase;
 }
 
+export type MatchPlayHandicapRounding = "standard" | "floor" | "ceil";
+
 export type LeaguePointsSettings = {
   id: string;
   league_id: string;
@@ -24,6 +26,7 @@ export type LeaguePointsSettings = {
   overall_match_point_enabled: boolean;
   include_unenrolled_registered_subs: boolean;
   include_guest_subs: boolean;
+  match_play_handicap_rounding: MatchPlayHandicapRounding;
   notes: string;
 };
 
@@ -31,6 +34,7 @@ export type PointsSettingsSnapshot = {
   format: string;
   extra_hole_points_rule: ExtraHolePointsRule;
   overall_match_point_enabled: boolean;
+  match_play_handicap_rounding?: MatchPlayHandicapRounding;
   flight_eligibility: FlightEligibilitySettings;
   frozen_at: string;
 };
@@ -47,6 +51,7 @@ export function defaultPointsSettings(
     overall_match_point_enabled: true,
     include_unenrolled_registered_subs: false,
     include_guest_subs: false,
+    match_play_handicap_rounding: "standard",
     notes: "",
   };
 }
@@ -66,6 +71,11 @@ function mapRow(row: Record<string, unknown>): LeaguePointsSettings {
     include_unenrolled_registered_subs:
       row.include_unenrolled_registered_subs === true,
     include_guest_subs: row.include_guest_subs === true,
+    match_play_handicap_rounding:
+      row.match_play_handicap_rounding === "floor" ||
+      row.match_play_handicap_rounding === "ceil"
+        ? row.match_play_handicap_rounding
+        : "standard",
     notes: String(row.notes ?? ""),
   };
 }
@@ -103,6 +113,7 @@ export async function saveLeaguePointsSettings(
     overall_match_point_enabled?: boolean;
     include_unenrolled_registered_subs?: boolean;
     include_guest_subs?: boolean;
+    match_play_handicap_rounding?: MatchPlayHandicapRounding;
     notes?: string;
   }
 ): Promise<LeaguePointsSettings> {
@@ -120,6 +131,10 @@ export async function saveLeaguePointsSettings(
     include_unenrolled_registered_subs:
       input.include_unenrolled_registered_subs ?? false,
     include_guest_subs: input.include_guest_subs ?? false,
+    match_play_handicap_rounding:
+      input.match_play_handicap_rounding ??
+      existing.match_play_handicap_rounding ??
+      "standard",
     notes: (input.notes ?? "").trim(),
     updated_at: new Date().toISOString(),
   };
@@ -157,6 +172,7 @@ export function snapshotFromSettings(
     format: settings.format,
     extra_hole_points_rule: settings.extra_hole_points_rule,
     overall_match_point_enabled: settings.overall_match_point_enabled,
+    match_play_handicap_rounding: settings.match_play_handicap_rounding,
     flight_eligibility: {
       include_unenrolled_registered_subs:
         settings.include_unenrolled_registered_subs,

@@ -30,6 +30,7 @@ import {
   generateSeasonScheduleAction,
   generateWeekScheduleAction,
   listAssignableTeamsAction,
+  listTeeTimeLocksAction,
   loadFullSeasonAction,
   loadWeekScheduleAction,
   previewSeasonScheduleAction,
@@ -39,6 +40,7 @@ import {
   saveScheduleNotesAction,
   saveWeekTeeTimesAction,
 } from "@/app/dashboard/(hub)/leagues/schedule-actions";
+import type { TeeTimeLock } from "@/lib/schedule/tee-time-locks";
 import {
   formatDisplayDate,
   formatDisplayTime,
@@ -162,6 +164,12 @@ export function LeagueSchedulePanel({
     useState<CourseSide>("full_course");
   const [autoGenerateOpen, setAutoGenerateOpen] = useState(false);
   const [teeLocksOpen, setTeeLocksOpen] = useState(false);
+  const [teeLocks, setTeeLocks] = useState<TeeTimeLock[]>([]);
+  const [lockMovePrompt, setLockMovePrompt] = useState<{
+    aId: string;
+    bId: string;
+    labels: string[];
+  } | null>(null);
   const [selectedDivisionId, setSelectedDivisionId] = useState<string>("");
   const [applyScope, setApplyScope] =
     useState<WeekSettingsApplyScope>("this");
@@ -391,7 +399,32 @@ export function LeagueSchedulePanel({
     markDirty({ ...week, matchups: nextMatchups });
   }
 
-  function swapMatchups(aId: string, bId: string) {
+  const lockedPartnershipIds = useMemo(() => {
+    const weekNumber =
+      events.find((e) => e.id === selectedEventId)?.week_number ?? null;
+    const ids = new Set<string>();
+    for (const lock of teeLocks) {
+      if (!lock.active) continue;
+      if (weekNumber == null) continue;
+      if (lock.apply_scope === "selected_week" && lock.week_number !== weekNumber) {
+        continue;
+      }
+      if (lock.apply_scope === "remaining" && weekNumber < (lock.week_number ?? 1)) {
+        continue;
+      }
+      if (lock.partnership_id) ids.add(lock.partnership_id);
+    }
+    return ids;
+  }, [teeLocks, events, selectedEventId]);
+
+  function matchupHasLock(m: ScheduleMatchup): boolean {
+    return Boolean(
+      (m.partnership_a_id && lockedPartnershipIds.has(m.partnership_a_id)) ||
+        (m.partnership_b_id && lockedPartnershipIds.has(m.partnership_b_id))
+    );
+  }
+
+  function applySwapMatchups(aId: string, bId: string) {
     if (!week || aId === bId) return;
     const copy = week.matchups.map((m) => ({ ...m }));
     const ai = copy.findIndex((m) => m.id === aId);
@@ -417,6 +450,36 @@ export function LeagueSchedulePanel({
       matchups: copy.sort((a, b) => a.slot_index - b.slot_index),
     });
   }
+
+  function swapMatchups(aId: string, bId: string) {
+    if (!week || aId === bId) return;
+    const a = week.matchups.find((m) => m.id === aId);
+    const b = week.matchups.find((m) => m.id === bId);
+    if (!a || !b) return;
+    const lockedLabels: string[] = [];
+    if (matchupHasLock(a)) lockedLabels.push(sideLabel(a, "a"));
+    if (matchupHasLock(b)) lockedLabels.push(sideLabel(b, "a"));
+    if (lockedLabels.length > 0) {
+      setLockMovePrompt({ aId, bId, labels: lockedLabels });
+      return;
+    }
+    applySwapMatchups(aId, bId);
+  }
+
+  function refreshTeeLocks() {
+    startTransition(async () => {
+      const result = await listTeeTimeLocksAction(
+        league.id,
+        selectedDivisionId || null
+      );
+      if (result.ok) setTeeLocks(result.locks);
+    });
+  }
+
+  useEffect(() => {
+    refreshTeeLocks();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [league.id, selectedDivisionId]);
 
   function confirmPublishedResync(): boolean {
     return window.confirm(
@@ -1428,13 +1491,31 @@ export function LeagueSchedulePanel({
                           )}
                         </td>
                         <td className="px-3 py-3 font-medium text-foreground">
-                          {sideLabel(m, "a")}
+                          <span className="inline-flex items-center gap-1.5">
+                            {m.partnership_a_id &&
+                            lockedPartnershipIds.has(m.partnership_a_id) ? (
+                              <Lock
+                                className="h-3.5 w-3.5 shrink-0 text-fairway"
+                                aria-label="Tee time locked"
+                              />
+                            ) : null}
+                            {sideLabel(m, "a")}
+                          </span>
                         </td>
                         <td className="px-3 py-3 text-center font-semibold text-muted-foreground">
                           VS.
                         </td>
                         <td className="px-3 py-3 font-medium text-foreground">
-                          {sideLabel(m, "b")}
+                          <span className="inline-flex items-center gap-1.5">
+                            {m.partnership_b_id &&
+                            lockedPartnershipIds.has(m.partnership_b_id) ? (
+                              <Lock
+                                className="h-3.5 w-3.5 shrink-0 text-fairway"
+                                aria-label="Tee time locked"
+                              />
+                            ) : null}
+                            {sideLabel(m, "b")}
+                          </span>
                         </td>
                         <td className="px-3 py-3">
                           <div className="flex flex-wrap gap-1.5">
@@ -2259,7 +2340,10 @@ export function LeagueSchedulePanel({
 
       <TeeTimeLocksDialog
         open={teeLocksOpen}
-        onClose={() => setTeeLocksOpen(false)}
+        onClose={() => {
+          setTeeLocksOpen(false);
+          refreshTeeLocks();
+        }}
         leagueId={league.id}
         divisionId={selectedDivisionId || null}
         teams={divisionTeams}
@@ -2267,6 +2351,54 @@ export function LeagueSchedulePanel({
           events.find((e) => e.id === selectedEventId)?.week_number ?? 1
         }
       />
+
+      {lockMovePrompt ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-md rounded-2xl border border-border bg-card p-5 shadow-lg">
+            <h3 className="text-base font-bold text-foreground">
+              Locked partnership
+            </h3>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {lockMovePrompt.labels.join(", ")}{" "}
+              {lockMovePrompt.labels.length === 1 ? "has" : "have"} a recurring
+              tee time lock. Choose how to proceed — the recurring lock is not
+              removed automatically.
+            </p>
+            <div className="mt-4 flex flex-col gap-2">
+              <button
+                type="button"
+                className="h-10 rounded-xl bg-fairway px-4 text-sm font-semibold text-white"
+                onClick={() => {
+                  applySwapMatchups(lockMovePrompt.aId, lockMovePrompt.bId);
+                  setLockMovePrompt(null);
+                  setMessage(
+                    "Override applied for this week only. Recurring lock unchanged."
+                  );
+                }}
+              >
+                Override lock for this week only
+              </button>
+              <button
+                type="button"
+                className="h-10 rounded-xl border border-border px-4 text-sm font-semibold hover:bg-muted"
+                onClick={() => {
+                  setLockMovePrompt(null);
+                  setTeeLocksOpen(true);
+                }}
+              >
+                Edit the recurring lock
+              </button>
+              <button
+                type="button"
+                className="h-10 rounded-xl border border-border px-4 text-sm font-semibold hover:bg-muted"
+                onClick={() => setLockMovePrompt(null)}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }

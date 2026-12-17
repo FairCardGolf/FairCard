@@ -21,9 +21,60 @@ export type PlayingHandicapResult =
   | { ok: true; playingHandicap: number }
   | HandicapComputeError;
 
+export type MatchPlayHandicapRounding = "standard" | "floor" | "ceil";
+
 /** Standard mathematical rounding (0.5 away from zero toward +∞ for positive). */
 export function roundHandicapValue(value: number): number {
   return Math.round(value);
+}
+
+/**
+ * Convert a decimal playing handicap into the whole-number match-play handicap
+ * using the league's configured rounding method. Default remains standard.
+ */
+export function roundMatchPlayHandicap(
+  value: number,
+  method: MatchPlayHandicapRounding = "standard"
+): number {
+  if (!Number.isFinite(value)) return 0;
+  switch (method) {
+    case "floor":
+      return Math.floor(value);
+    case "ceil":
+      return Math.ceil(value);
+    case "standard":
+    default:
+      return Math.round(value);
+  }
+}
+
+/**
+ * Unrounded course handicap for payout net scores.
+ * Match play continues to use roundHandicapValue / computeCourseHandicap.
+ */
+export function computeUnroundedCourseHandicap(
+  faircardHandicap: number,
+  tee: CourseTeeRatings
+): number {
+  return (
+    faircardHandicap * (tee.slope_rating / 113) +
+    (tee.course_rating - tee.par)
+  );
+}
+
+/**
+ * Unrounded playing handicap (course handicap × allowance%), kept to
+ * controlled decimal precision for payout rankings — never used for
+ * match-play stroke allocation.
+ */
+export function computeUnroundedPlayingHandicap(
+  unroundedCourseHandicap: number,
+  allowancePct: number,
+  decimalPlaces = 2
+): number {
+  const raw = unroundedCourseHandicap * (allowancePct / 100);
+  const factor = 10 ** decimalPlaces;
+  return Math.round(raw * factor) / factor;
 }
 
 /**

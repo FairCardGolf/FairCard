@@ -35,6 +35,7 @@ export type LeaguePointsConfigInput = {
   overall_match_point_enabled?: boolean;
   include_unenrolled_registered_subs?: boolean;
   include_guest_subs?: boolean;
+  match_play_handicap_rounding?: "standard" | "floor" | "ceil";
   notes?: string;
 };
 
