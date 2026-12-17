@@ -26,6 +26,10 @@ export type ScheduleMatchup = {
   tee_time: string | null;
   partnership_a_id: string | null;
   partnership_b_id: string | null;
+  /** Optional division scope when parent league uses divisions. */
+  division_id: string | null;
+  team_a_id: string | null;
+  team_b_id: string | null;
   is_bye: boolean;
   label: string | null;
   participants: ScheduleParticipant[];

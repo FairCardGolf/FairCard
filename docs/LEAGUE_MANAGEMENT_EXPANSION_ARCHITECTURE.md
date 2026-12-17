@@ -62,9 +62,17 @@ Week override changes **only** that event’s `course_side` / `holes`; does not 
 - Protected weeks: hide/disable edit controls with clear reason
 - Start Week uses clubhouse tee ratings for the event’s course side (no invented ratings)
 
-## Later phases (planned, not implemented yet)
+## Phase B (in progress on this branch)
 
-- **B:** `league_divisions`, optional `league_teams`, division-scoped schedule/pairings FKs; extend atomic RPCs
+- `leagues.divisions_enabled` (default false — legacy leagues unchanged)
+- `league_divisions` (immutable `id`; display `name` only)
+- `league_teams` (immutable league team UUID wrapping `partnership_id`)
+- Nullable `division_id` on memberships, matchups, pairings, partnership selections
+- Atomic RPCs persist `division_id` / optional `team_*_id`; `p_division_scope` limits deletes to one division
+- Hub Divisions tab + Schedule division selector
+
+## Later phases (planned)
+
 - **C:** Points rules + combined team match-play engine + division standings
 - **D:** Prize pots, handicap flights, whole-dollar payouts
 - **E:** Clone / Archive / Delete league; collapsible Hub sidebar

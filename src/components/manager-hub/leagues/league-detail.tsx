@@ -16,6 +16,7 @@ import {
   startLeagueWeekAction,
 } from "@/app/dashboard/(hub)/handicaps/actions";
 import { JoinCodeBadge } from "@/components/manager-hub/leagues/join-code-badge";
+import { LeagueDivisionsPanel } from "@/components/manager-hub/leagues/league-divisions-panel";
 import { LeaguePlayersPanel } from "@/components/manager-hub/leagues/league-players-panel";
 import { LeagueSchedulePanel } from "@/components/manager-hub/leagues/league-schedule-panel";
 import { StatusBadge } from "@/components/manager-hub/status-badge";
@@ -24,8 +25,10 @@ import {
   formatDisplayDate,
   formatDisplayTime,
 } from "@/lib/leagues/schedule";
+import type { LeagueDivision } from "@/lib/leagues/divisions";
 import type { LeaguePlayerRow } from "@/lib/leagues/players";
 import type { League } from "@/lib/leagues/types";
+import type { LeagueTeamNumber } from "@/lib/schedule/types";
 import {
   COURSE_SIDE_LABELS,
   SCORING_FORMAT_LABELS,
@@ -36,6 +39,7 @@ import {
 const TABS = [
   { id: "overview", label: "Overview" },
   { id: "players", label: "Players" },
+  { id: "divisions", label: "Divisions" },
   { id: "schedule", label: "Schedule" },
   { id: "pairings", label: "Pairings" },
   { id: "scoring", label: "Scoring" },
@@ -76,6 +80,8 @@ export function LeagueDetail({
   clubhouseGolfers = [],
   guestGolfers = [],
   leaguePlayers = [],
+  divisions = [],
+  leagueTeams = [],
 }: {
   league: League;
   clubhouseGolfers?: Array<{
@@ -90,6 +96,8 @@ export function LeagueDetail({
     handicap: number | null;
   }>;
   leaguePlayers?: LeaguePlayerRow[];
+  divisions?: LeagueDivision[];
+  leagueTeams?: LeagueTeamNumber[];
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -356,6 +364,7 @@ export function LeagueDetail({
           clubhouseGolfers={clubhouseGolfers}
           guestGolfers={guestGolfers}
           leaguePlayers={leaguePlayers}
+          divisions={divisions}
         />
       ) : null}
 
@@ -364,6 +373,15 @@ export function LeagueDetail({
           league={league}
           players={leaguePlayers}
           guestGolfers={guestGolfers}
+        />
+      ) : null}
+
+      {tab === "divisions" ? (
+        <LeagueDivisionsPanel
+          league={league}
+          leaguePlayers={leaguePlayers}
+          teams={leagueTeams}
+          initialDivisions={divisions}
         />
       ) : null}
 

@@ -235,6 +235,7 @@ export async function addTeeTimeSlotAction(input: {
   eventId: string;
   afterSlotIndex?: number | null;
   teeTime?: string | null;
+  divisionId?: string | null;
   confirmPublishedResync?: boolean;
 }) {
   try {

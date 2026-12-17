@@ -24,6 +24,9 @@ function week(over: Partial<WeekScheduleView> = {}): WeekScheduleView {
         tee_time: "17:00",
         partnership_a_id: "p1",
         partnership_b_id: "p2",
+        division_id: null,
+        team_a_id: null,
+        team_b_id: null,
         is_bye: false,
         label: "1-2",
         participants: [

@@ -33,6 +33,9 @@ export type WeekMatchupPayload = {
   tee_time: string | null;
   partnership_a_id: string | null;
   partnership_b_id: string | null;
+  division_id?: string | null;
+  team_a_id?: string | null;
+  team_b_id?: string | null;
   is_bye: boolean;
   label: string | null;
   participants: Array<{
@@ -70,6 +73,9 @@ export function matchupsToPayload(
       tee_time: m.tee_time,
       partnership_a_id: m.partnership_a_id,
       partnership_b_id: m.partnership_b_id,
+      division_id: m.division_id,
+      team_a_id: m.team_a_id,
+      team_b_id: m.team_b_id,
       is_bye: m.is_bye,
       label: m.label,
       participants: m.participants
@@ -159,6 +165,8 @@ export async function applyWeekScheduleRevision(options: {
   allowProtected?: boolean;
   /** Staging/test only — never set from UI. */
   failPoint?: string | null;
+  /** When set, only matchups for this division are replaced. */
+  divisionScope?: string | null;
 }): Promise<AtomicApplyResult> {
   const supabase = requireSupabase();
   const matchupsJson = isScheduleMatchupArray(options.matchups)
@@ -176,6 +184,7 @@ export async function applyWeekScheduleRevision(options: {
       p_confirm_published: Boolean(options.confirmPublishedResync),
       p_allow_protected: Boolean(options.allowProtected),
       p_fail_point: options.failPoint ?? null,
+      p_division_scope: options.divisionScope ?? null,
     }
   );
 

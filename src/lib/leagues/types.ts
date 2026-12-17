@@ -154,6 +154,8 @@ export type League = {
   clubhouse_id: string | null;
   /** Optional notes/rules printed on the full-season schedule. */
   schedule_notes: string;
+  /** When true, optional divisions are available under this parent league. */
+  divisions_enabled: boolean;
   events?: LeagueEvent[];
 };
 

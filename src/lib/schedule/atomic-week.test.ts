@@ -16,6 +16,9 @@ describe("atomic week payload mapping", () => {
         tee_time: "17:08",
         partnership_a_id: "a1",
         partnership_b_id: null,
+        division_id: null,
+        team_a_id: null,
+        team_b_id: null,
         is_bye: false,
         label: "1-BYE",
         participants: [
@@ -59,6 +62,9 @@ describe("atomic week payload mapping", () => {
         tee_time: "17:00",
         partnership_a_id: null,
         partnership_b_id: null,
+        division_id: null,
+        team_a_id: null,
+        team_b_id: null,
         is_bye: false,
         label: null,
         participants: [

@@ -121,6 +121,7 @@ export async function addEmptyTeeTimeSlot(options: {
   /** Insert after this slot_index (1-based). Omit to append. */
   afterSlotIndex?: number | null;
   teeTime?: string | null;
+  divisionId?: string | null;
   confirmPublishedResync?: boolean;
 }): Promise<{ ok: true; matchupId: string } | { ok: false; message: string }> {
   const league = await getLeagueForManager(options.session, options.leagueId);
@@ -175,6 +176,9 @@ export async function addEmptyTeeTimeSlot(options: {
     tee_time: teeTime,
     partnership_a_id: null,
     partnership_b_id: null,
+    division_id: options.divisionId ?? null,
+    team_a_id: null,
+    team_b_id: null,
     is_bye: false,
     label: null,
     participants: [],
@@ -185,6 +189,7 @@ export async function addEmptyTeeTimeSlot(options: {
     leagueId: options.leagueId,
     eventId: options.eventId,
     expectedRevision: week.schedule_revision,
+    // Full-week payload keeps other divisions intact without divisionScope.
     matchups: nextMatchups,
     confirmPublishedResync: options.confirmPublishedResync,
   });
@@ -534,6 +539,9 @@ export async function generateAndSaveWeekSchedule(options: {
       tee_time: teeTime,
       partnership_a_id: m.partnershipAId,
       partnership_b_id: m.partnershipBId,
+      division_id: null,
+      team_a_id: null,
+      team_b_id: null,
       is_bye: m.isBye,
       label,
       participants,
@@ -681,6 +689,9 @@ export async function clearMatchupSide(options: {
       ...m,
       partnership_a_id: options.side === "a" ? null : m.partnership_a_id,
       partnership_b_id: options.side === "b" ? null : m.partnership_b_id,
+      division_id: null,
+      team_a_id: null,
+      team_b_id: null,
       is_bye: false,
       label: null,
       participants: m.participants.filter((p) => p.side !== options.side),

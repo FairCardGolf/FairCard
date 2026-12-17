@@ -82,6 +82,9 @@ function mapMatchup(
     partnership_b_id: row.partnership_b_id
       ? String(row.partnership_b_id)
       : null,
+    division_id: row.division_id ? String(row.division_id) : null,
+    team_a_id: row.team_a_id ? String(row.team_a_id) : null,
+    team_b_id: row.team_b_id ? String(row.team_b_id) : null,
     is_bye: row.is_bye === true,
     label: row.label ? String(row.label) : null,
     participants,
@@ -470,6 +473,9 @@ export async function generateAndSaveSeasonSchedule(
         tee_time: teeTime,
         partnership_a_id: m.partnershipAId,
         partnership_b_id: m.partnershipBId,
+        division_id: null,
+        team_a_id: null,
+        team_b_id: null,
         is_bye: m.isBye,
         label,
         participants,

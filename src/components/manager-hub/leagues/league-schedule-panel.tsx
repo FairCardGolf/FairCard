@@ -41,6 +41,7 @@ import {
   formatDisplayTime,
 } from "@/lib/leagues/schedule";
 import { courseSideLabel } from "@/lib/leagues/course-sides";
+import type { LeagueDivision } from "@/lib/leagues/divisions";
 import { addMinutesToTime } from "@/lib/leagues/tee-times";
 import type { LeaguePlayerRow } from "@/lib/leagues/players";
 import type { CourseSide, League } from "@/lib/leagues/types";
@@ -81,6 +82,7 @@ export function LeagueSchedulePanel({
   clubhouseGolfers,
   guestGolfers,
   leaguePlayers = [],
+  divisions = [],
 }: {
   league: League;
   clubhouseGolfers: Array<{
@@ -95,6 +97,7 @@ export function LeagueSchedulePanel({
     handicap: number | null;
   }>;
   leaguePlayers?: LeaguePlayerRow[];
+  divisions?: LeagueDivision[];
 }) {
   const router = useRouter();
   const events = useMemo(
@@ -153,9 +156,18 @@ export function LeagueSchedulePanel({
   const [weekCourseSide, setWeekCourseSide] =
     useState<CourseSide>("full_course");
   const [autoGenerateOpen, setAutoGenerateOpen] = useState(false);
+  const [selectedDivisionId, setSelectedDivisionId] = useState<string>(
+    divisions.find((d) => !d.archived_at)?.id ?? ""
+  );
   const [applyScope, setApplyScope] =
     useState<WeekSettingsApplyScope>("this");
   const [settingsPreview, setSettingsPreview] = useState<string | null>(null);
+  const activeDivisions = useMemo(
+    () => divisions.filter((d) => !d.archived_at),
+    [divisions]
+  );
+  const showDivisionSelector =
+    league.divisions_enabled && activeDivisions.length > 0;
 
   const enrolledIds = useMemo(
     () => leaguePlayers.map((p) => p.golferId),
@@ -629,6 +641,7 @@ export function LeagueSchedulePanel({
           eventId: selectedEventId,
           afterSlotIndex: afterSlotIndex ?? null,
           teeTime: null,
+          divisionId: selectedDivisionId || null,
           confirmPublishedResync,
         })
       );
@@ -861,12 +874,37 @@ export function LeagueSchedulePanel({
     });
   }, [week, selectedEvent]);
   const scheduleEditable = weekProtection.editable;
+  const visibleMatchups = useMemo(() => {
+    const all = week?.matchups ?? [];
+    if (!showDivisionSelector || !selectedDivisionId) return all;
+    return all.filter((m) => m.division_id === selectedDivisionId);
+  }, [week, showDivisionSelector, selectedDivisionId]);
 
   return (
     <section className="space-y-4">
       {/* Top controls */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div className="flex flex-wrap items-end gap-3">
+          {showDivisionSelector ? (
+            <label className="text-sm">
+              <span className="mb-1 block font-medium text-muted-foreground">
+                Division
+              </span>
+              <select
+                className="h-10 min-w-[12rem] rounded-xl border border-border bg-background px-3"
+                value={selectedDivisionId}
+                onChange={(e) => setSelectedDivisionId(e.target.value)}
+                disabled={mode !== "weekly"}
+              >
+                <option value="">All divisions</option>
+                {activeDivisions.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
           <label className="text-sm">
             <span className="mb-1 block font-medium text-muted-foreground">
               Week
@@ -1228,7 +1266,7 @@ export function LeagueSchedulePanel({
                   </tr>
                 </thead>
                 <tbody>
-                  {(week?.matchups ?? []).length === 0 ? (
+                  {visibleMatchups.length === 0 ? (
                     <tr>
                       <td
                         colSpan={editing ? 6 : 5}
@@ -1239,7 +1277,7 @@ export function LeagueSchedulePanel({
                       </td>
                     </tr>
                   ) : (
-                    week!.matchups.map((m) => (
+                    visibleMatchups.map((m) => (
                       <tr
                         key={m.id}
                         className="border-b border-border last:border-0"
