@@ -2,7 +2,7 @@
 
 **Branch:** `cursor/league-management-expansion-02a8`  
 **Base:** production `main` @ `74a62f3`  
-**Status:** Phases A–E foundations on branch. Staging migrations applied to `faircard_staging_preprod` only (`20261219`, `20261220`, `20261221`). **No production merge / deploy / migration until explicit approval.**
+**Status:** Phases A–E complete on branch (engines integrated into Start/Finalize + Clone wizard). Staging migrations applied to `faircard_staging_preprod` only (`20261219`–`20261222`). **No production merge / deploy / migration until explicit approval.** See `docs/LEAGUE_MANAGEMENT_EXPANSION_APPROVAL.md`.
 
 ## Identity inventory (reuse first)
 
@@ -77,12 +77,12 @@ Week override changes **only** that event’s `course_side` / `holes`; does not 
 - **D:** Pure `payouts-engine` (whole-dollar floor, tied splits, flights, pot caps) with tests; Payouts tab preview; prize pot / payout / flight tables.
 - **E:** League options menu (Manage / Clone / Archive / Restore / Delete-with-name-confirm); collapsible Manager Hub sidebar (56↔120, overlay expand, pin + localStorage); delete blocked when protected history exists.
 
-## Open business-rule questions (still need confirmation)
+## Business-rule decisions (resolved)
 
-1. Default for handicap difference > 9: UI defaults to **extra strokes + extra hole points**, with **strokes_only** as the alternate — confirm production default.
-2. Whether individual weekly flights must exclude guests / substitutes by default.
-3. Whether archiving a division freezes only that division’s weeks or the whole parent season UI.
-4. Full clone wizard (copy enrollment / divisions / prize pot confirmation) beyond the current draft settings duplicate.
+1. **Handicap difference > 9:** Mode A `strokes_only` is the production default. Mode B `extra_hole_points` is opt-in (N = diff − 9 hardest holes get a 2-point pool). Freeze at Start Week.
+2. **Individual flights:** Exclude unenrolled registered substitutes and guests by default; enrolled registered subs eligible once per parent week; configurable toggles; dedupe across divisions.
+3. **Division archive:** Per-division only; blocked while competition/payouts unfinished; history retained; restorable.
+4. **Clone:** Full 5-step wizard with atomic create, new join code, confirmed prize pot; never copies history.
 
 ## Compatibility
 

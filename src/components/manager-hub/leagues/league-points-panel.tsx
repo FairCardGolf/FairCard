@@ -1,13 +1,18 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import type { LeagueDivision } from "@/lib/leagues/divisions";
 import type { League } from "@/lib/leagues/types";
 import {
+  POINTS_MODE_LABELS,
   scoreCombinedTeamMatchPlay,
   type ExtraHolePointsRule,
   type HoleStrokeIndex,
 } from "@/lib/leagues/points-engine";
+import {
+  loadPointsSettingsAction,
+  savePointsSettingsAction,
+} from "@/app/dashboard/leagues/points-payout-actions";
 
 const DEMO_HOLES: HoleStrokeIndex[] = Array.from({ length: 9 }, (_, i) => ({
   holeNumber: i + 1,
@@ -26,13 +31,44 @@ export function LeaguePointsPanel({
     () => divisions.filter((d) => !d.archived_at),
     [divisions]
   );
-  const [divisionId, setDivisionId] = useState(activeDivisions[0]?.id ?? "");
+  const [divisionId, setDivisionId] = useState<string>("");
   const [extraRule, setExtraRule] =
-    useState<ExtraHolePointsRule>("extra_hole_points");
+    useState<ExtraHolePointsRule>("strokes_only");
+  const [includeUnenrolled, setIncludeUnenrolled] = useState(false);
+  const [includeGuests, setIncludeGuests] = useState(false);
+  const [overallPoint, setOverallPoint] = useState(true);
   const [hcpA1, setHcpA1] = useState(8);
   const [hcpA2, setHcpA2] = useState(7);
   const [hcpB1, setHcpB1] = useState(5);
   const [hcpB2, setHcpB2] = useState(3);
+  const [message, setMessage] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [pending, startTransition] = useTransition();
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const result = await loadPointsSettingsAction(
+        league.id,
+        divisionId || null
+      );
+      if (cancelled || !result.ok || !result.data) return;
+      const s = result.data as {
+        extra_hole_points_rule: ExtraHolePointsRule;
+        overall_match_point_enabled: boolean;
+        include_unenrolled_registered_subs: boolean;
+        include_guest_subs: boolean;
+      };
+      setExtraRule(s.extra_hole_points_rule ?? "strokes_only");
+      setOverallPoint(s.overall_match_point_enabled !== false);
+      setIncludeUnenrolled(Boolean(s.include_unenrolled_registered_subs));
+      setIncludeGuests(Boolean(s.include_guest_subs));
+      setLoaded(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [league.id, divisionId]);
 
   const preview = useMemo(() => {
     const teamAGross: Record<number, { golfer1: number; golfer2: number }> = {};
@@ -51,24 +87,46 @@ export function LeaguePointsPanel({
     });
   }, [extraRule, hcpA1, hcpA2, hcpB1, hcpB2]);
 
+  function onSave() {
+    setMessage(null);
+    startTransition(async () => {
+      const result = await savePointsSettingsAction(league.id, {
+        division_id: divisionId || null,
+        extra_hole_points_rule: extraRule,
+        overall_match_point_enabled: overallPoint,
+        include_unenrolled_registered_subs: includeUnenrolled,
+        include_guest_subs: includeGuests,
+      });
+      if (!result.ok) {
+        setMessage(result.message);
+        return;
+      }
+      setMessage(
+        "Points rules saved. Configuration freezes when you Start Week — historical points are not recalculated."
+      );
+    });
+  }
+
   return (
     <div className="space-y-4">
       <div className="rounded-2xl border border-border bg-card p-5">
         <h2 className="text-lg font-bold text-foreground">Points</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Configure {league.name} match points. Formats are optional — courses
-          are not forced into one competition style.
+          Configure {league.name} match points. Mode A is the default for new
+          leagues. Mode B is opt-in and is not auto-enabled for existing leagues.
+          Rules freeze at Start Week.
         </p>
         {league.divisions_enabled && activeDivisions.length > 0 ? (
           <label className="mt-4 block text-sm">
             <span className="mb-1 block font-medium text-muted-foreground">
-              Division
+              Division scope (optional override)
             </span>
             <select
               className="h-10 rounded-xl border border-border bg-background px-3"
               value={divisionId}
               onChange={(e) => setDivisionId(e.target.value)}
             >
+              <option value="">Parent league default</option>
               {activeDivisions.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.name}
@@ -85,13 +143,12 @@ export function LeaguePointsPanel({
         </h3>
         <p className="mt-1 text-sm text-muted-foreground">
           One point per hole (ties split 0.5). One overall match point for lowest
-          combined net across nine holes. When handicap difference exceeds nine,
-          choose whether extra strokes alone apply, or also double the point pool
-          on the hardest applicable holes.
+          combined net across nine holes when enabled. Nine-hole matchups are
+          worth ten total points under Mode A.
         </p>
         <label className="mt-4 block text-sm">
           <span className="mb-1 block font-medium text-muted-foreground">
-            Extra allocation rule (difference &gt; 9)
+            Scoring mode (handicap difference &gt; 9)
           </span>
           <select
             className="h-10 w-full max-w-xl rounded-xl border border-border bg-background px-3"
@@ -100,18 +157,73 @@ export function LeaguePointsPanel({
               setExtraRule(e.target.value as ExtraHolePointsRule)
             }
           >
-            <option value="extra_hole_points">
-              Extra strokes + extra hole points on hardest holes
-            </option>
             <option value="strokes_only">
-              Extra strokes only (still one point per hole)
+              {POINTS_MODE_LABELS.strokes_only}
+            </option>
+            <option value="extra_hole_points">
+              {POINTS_MODE_LABELS.extra_hole_points}
             </option>
           </select>
         </label>
-        <p className="mt-2 text-xs text-muted-foreground">
-          Receiving two handicap strokes does not automatically mean two match
-          points unless the extra hole-points rule is selected.
+        {extraRule === "extra_hole_points" ? (
+          <p className="mt-2 text-xs text-amber-900">
+            Mode B: N = (handicap difference − 9) hardest holes use a 2-point
+            pool (winner 2; tie 1 each). Extra strokes still stack by stroke
+            index. Review the calculation preview before saving.
+          </p>
+        ) : (
+          <p className="mt-2 text-xs text-muted-foreground">
+            Mode A: all strokes apply by stroke index (including stacked strokes
+            when difference &gt; 9). Each hole remains worth one match point.
+          </p>
+        )}
+        <label className="mt-3 flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={overallPoint}
+            onChange={(e) => setOverallPoint(e.target.checked)}
+          />
+          Award overall match point for lowest combined net
+        </label>
+      </div>
+
+      <div className="rounded-2xl border border-border bg-card p-5">
+        <h3 className="text-base font-bold text-foreground">
+          Individual flight eligibility
+        </h3>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Defaults exclude unenrolled registered substitutes and temporary
+          guests from individual payouts. All authorized substitutes still
+          contribute to team matchups. Flight placement uses the actual
+          golfer’s frozen handicap.
         </p>
+        <label className="mt-3 flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={includeUnenrolled}
+            onChange={(e) => setIncludeUnenrolled(e.target.checked)}
+          />
+          Include registered substitutes not enrolled in the parent league
+        </label>
+        <label className="mt-2 flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={includeGuests}
+            onChange={(e) => setIncludeGuests(e.target.checked)}
+          />
+          Include temporary guest substitutes
+        </label>
+        <button
+          type="button"
+          disabled={pending || !loaded}
+          className="mt-4 h-10 rounded-xl bg-fairway px-4 text-sm font-semibold text-white disabled:opacity-50"
+          onClick={onSave}
+        >
+          {pending ? "Saving…" : "Save scoring rules"}
+        </button>
+        {message ? (
+          <p className="mt-2 text-sm text-muted-foreground">{message}</p>
+        ) : null}
       </div>
 
       <div className="rounded-2xl border border-border bg-card p-5">

@@ -262,6 +262,21 @@ export async function startLeagueWeek(options: {
     });
   }
 
+  // Freeze points / flight eligibility for this week (idempotent if already set).
+  try {
+    const { freezePointsSettingsForEvent } = await import(
+      "@/lib/leagues/points-settings"
+    );
+    await freezePointsSettingsForEvent(
+      options.session,
+      options.leagueId,
+      options.eventId
+    );
+  } catch (freezeErr) {
+    console.error("freezePointsSettingsForEvent:", freezeErr);
+    // Non-fatal for leagues without points tables yet; Start Week continues.
+  }
+
   const { loadEventScheduleRevision } = await import(
     "@/lib/schedule/atomic-week"
   );
@@ -511,6 +526,21 @@ export async function finalizeLeagueWeek(options: {
       leagueId: options.leagueId,
       eventId: options.eventId,
     });
+
+    // Persist division match points (idempotent). Failures are non-blocking for
+    // handicap finalize stamp but are logged; retry finalize re-runs safely.
+    try {
+      const { calculateAndStoreMatchPointsForWeek } = await import(
+        "@/lib/leagues/match-points"
+      );
+      await calculateAndStoreMatchPointsForWeek({
+        session: options.session,
+        leagueId: options.leagueId,
+        eventId: options.eventId,
+      });
+    } catch (pointsErr) {
+      console.error("match points during finalize:", pointsErr);
+    }
 
     const { loadEventScheduleRevision } = await import(
       "@/lib/schedule/atomic-week"

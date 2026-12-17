@@ -3,15 +3,27 @@
  *
  * Deterministic, pure functions — no DB access.
  *
- * Extra-hole-point rule when combined handicap difference > 9 is configurable:
- * - "strokes_only": extra strokes beyond 9 are applied on hardest holes; still
- *   one match point per hole.
- * - "extra_hole_points": in addition to those strokes, the N hardest applicable
- *   holes award 2 points to the winner (or 1 each on a tie of that hole's
- *   point pool). Receiving two strokes does NOT by itself mean two points
- *   unless this rule is selected.
+ * Mode A — Standard Match Points (`strokes_only`, DEFAULT):
+ *   Allocate all handicap strokes by stroke-index (stacking when difference > 9).
+ *   Each hole is worth exactly 1 match point (ties → 0.5 each).
+ *   +1 overall match point for lowest combined net. Nine-hole match = 10 points.
+ *
+ * Mode B — Additional Hole Points (`extra_hole_points`, opt-in):
+ *   Same stroke allocation as Mode A, PLUS the N = (difference − 9) hardest holes
+ *   have a 2-point pool (winner takes 2; tie → 1 each). Receiving two strokes does
+ *   NOT by itself mean two points — Mode B must be explicitly selected.
+ *
+ * Worked Mode B example (diff 11 → N=2):
+ *   Strokes: holes SI1–SI9 get 1 stroke; SI1–SI2 get a second stroke.
+ *   Points: SI1 and SI2 are worth 2 points; SI3–SI9 worth 1; +1 overall.
  */
 export type ExtraHolePointsRule = "strokes_only" | "extra_hole_points";
+
+/** Display labels for league settings. */
+export const POINTS_MODE_LABELS: Record<ExtraHolePointsRule, string> = {
+  strokes_only: "Mode A — Standard Match Points (default)",
+  extra_hole_points: "Mode B — Additional Hole Points",
+};
 
 export type HoleStrokeIndex = {
   /** 1..N scoring hole order for the played nine */
@@ -125,7 +137,8 @@ export function scoreCombinedTeamMatchPlay(
     combinedA === combinedB ? "tie" : combinedA > combinedB ? "a" : "b";
 
   const strokesForHigher = allocateStrokes(diff, holes);
-  const extraCount = Math.max(0, diff - holes.length);
+  // Mode B: N = difference − nine (hole count for standard nine-hole format).
+  const extraCount = Math.max(0, diff - 9);
   const twoPointHoles =
     input.extraHolePointsRule === "extra_hole_points" && extraCount > 0
       ? extraPointHoles(extraCount, holes)

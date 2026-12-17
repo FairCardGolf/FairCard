@@ -1,22 +1,72 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import type { League } from "@/lib/leagues/types";
 import {
   assignHandicapFlights,
   calculateFlightPayouts,
   wholeDollarsFloor,
 } from "@/lib/leagues/payouts-engine";
+import {
+  calculateWeeklyPayoutsAction,
+  confirmPrizePotAction,
+  loadPrizePotAction,
+} from "@/app/dashboard/leagues/points-payout-actions";
 
 export function LeaguePayoutsPanel({ league }: { league: League }) {
-  const [seasonPot, setSeasonPot] = useState(4000);
-  const [weeklyBudget, setWeeklyBudget] = useState(400);
-  const [teamAlloc, setTeamAlloc] = useState(2000);
-  const [individualAlloc, setIndividualAlloc] = useState(2000);
-  const [flightCount, setFlightCount] = useState(2);
+  const events = useMemo(
+    () => [...(league.events ?? [])].sort((a, b) => a.week_number - b.week_number),
+    [league.events]
+  );
+  const [seasonPot, setSeasonPot] = useState(0);
+  const [weeklyBudget, setWeeklyBudget] = useState(0);
+  const [teamAlloc, setTeamAlloc] = useState(0);
+  const [individualAlloc, setIndividualAlloc] = useState(0);
   const [awardedToDate, setAwardedToDate] = useState(0);
+  const [remaining, setRemaining] = useState(0);
+  const [confirmedAt, setConfirmedAt] = useState<string | null>(null);
+  const [flightCount, setFlightCount] = useState(2);
+  const [place1, setPlace1] = useState(100);
+  const [place2, setPlace2] = useState(50);
+  const [eventId, setEventId] = useState(events[0]?.id ?? "");
+  const [liveResult, setLiveResult] = useState<{
+    awardedDollars: number;
+    unallocatedDollars: number;
+    remainingPotDollars: number;
+    lines: Array<{ golferId: string; amountDollars: number; flightIndex: number }>;
+  } | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
 
-  const preview = useMemo(() => {
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const result = await loadPrizePotAction(league.id);
+      if (cancelled || !result.ok) return;
+      const pot = result.data as {
+        total_pot_dollars: number;
+        weekly_budget_dollars: number;
+        team_allocation_dollars: number;
+        individual_allocation_dollars: number;
+        awarded_dollars: number;
+        remaining_dollars: number;
+        confirmed_at: string | null;
+      } | null;
+      if (!pot) return;
+      setSeasonPot(pot.total_pot_dollars);
+      setWeeklyBudget(pot.weekly_budget_dollars);
+      setTeamAlloc(pot.team_allocation_dollars);
+      setIndividualAlloc(pot.individual_allocation_dollars);
+      setAwardedToDate(pot.awarded_dollars);
+      setRemaining(pot.remaining_dollars);
+      setConfirmedAt(pot.confirmed_at);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [league.id]);
+
+  const samplePreview = useMemo(() => {
     const sample = [
       { id: "g1", frozenHandicap: 3 },
       { id: "g2", frozenHandicap: 5 },
@@ -37,14 +87,74 @@ export function LeaguePayoutsPanel({ league }: { league: League }) {
       alreadyAwardedDollars: awardedToDate,
       weeklyBudgetDollars: weeklyBudget,
       flights,
-      placePrizes: [100, 50],
+      placePrizes: [place1, place2],
       flightResults,
     });
-  }, [seasonPot, weeklyBudget, flightCount, awardedToDate]);
+  }, [seasonPot, weeklyBudget, flightCount, awardedToDate, place1, place2]);
 
   const allocOk =
     wholeDollarsFloor(teamAlloc) + wholeDollarsFloor(individualAlloc) <=
     wholeDollarsFloor(seasonPot);
+
+  function onConfirmPot() {
+    setMessage(null);
+    startTransition(async () => {
+      const result = await confirmPrizePotAction(league.id, {
+        total_pot_dollars: seasonPot,
+        team_allocation_dollars: teamAlloc,
+        individual_allocation_dollars: individualAlloc,
+        weekly_budget_dollars: weeklyBudget,
+      });
+      if (!result.ok) {
+        setMessage(result.message);
+        return;
+      }
+      const pot = result.data as {
+        awarded_dollars: number;
+        remaining_dollars: number;
+        confirmed_at: string | null;
+      };
+      setAwardedToDate(pot.awarded_dollars);
+      setRemaining(pot.remaining_dollars);
+      setConfirmedAt(pot.confirmed_at);
+      setMessage("Season prize pot confirmed.");
+    });
+  }
+
+  function onWeekly(finalize: boolean) {
+    setMessage(null);
+    if (!eventId) {
+      setMessage("Select a competition week.");
+      return;
+    }
+    startTransition(async () => {
+      const result = await calculateWeeklyPayoutsAction(league.id, eventId, {
+        flightCount,
+        placePrizes: [place1, place2],
+        finalize,
+      });
+      if (!result.ok) {
+        setMessage(result.message);
+        return;
+      }
+      const data = result.data as {
+        awardedDollars: number;
+        unallocatedDollars: number;
+        remainingPotDollars: number;
+        lines: Array<{
+          golferId: string;
+          amountDollars: number;
+          flightIndex: number;
+        }>;
+      };
+      setLiveResult(data);
+      setRemaining(data.remainingPotDollars);
+      if (finalize) {
+        setAwardedToDate((prev) => prev + data.awardedDollars);
+      }
+      setMessage(result.message ?? "Done.");
+    });
+  }
 
   return (
     <div className="space-y-4">
@@ -113,10 +223,18 @@ export function LeaguePayoutsPanel({ league }: { league: League }) {
           </p>
         ) : (
           <p className="mt-2 text-xs text-muted-foreground">
-            Weekly budgets stay fixed for the season — earlier unawarded money
-            is not automatically redistributed into later weeks.
+            Awarded ${awardedToDate} · Remaining ${remaining}
+            {confirmedAt ? ` · Confirmed ${confirmedAt.slice(0, 10)}` : ""}
           </p>
         )}
+        <button
+          type="button"
+          disabled={pending || !allocOk}
+          className="mt-3 h-10 rounded-xl bg-fairway px-4 text-sm font-semibold text-white disabled:opacity-50"
+          onClick={onConfirmPot}
+        >
+          {pending ? "Saving…" : "Confirm season prize pot"}
+        </button>
       </div>
 
       <div className="rounded-2xl border border-border bg-card p-5">
@@ -124,59 +242,129 @@ export function LeaguePayoutsPanel({ league }: { league: League }) {
           Weekly handicap flights
         </h3>
         <p className="mt-1 text-sm text-muted-foreground">
-          Individual weekly competitions can include eligible golfers across all
-          divisions. Flights are rebuilt each week from frozen handicaps and
-          preserved after finalize.
+          Combined parent-league individual payouts require every participating
+          division’s week to be finalized first. Unallocated money stays in the
+          prize pot.
         </p>
-        <label className="mt-3 block text-sm">
-          <span className="mb-1 block text-muted-foreground">Flight count</span>
-          <input
-            type="number"
-            min={1}
-            max={8}
-            className="h-10 w-24 rounded-xl border border-border px-3"
-            value={flightCount}
-            onChange={(e) => setFlightCount(Number(e.target.value) || 1)}
-          />
-        </label>
-        <label className="mt-3 block text-sm">
-          <span className="mb-1 block text-muted-foreground">
-            Awarded to date ($)
-          </span>
-          <input
-            type="number"
-            min={0}
-            className="h-10 w-32 rounded-xl border border-border px-3"
-            value={awardedToDate}
-            onChange={(e) => setAwardedToDate(Number(e.target.value) || 0)}
-          />
-        </label>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <label className="text-sm">
+            <span className="mb-1 block text-muted-foreground">Week</span>
+            <select
+              className="h-10 w-full rounded-xl border border-border bg-background px-3"
+              value={eventId}
+              onChange={(e) => setEventId(e.target.value)}
+            >
+              {events.length === 0 ? (
+                <option value="">No weeks</option>
+              ) : (
+                events.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    Week {e.week_number}
+                  </option>
+                ))
+              )}
+            </select>
+          </label>
+          <label className="text-sm">
+            <span className="mb-1 block text-muted-foreground">Flight count</span>
+            <input
+              type="number"
+              min={1}
+              max={8}
+              className="h-10 w-full rounded-xl border border-border px-3"
+              value={flightCount}
+              onChange={(e) => setFlightCount(Number(e.target.value) || 1)}
+            />
+          </label>
+          <label className="text-sm">
+            <span className="mb-1 block text-muted-foreground">1st place ($)</span>
+            <input
+              type="number"
+              min={0}
+              className="h-10 w-full rounded-xl border border-border px-3"
+              value={place1}
+              onChange={(e) => setPlace1(Number(e.target.value) || 0)}
+            />
+          </label>
+          <label className="text-sm">
+            <span className="mb-1 block text-muted-foreground">2nd place ($)</span>
+            <input
+              type="number"
+              min={0}
+              className="h-10 w-full rounded-xl border border-border px-3"
+              value={place2}
+              onChange={(e) => setPlace2(Number(e.target.value) || 0)}
+            />
+          </label>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={pending}
+            className="h-10 rounded-xl border border-border px-4 text-sm font-semibold disabled:opacity-50"
+            onClick={() => onWeekly(false)}
+          >
+            Preview from scores
+          </button>
+          <button
+            type="button"
+            disabled={pending}
+            className="h-10 rounded-xl bg-fairway px-4 text-sm font-semibold text-white disabled:opacity-50"
+            onClick={() => onWeekly(true)}
+          >
+            Finalize weekly payouts
+          </button>
+        </div>
+        {message ? (
+          <p className="mt-2 text-sm text-muted-foreground">{message}</p>
+        ) : null}
 
         <div className="mt-4 grid gap-2 text-sm sm:grid-cols-4">
           <div className="rounded-xl border border-border px-3 py-2">
             <p className="text-xs text-muted-foreground">Weekly budget</p>
-            <p className="font-semibold">${preview.weeklyBudgetDollars}</p>
+            <p className="font-semibold">
+              $
+              {liveResult
+                ? weeklyBudget
+                : samplePreview.weeklyBudgetDollars}
+            </p>
           </div>
           <div className="rounded-xl border border-border px-3 py-2">
-            <p className="text-xs text-muted-foreground">Total awarded</p>
-            <p className="font-semibold">${preview.awardedDollars}</p>
+            <p className="text-xs text-muted-foreground">This week awarded</p>
+            <p className="font-semibold">
+              ${liveResult?.awardedDollars ?? samplePreview.awardedDollars}
+            </p>
           </div>
           <div className="rounded-xl border border-border px-3 py-2">
             <p className="text-xs text-muted-foreground">Unallocated</p>
-            <p className="font-semibold">${preview.unallocatedDollars}</p>
+            <p className="font-semibold">
+              $
+              {liveResult?.unallocatedDollars ??
+                samplePreview.unallocatedDollars}
+            </p>
           </div>
           <div className="rounded-xl border border-border px-3 py-2">
             <p className="text-xs text-muted-foreground">Remaining pot</p>
-            <p className="font-semibold">${preview.remainingPotDollars}</p>
+            <p className="font-semibold">
+              $
+              {liveResult?.remainingPotDollars ??
+                samplePreview.remainingPotDollars}
+            </p>
           </div>
         </div>
         <ul className="mt-3 space-y-1 text-sm text-muted-foreground">
-          {preview.lines.map((line) => (
+          {(liveResult?.lines ?? samplePreview.lines).map((line) => (
             <li key={`${line.flightIndex}-${line.golferId}`}>
               Flight {line.flightIndex + 1}: {line.golferId} → ${line.amountDollars}
             </li>
           ))}
         </ul>
+        {!liveResult ? (
+          <p className="mt-2 text-xs text-muted-foreground">
+            Sample preview above uses placeholder golfers until you run Preview
+            from scores for a finalized week.
+          </p>
+        ) : null}
       </div>
     </div>
   );

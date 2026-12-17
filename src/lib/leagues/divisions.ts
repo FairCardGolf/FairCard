@@ -268,16 +268,60 @@ export async function updateLeagueDivisionSettings(
 export async function archiveLeagueDivision(
   session: ManagerSession,
   leagueId: string,
-  divisionId: string
+  divisionId: string,
+  options?: { force?: boolean }
 ): Promise<void> {
   const league = await getLeagueForManager(session, leagueId);
   if (!league) throw new Error("League not found.");
   const supabase = requireSupabase();
+
+  // Block archive when this division still has unfinished competition work.
+  const eventIds = (league.events ?? []).map((e) => e.id);
+  if (eventIds.length && !options?.force) {
+    const { data: activeMatchups } = await supabase
+      .from("league_event_matchups")
+      .select("id, league_event_id")
+      .eq("division_id", divisionId)
+      .in("league_event_id", eventIds);
+    const touchedEventIds = [
+      ...new Set((activeMatchups ?? []).map((m) => String(m.league_event_id))),
+    ];
+    if (touchedEventIds.length) {
+      const { data: events } = await supabase
+        .from("league_events")
+        .select("id, week_number, competition_phase, started_at, finalized_at")
+        .in("id", touchedEventIds);
+      const blockers = (events ?? []).filter(
+        (e) =>
+          e.started_at &&
+          !e.finalized_at &&
+          e.competition_phase !== "finalized"
+      );
+      if (blockers.length) {
+        const weeks = blockers.map((e) => e.week_number).join(", ");
+        throw new Error(
+          `Cannot archive this division while week(s) ${weeks} are still in progress. Finalize or resolve scoring first.`
+        );
+      }
+      const { count: openPayouts } = await supabase
+        .from("league_payout_records")
+        .select("id", { count: "exact", head: true })
+        .eq("division_id", divisionId)
+        .in("status", ["calculated", "approved"]);
+      if ((openPayouts ?? 0) > 0) {
+        throw new Error(
+          "Cannot archive this division while calculated/approved payouts are unresolved."
+        );
+      }
+    }
+  }
+
   const { error } = await supabase
     .from("league_divisions")
     .update({
       archived_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
+      archive_blocked_reason: null,
     })
     .eq("id", divisionId)
     .eq("league_id", leagueId)

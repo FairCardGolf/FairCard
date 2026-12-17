@@ -6,7 +6,6 @@ import { MoreHorizontal } from "lucide-react";
 import {
   archiveLeagueAction,
   deleteLeagueAction,
-  duplicateLeagueAction,
   restoreLeagueAction,
 } from "@/app/dashboard/leagues/actions";
 
@@ -26,20 +25,6 @@ export function LeagueOptionsMenu({
   const [deleteName, setDeleteName] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-
-  function onClone() {
-    setMessage(null);
-    startTransition(async () => {
-      const result = await duplicateLeagueAction(leagueId);
-      if (!result.ok) {
-        setMessage(result.message);
-        return;
-      }
-      setOpen(false);
-      if (result.id) router.push(`/dashboard/leagues/${result.id}/edit`);
-      else router.refresh();
-    });
-  }
 
   function onArchive() {
     setMessage(null);
@@ -131,9 +116,11 @@ export function LeagueOptionsMenu({
             </button>
             <button
               type="button"
-              disabled={pending}
-              className="block w-full rounded-lg px-3 py-2 text-left text-sm text-muted-foreground hover:bg-muted disabled:opacity-50"
-              onClick={onClone}
+              className="block w-full rounded-lg px-3 py-2 text-left text-sm text-muted-foreground hover:bg-muted"
+              onClick={() => {
+                setOpen(false);
+                router.push(`/dashboard/leagues/${leagueId}/clone`);
+              }}
             >
               Clone League
             </button>

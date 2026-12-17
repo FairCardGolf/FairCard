@@ -629,10 +629,21 @@ export function LeagueSchedulePanel({
   }
 
   function addTeeTime(afterSlotIndex?: number) {
-    if (!selectedEventId) return;
+    if (!selectedEventId) {
+      setMessage("Select a competition week before adding a tee time.");
+      return;
+    }
+    if (!scheduleEditable) {
+      setMessage(
+        "This week is protected (started, scored, or finalized) and cannot add tee times."
+      );
+      return;
+    }
     startTransition(async () => {
       if (dirty) {
-        setMessage("Save or cancel your current edits before adding a tee time.");
+        setMessage(
+          "Save or cancel your current edits before adding a tee time."
+        );
         return;
       }
       const result = await withPublishedConfirm((confirmPublishedResync) =>
@@ -646,7 +657,7 @@ export function LeagueSchedulePanel({
         })
       );
       if (!result.ok) {
-        setMessage(result.message);
+        setMessage(result.message || "Could not add tee time.");
         return;
       }
       setMessage("Tee time added. Pairings draft synchronized.");
