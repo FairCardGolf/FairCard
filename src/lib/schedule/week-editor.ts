@@ -511,7 +511,43 @@ export async function generateAndSaveWeekSchedule(options: {
     groupCapacity: league.default_group_size,
     playersPerPartnership: league.players_per_team ?? 2,
   });
-  const weekMatchups = matchups.filter((m) => m.weekIndex === eventIndex);
+  let weekMatchups = matchups.filter((m) => m.weekIndex === eventIndex);
+  try {
+    const { listTeeTimeLocks, applyTeeLocksToWeekMatchups } = await import(
+      "@/lib/schedule/tee-time-locks"
+    );
+    const locks = await listTeeTimeLocks(
+      options.session,
+      options.leagueId,
+      options.divisionId ?? null
+    );
+    if (locks.length > 0) {
+      const partnershipToTeamId = new Map(
+        teams
+          .filter((t) => t.league_team_id)
+          .map((t) => [t.partnership_id, t.league_team_id!] as const)
+      );
+      const locked = applyTeeLocksToWeekMatchups({
+        matchups: weekMatchups,
+        locks: locks.filter((l) => l.active),
+        partnershipToTeamId,
+        weekNumber: event.week_number,
+        currentWeekNumber: event.week_number,
+      });
+      const hard = locked.conflicts.filter(
+        (c) =>
+          c.code === "same_position" ||
+          c.code === "too_many_locks" ||
+          c.code === "position_out_of_range"
+      );
+      if (hard.length > 0) {
+        return { ok: false, message: hard[0].message };
+      }
+      weekMatchups = locked.matchups;
+    }
+  } catch (err) {
+    console.warn("tee time locks unavailable for week generate:", err);
+  }
   const interval =
     event.tee_interval_minutes ?? league.tee_interval_minutes ?? 7;
   const firstTee = (

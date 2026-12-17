@@ -32,6 +32,7 @@ const COPY_LABELS: Record<keyof CloneCopyOptions, string> = {
   points_configuration: "Points configuration",
   payout_configuration: "Payout configuration",
   existing_schedule: "Existing schedule",
+  tee_time_locks: "Recurring tee time locks",
 };
 
 type Step = 1 | 2 | 3 | 4 | 5;

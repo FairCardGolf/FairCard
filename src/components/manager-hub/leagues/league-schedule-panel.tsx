@@ -12,11 +12,13 @@ import {
   ChevronDown,
   Download,
   GripVertical,
+  Lock,
   Printer,
   RefreshCw,
   Trash2,
   UsersRound,
 } from "lucide-react";
+import { TeeTimeLocksDialog } from "@/components/manager-hub/leagues/tee-time-locks-dialog";
 import { publishPairingsAction } from "@/app/dashboard/(hub)/leagues/actions";
 import {
   addTeeTimeSlotAction,
@@ -159,6 +161,7 @@ export function LeagueSchedulePanel({
   const [weekCourseSide, setWeekCourseSide] =
     useState<CourseSide>("full_course");
   const [autoGenerateOpen, setAutoGenerateOpen] = useState(false);
+  const [teeLocksOpen, setTeeLocksOpen] = useState(false);
   const [selectedDivisionId, setSelectedDivisionId] = useState<string>("");
   const [applyScope, setApplyScope] =
     useState<WeekSettingsApplyScope>("this");
@@ -1285,6 +1288,15 @@ export function LeagueSchedulePanel({
                       Auto Generate
                     </button>
                   ) : null}
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={() => setTeeLocksOpen(true)}
+                    className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-border px-4 text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-50"
+                  >
+                    <Lock className="h-4 w-4" />
+                    Tee Time Locks
+                  </button>
                   {week ? (
                     <button
                       type="button"
@@ -2244,6 +2256,17 @@ export function LeagueSchedulePanel({
           </div>
         </div>
       ) : null}
+
+      <TeeTimeLocksDialog
+        open={teeLocksOpen}
+        onClose={() => setTeeLocksOpen(false)}
+        leagueId={league.id}
+        divisionId={selectedDivisionId || null}
+        teams={divisionTeams}
+        currentWeekNumber={
+          events.find((e) => e.id === selectedEventId)?.week_number ?? 1
+        }
+      />
     </section>
   );
 }

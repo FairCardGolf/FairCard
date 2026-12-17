@@ -381,3 +381,68 @@ export async function clearMatchupSideAction(input: {
     };
   }
 }
+
+export async function listTeeTimeLocksAction(
+  leagueId: string,
+  divisionId?: string | null
+) {
+  try {
+    const session = await requireManager();
+    const { listTeeTimeLocks } = await import("@/lib/schedule/tee-time-locks");
+    const locks = await listTeeTimeLocks(session, leagueId, divisionId);
+    return { ok: true as const, locks };
+  } catch (err) {
+    return {
+      ok: false as const,
+      message:
+        err instanceof Error ? err.message : "Could not load tee time locks.",
+      locks: [] as Awaited<
+        ReturnType<
+          typeof import("@/lib/schedule/tee-time-locks").listTeeTimeLocks
+        >
+      >,
+    };
+  }
+}
+
+export async function saveTeeTimeLockAction(input: {
+  leagueId: string;
+  divisionId?: string | null;
+  leagueTeamId: string;
+  partnershipId: string;
+  positionCode: "first" | "second" | "third" | "index" | "last";
+  positionIndex?: number | null;
+  applyScope: "entire_season" | "remaining" | "selected_week";
+  weekNumber?: number | null;
+  active?: boolean;
+  id?: string | null;
+}) {
+  try {
+    const session = await requireManager();
+    const { upsertTeeTimeLock } = await import("@/lib/schedule/tee-time-locks");
+    return await upsertTeeTimeLock({ session, ...input });
+  } catch (err) {
+    return {
+      ok: false as const,
+      message:
+        err instanceof Error ? err.message : "Could not save tee time lock.",
+    };
+  }
+}
+
+export async function deleteTeeTimeLockAction(input: {
+  leagueId: string;
+  lockId: string;
+}) {
+  try {
+    const session = await requireManager();
+    const { deleteTeeTimeLock } = await import("@/lib/schedule/tee-time-locks");
+    return await deleteTeeTimeLock({ session, ...input });
+  } catch (err) {
+    return {
+      ok: false as const,
+      message:
+        err instanceof Error ? err.message : "Could not remove tee time lock.",
+    };
+  }
+}

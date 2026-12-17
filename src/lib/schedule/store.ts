@@ -629,19 +629,36 @@ export async function generateAndSaveSeasonSchedule(
     eligibleIndexes.push(wi);
   }
 
-  const { matchups } = generateSeasonMatchups({
+  const { matchups: rawMatchups } = generateSeasonMatchups({
     partnershipIds: teams.map((t) => t.partnership_id),
     weekCount: eligibleIndexes.length,
     groupCapacity: league.default_group_size,
     playersPerPartnership: league.players_per_team ?? 2,
   });
 
+  const divisionId = options?.divisionId ?? null;
+  const { listTeeTimeLocks, applyTeeLocksToWeekMatchups } = await import(
+    "@/lib/schedule/tee-time-locks"
+  );
+  let locks: Awaited<ReturnType<typeof listTeeTimeLocks>> = [];
+  try {
+    locks = await listTeeTimeLocks(session, leagueId, divisionId);
+  } catch (err) {
+    // Table may not exist until migration is applied — generation still works.
+    console.warn("tee time locks unavailable:", err);
+  }
+  const partnershipToTeamId = new Map(
+    teams
+      .filter((t) => t.league_team_id)
+      .map((t) => [t.partnership_id, t.league_team_id!] as const)
+  );
+  const currentWeekNumber = events[0]?.week_number ?? 1;
+
   const interval = league.tee_interval_minutes ?? 7;
   const firstTee =
     events[0]?.first_tee_time ||
     events[0]?.start_time ||
     league.default_start_time;
-  const divisionId = options?.divisionId ?? null;
 
   const seasonWeeks: Array<{
     eventId: string;
@@ -652,7 +669,29 @@ export async function generateAndSaveSeasonSchedule(
   for (let ei = 0; ei < eligibleIndexes.length; ei += 1) {
     const wi = eligibleIndexes[ei];
     const event = events[wi];
-    const weekMatchups = matchups.filter((m) => m.weekIndex === ei);
+    let weekMatchups = rawMatchups.filter((m) => m.weekIndex === ei);
+    if (locks.length > 0) {
+      const locked = applyTeeLocksToWeekMatchups({
+        matchups: weekMatchups,
+        locks: locks.filter((l) => l.active),
+        partnershipToTeamId,
+        weekNumber: event.week_number,
+        currentWeekNumber,
+      });
+      const hard = locked.conflicts.filter(
+        (c) =>
+          c.code === "same_position" ||
+          c.code === "too_many_locks" ||
+          c.code === "position_out_of_range"
+      );
+      if (hard.length > 0) {
+        return {
+          ok: false,
+          message: `Week ${event.week_number}: ${hard[0].message}`,
+        };
+      }
+      weekMatchups = locked.matchups;
+    }
     const draftMatchups: ScheduleMatchup[] = [];
 
     for (const m of weekMatchups) {

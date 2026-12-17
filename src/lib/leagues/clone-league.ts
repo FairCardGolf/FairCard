@@ -41,6 +41,8 @@ export type CloneCopyOptions = {
   points_configuration: boolean;
   payout_configuration: boolean;
   existing_schedule: boolean;
+  /** Recurring partnership tee time position locks. */
+  tee_time_locks: boolean;
 };
 
 export type CloneScheduleMode = "copy" | "generate" | "empty";
@@ -98,6 +100,7 @@ export const DEFAULT_CLONE_COPY: CloneCopyOptions = {
   points_configuration: true,
   payout_configuration: true,
   existing_schedule: true,
+  tee_time_locks: false,
 };
 
 export async function previewCloneLeague(
@@ -535,6 +538,58 @@ export async function cloneLeagueForManager(
             });
           }
         }
+      }
+    }
+
+    if (copy.tee_time_locks && (copy.league_teams || copy.partnerships)) {
+      const { data: sourceTeams } = await supabase
+        .from("league_teams")
+        .select("id, partnership_id, division_id")
+        .eq("league_id", sourceLeagueId)
+        .is("archived_at", null);
+      const { data: newTeams } = await supabase
+        .from("league_teams")
+        .select("id, partnership_id, division_id")
+        .eq("league_id", newId)
+        .is("archived_at", null);
+      const teamMap = new Map<string, string>();
+      for (const st of sourceTeams ?? []) {
+        const match = (newTeams ?? []).find(
+          (nt) =>
+            String(nt.partnership_id) === String(st.partnership_id) &&
+            (st.division_id
+              ? String(nt.division_id) ===
+                (divisionIdMap.get(String(st.division_id)) ?? "")
+              : !nt.division_id)
+        );
+        if (match) teamMap.set(String(st.id), String(match.id));
+      }
+
+      const { data: sourceLocks } = await supabase
+        .from("league_tee_time_locks")
+        .select("*")
+        .eq("league_id", sourceLeagueId)
+        .eq("active", true);
+      for (const lock of sourceLocks ?? []) {
+        const newTeamId = teamMap.get(String(lock.league_team_id));
+        if (!newTeamId) continue;
+        const newDiv =
+          lock.division_id && copy.divisions
+            ? divisionIdMap.get(String(lock.division_id)) ?? null
+            : null;
+        await supabase.from("league_tee_time_locks").insert({
+          id: randomUUID(),
+          league_id: newId,
+          division_id: newDiv,
+          league_team_id: newTeamId,
+          partnership_id: lock.partnership_id,
+          position_code: lock.position_code,
+          position_index: lock.position_index,
+          apply_scope: lock.apply_scope,
+          week_number: lock.week_number,
+          active: true,
+          created_by_manager_id: session.id,
+        });
       }
     }
 
