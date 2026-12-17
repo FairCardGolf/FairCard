@@ -2,7 +2,7 @@
 
 **Branch:** `cursor/league-management-expansion-02a8`  
 **Base:** production `main`  
-**Status:** Implementation complete for approval review. **No production merge / deploy / migration until explicit approval.**
+**Status:** Implementation + final preflight complete. See `docs/LEAGUE_MANAGEMENT_EXPANSION_PREFLIGHT.md`. **No production merge / deploy / migration until explicit approval.**
 
 ---
 
