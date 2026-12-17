@@ -64,18 +64,50 @@ export async function allocatePlayerId(
   const maxAttempts = options.maxAttempts ?? 40;
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     const candidate = buildPlayerId(prefix, generateNumericSuffix());
-    const { data, error } = await supabase
+    const normalized = normalizePlayerId(candidate);
+
+    const { data: golferHit, error: golferError } = await supabase
       .from("golfers")
       .select("id")
-      .ilike("faircard_player_id", normalizePlayerId(candidate))
+      .ilike("faircard_player_id", normalized)
       .maybeSingle();
-    if (error) throw error;
-    if (!data) return candidate;
+    if (golferError) throw golferError;
+    if (golferHit) continue;
+
+    // Prefer issued registry when migration is applied; ignore missing-table errors.
+    const { data: issuedHit, error: issuedError } = await supabase
+      .from("issued_faircard_player_ids")
+      .select("faircard_player_id")
+      .ilike("faircard_player_id", normalized)
+      .maybeSingle();
+    if (issuedError && !/does not exist|Could not find|PGRST/i.test(issuedError.message ?? "")) {
+      throw issuedError;
+    }
+    if (issuedHit) continue;
+
+    return candidate;
   }
 
   throw new Error(
     `Could not allocate a unique Player ID for prefix ${prefix} after ${maxAttempts} attempts.`
   );
+}
+
+/** Persist a newly issued Player ID so it can never be reused after deletion. */
+export async function registerIssuedPlayerId(
+  supabase: SupabaseClient,
+  options: { faircardPlayerId: string; golferId: string }
+): Promise<void> {
+  const faircardPlayerId = normalizePlayerId(options.faircardPlayerId);
+  const { error } = await supabase.from("issued_faircard_player_ids").insert({
+    faircard_player_id: faircardPlayerId,
+    golfer_id: options.golferId,
+  });
+  if (error) {
+    if (/does not exist|Could not find|PGRST/i.test(error.message ?? "")) return;
+    if (error.code === "23505") return; // already registered
+    throw error;
+  }
 }
 
 /**

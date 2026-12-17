@@ -4,6 +4,7 @@ export {
   countPlayerIdsForPrefix,
   generateNumericSuffix,
   PlayerIdCapacityError,
+  registerIssuedPlayerId,
 } from "./allocate";
 export {
   buildPlayerId,

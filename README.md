@@ -252,6 +252,6 @@ Development branch `cursor/players-ids-dark-mode-02a8` adds:
 - FairCard Player ID format: clubhouse initials + 5 digits (`src/lib/player-ids`)
 - Manager Hub Light / Dark / System appearance (header + Settings)
 
-**Do not apply** `supabase/migrations/20260424_player_id_prefix_format.sql` or convert existing Player IDs without explicit approval.
+**Do not apply** `supabase/migrations/20261217_player_id_prefix_format.sql` or convert existing Player IDs without explicit approval.
 
 UI fixture screenshots (sample data only): set `UI_FIXTURES=1` and open `/ui-fixtures/players` (404 when unset).

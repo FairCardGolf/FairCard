@@ -21,7 +21,7 @@ Player IDs are public identifiers. Golfer UUID remains the primary key for all f
 
 ## Proposed schema (not applied)
 
-Migration file: `supabase/migrations/20260424_player_id_prefix_format.sql`
+Migration file: `supabase/migrations/20261217_player_id_prefix_format.sql`
 
 - `clubhouses.player_id_prefix` (2–5 letters, optional)
 - `golfers.original_clubhouse_id`

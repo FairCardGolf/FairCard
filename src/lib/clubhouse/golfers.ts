@@ -14,7 +14,7 @@ import {
   type HandicapStatus,
   type MembershipReviewStatus,
 } from "@/lib/handicaps/format";
-import { allocatePlayerId } from "@/lib/player-ids";
+import { allocatePlayerId, registerIssuedPlayerId } from "@/lib/player-ids";
 
 function mapGolfer(row: Record<string, unknown>): Golfer {
   return {
@@ -169,11 +169,27 @@ export async function findOrCreateGolfer(input: {
         .select("*")
         .single();
       if (!retry.error && retry.data) {
+        try {
+          await registerIssuedPlayerId(supabase, {
+            faircardPlayerId: faircardPlayerId,
+            golferId: String(retry.data.id),
+          });
+        } catch (regError) {
+          console.error("registerIssuedPlayerId:", regError);
+        }
         return mapGolfer(retry.data as Record<string, unknown>);
       }
     }
 
     if (!error && data) {
+      try {
+        await registerIssuedPlayerId(supabase, {
+          faircardPlayerId: faircardPlayerId,
+          golferId: String(data.id),
+        });
+      } catch (regError) {
+        console.error("registerIssuedPlayerId:", regError);
+      }
       // Best-effort register in global join-code registry
       try {
         const { registerIssuedJoinCode } = await import("@/lib/join-codes");

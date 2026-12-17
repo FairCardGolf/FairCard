@@ -33,14 +33,14 @@
 - `src/app/globals.css` — dark + print tokens
 - Hub components — semantic color remaps for dark readability
 - `src/lib/player-ids/*`, `src/lib/clubhouse/golfers.ts`, seed helper
-- `supabase/migrations/20260424_player_id_prefix_format.sql` — **proposed**
+- `supabase/migrations/20261217_player_id_prefix_format.sql` — **proposed**
 - Docs: this file + `docs/player-id-conversion-assessment.md`
 
 ## 3. Proposed database migrations
 
 | File | Apply to prod? |
 | --- | --- |
-| `20260424_player_id_prefix_format.sql` | **No** until approved |
+| `20261217_player_id_prefix_format.sql` | **No** until approved |
 
 Adds `player_id_prefix`, `original_clubhouse_id`, dual-format CHECK, case-insensitive unique index. Does **not** rewrite existing IDs.
 
@@ -93,6 +93,6 @@ See `docs/player-id-conversion-assessment.md`. No production conversion in this 
 ## 19. Deployment and rollback
 
 1. Approve branch review + screenshot package.
-2. (Optional) Apply `20260424_…` on staging, then production — never with ID conversion in the same step unless separately approved.
+2. (Optional) Apply `20261217_…` on staging, then production — never with ID conversion in the same step unless separately approved.
 3. Merge → deploy Manager Hub.
 4. Rollback app: redeploy previous main. Rollback migration: drop added columns/indexes/constraint restore (script on request). Player IDs unchanged if conversion was never run.
