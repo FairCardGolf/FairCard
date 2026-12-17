@@ -23,6 +23,7 @@ export async function createGuestGolferAction(input: {
     const session = await requireGuestManager();
     const guest = await createGuestGolfer(session, input);
     revalidatePath("/dashboard/players");
+    revalidatePath("/dashboard/leagues");
     return { ok: true as const, guest };
   } catch (err) {
     return {

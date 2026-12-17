@@ -397,8 +397,11 @@ export async function getLeagueForManager(
 
   const { data: memberships } = await supabase
     .from("league_memberships")
-    .select("id")
+    .select("id, status")
     .eq("league_id", leagueId);
+  const activeCount = (memberships ?? []).filter(
+    (m) => !m.status || m.status === "active"
+  ).length;
   const { data: events } = await supabase
     .from("league_events")
     .select("*")
@@ -406,7 +409,7 @@ export async function getLeagueForManager(
     .order("week_number", { ascending: true });
 
   return {
-    ...mapLeagueRow(data as Record<string, unknown>, memberships?.length ?? 0),
+    ...mapLeagueRow(data as Record<string, unknown>, activeCount),
     events: (events ?? []).map((e) => mapEventRow(e as Record<string, unknown>)),
   };
 }

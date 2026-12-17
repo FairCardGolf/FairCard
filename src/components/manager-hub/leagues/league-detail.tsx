@@ -11,6 +11,7 @@ import {
   Users,
 } from "lucide-react";
 import { JoinCodeBadge } from "@/components/manager-hub/leagues/join-code-badge";
+import { LeaguePlayersPanel } from "@/components/manager-hub/leagues/league-players-panel";
 import { LeagueSchedulePanel } from "@/components/manager-hub/leagues/league-schedule-panel";
 import { StatusBadge } from "@/components/manager-hub/status-badge";
 import {
@@ -18,6 +19,7 @@ import {
   formatDisplayDate,
   formatDisplayTime,
 } from "@/lib/leagues/schedule";
+import type { LeaguePlayerRow } from "@/lib/leagues/players";
 import type { League } from "@/lib/leagues/types";
 import {
   COURSE_SIDE_LABELS,
@@ -68,6 +70,7 @@ export function LeagueDetail({
   league,
   clubhouseGolfers = [],
   guestGolfers = [],
+  leaguePlayers = [],
 }: {
   league: League;
   clubhouseGolfers?: Array<{
@@ -81,6 +84,7 @@ export function LeagueDetail({
     last_name: string;
     handicap: number | null;
   }>;
+  leaguePlayers?: LeaguePlayerRow[];
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -341,14 +345,10 @@ export function LeagueDetail({
       ) : null}
 
       {tab === "players" ? (
-        <PlaceholderTab
-          title="League players"
-          body="Managers will enroll golfers from the clubhouse roster without creating duplicate FairCard accounts. Clubhouse membership stays separate from league enrollment."
-          nextSteps={[
-            "Search clubhouse golfers by name, email, or Player Code",
-            "Show handicap, rounds played, and eligibility",
-            "Enroll and remove golfers for this league only",
-          ]}
+        <LeaguePlayersPanel
+          league={league}
+          players={leaguePlayers}
+          guestGolfers={guestGolfers}
         />
       ) : null}
 

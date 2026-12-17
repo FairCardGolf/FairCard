@@ -556,7 +556,9 @@ function CourseConfigSection({
   const [layoutName, setLayoutName] = useState(
     initial?.layout.name ?? "Main Course"
   );
-  const [tees, setTees] = useState<CourseTeeInput[]>(
+  // Tee boxes / ratings remain in state and are persisted on save so
+  // removing the Tee Boxes UI does not delete underlying rating data.
+  const [tees] = useState<CourseTeeInput[]>(
     initial?.tees?.length ? initial.tees : DEFAULT_TEES
   );
   const [holes, setHoles] = useState<CourseHoleRow[]>(() => {
@@ -564,20 +566,50 @@ function CourseConfigSection({
     const base = defaultHoles(holesCount);
     return base.map((h) => ({
       ...h,
-      yardages: Object.fromEntries(DEFAULT_TEES.map((t) => [t.name, 350])),
+      yardages: Object.fromEntries(
+        (initial?.tees?.length ? initial.tees : DEFAULT_TEES).map((t) => [
+          t.id ?? t.name,
+          350,
+        ])
+      ),
     }));
   });
+  const [editing, setEditing] = useState(false);
+  const [draftHoles, setDraftHoles] = useState<CourseHoleRow[]>(holes);
+  const [draftLayoutName, setDraftLayoutName] = useState(layoutName);
+  const [draftHolesCount, setDraftHolesCount] = useState<9 | 18>(holesCount);
+  const [validationError, setValidationError] = useState<string | null>(null);
 
-  const teeKeys = tees.map((t) => t.id ?? t.name);
+  const displayHoles = editing ? draftHoles : holes;
+  const displayHolesCount = editing ? draftHolesCount : holesCount;
+  const displayLayoutName = editing ? draftLayoutName : layoutName;
+
   const totals = useMemo(
-    () => computeCourseTotals(holes, tees),
-    [holes, tees]
+    () => computeCourseTotals(displayHoles, tees),
+    [displayHoles, tees]
   );
 
+  function beginEdit() {
+    setDraftHoles(holes.map((h) => ({ ...h, yardages: { ...h.yardages } })));
+    setDraftLayoutName(layoutName);
+    setDraftHolesCount(holesCount);
+    setValidationError(null);
+    setEditing(true);
+  }
+
+  function cancelEdit() {
+    setDraftHoles(holes.map((h) => ({ ...h, yardages: { ...h.yardages } })));
+    setDraftLayoutName(layoutName);
+    setDraftHolesCount(holesCount);
+    setValidationError(null);
+    setEditing(false);
+  }
+
   function syncHoleCount(next: 9 | 18) {
-    setHolesCount(next);
-    setHoles((prev) => {
+    setDraftHolesCount(next);
+    setDraftHoles((prev) => {
       const base = defaultHoles(next);
+      const teeKeys = tees.map((t) => t.id ?? t.name);
       return base.map((h) => {
         const existing = prev.find((p) => p.hole_number === h.hole_number);
         return {
@@ -588,7 +620,11 @@ function CourseConfigSection({
           yardages: Object.fromEntries(
             teeKeys.map((key) => [
               key,
-              existing?.yardages[key] ?? 350,
+              existing?.yardages[key] ??
+                holes.find((p) => p.hole_number === h.hole_number)?.yardages[
+                  key
+                ] ??
+                350,
             ])
           ),
         };
@@ -596,109 +632,136 @@ function CourseConfigSection({
     });
   }
 
-  function addTee() {
-    const name = `Custom ${tees.length + 1}`;
-    setTees((prev) => [
-      ...prev,
-      {
-        name,
-        color: "#64748b",
-        sort_order: prev.length,
-        gender_category: "all",
-        course_rating: null,
-        slope_rating: null,
-        front_course_rating: null,
-        front_slope_rating: null,
-        back_course_rating: null,
-        back_slope_rating: null,
-      },
-    ]);
-    setHoles((prev) =>
-      prev.map((h) => ({
-        ...h,
-        yardages: { ...h.yardages, [name]: 350 },
-      }))
-    );
+  function handleSave() {
+    // Validate holes/SI on save only — temporary duplicates while editing are allowed.
+    // Existing tee ratings & yardages are preserved and re-saved with the layout.
+    if (draftHoles.length !== draftHolesCount) {
+      setValidationError(`Exactly ${draftHolesCount} holes are required.`);
+      return;
+    }
+    const numbers = draftHoles.map((h) => h.hole_number).sort((a, b) => a - b);
+    for (let i = 0; i < draftHolesCount; i += 1) {
+      if (numbers[i] !== i + 1) {
+        setValidationError("Hole numbers must be sequential starting at 1.");
+        return;
+      }
+    }
+    const indexes = draftHoles.map((h) => h.stroke_index).sort((a, b) => a - b);
+    for (let i = 0; i < draftHolesCount; i += 1) {
+      if (indexes[i] !== i + 1) {
+        setValidationError(
+          `Stroke indexes must be unique from 1 to ${draftHolesCount}.`
+        );
+        return;
+      }
+    }
+    for (const hole of draftHoles) {
+      if (hole.par < 3 || hole.par > 6) {
+        setValidationError(
+          `Hole ${hole.hole_number} par must be between 3 and 6.`
+        );
+        return;
+      }
+    }
+    setValidationError(null);
+    setHoles(draftHoles);
+    setLayoutName(draftLayoutName);
+    setHolesCount(draftHolesCount);
+    setEditing(false);
+    onSave({
+      layoutName: draftLayoutName,
+      holesCount: draftHolesCount,
+      tees,
+      holes: draftHoles,
+    });
   }
 
   return (
     <div className="space-y-5">
       <Card
-          title="Golf course configuration"
-          body="Spreadsheet-style scorecard for pars, stroke indexes, and yardages. Historical snapshots are saved when you update. Tee boxes and ratings are managed in this same Course section."
-        >
-          <div className="grid gap-3 sm:grid-cols-3">
-            <label className="text-sm font-semibold text-foreground">
-              Layout name
-              <input
-                className="mt-1.5 h-11 w-full rounded-xl border border-border px-3"
-                value={layoutName}
-                onChange={(e) => setLayoutName(e.target.value)}
-              />
-            </label>
-            <label className="text-sm font-semibold text-foreground">
-              Holes
-              <select
-                className="mt-1.5 h-11 w-full rounded-xl border border-border px-3"
-                value={holesCount}
-                onChange={(e) =>
-                  syncHoleCount(Number(e.target.value) as 9 | 18)
-                }
-              >
-                <option value={9}>9 holes</option>
-                <option value={18}>18 holes</option>
-              </select>
-            </label>
-            <div className="rounded-xl border border-border bg-muted px-3 py-2 text-sm text-muted-foreground">
-              <p>Front par {totals.frontPar}</p>
-              <p>Back par {totals.backPar}</p>
-              <p className="font-semibold">Total par {totals.totalPar}</p>
-            </div>
+        title="Golf course configuration"
+        body="Hole names, pars, and stroke indexes for this clubhouse. Existing tee boxes, yardages, and course/slope ratings stay stored for the handicap engine and are not shown here."
+      >
+        <div className="grid gap-3 sm:grid-cols-3">
+          <label className="text-sm font-semibold text-foreground">
+            Layout name
+            <input
+              className="mt-1.5 h-11 w-full rounded-xl border border-border bg-background px-3 disabled:opacity-70"
+              value={displayLayoutName}
+              disabled={!editing || pending}
+              onChange={(e) => setDraftLayoutName(e.target.value)}
+            />
+          </label>
+          <label className="text-sm font-semibold text-foreground">
+            Holes
+            <select
+              className="mt-1.5 h-11 w-full rounded-xl border border-border bg-background px-3 disabled:opacity-70"
+              value={displayHolesCount}
+              disabled={!editing || pending}
+              onChange={(e) =>
+                syncHoleCount(Number(e.target.value) as 9 | 18)
+              }
+            >
+              <option value={9}>9 holes</option>
+              <option value={18}>18 holes</option>
+            </select>
+          </label>
+          <div className="rounded-xl border border-border bg-muted px-3 py-2 text-sm text-muted-foreground">
+            <p>Front par {totals.frontPar}</p>
+            <p>Back par {totals.backPar}</p>
+            <p className="font-semibold text-foreground">
+              Total par {totals.totalPar}
+            </p>
           </div>
+        </div>
 
-          <div className="mt-4 overflow-x-auto">
-            <table className="min-w-full text-left text-sm">
-              <thead className="border-b border-border text-xs uppercase text-muted-foreground">
-                <tr>
-                  <th className="px-2 py-2">Hole</th>
-                  <th className="px-2 py-2">Name</th>
-                  <th className="px-2 py-2">Par</th>
-                  <th className="px-2 py-2">Stroke Index</th>
-                  {tees.map((t) => (
-                    <th key={t.id ?? t.name} className="px-2 py-2">
-                      {t.name}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {holes.map((hole, idx) => (
-                  <tr key={hole.hole_number} className="border-b border-border">
-                    <td className="px-2 py-2 font-semibold">
-                      {hole.hole_number}
-                    </td>
-                    <td className="px-2 py-2">
+        <div className="mt-4 overflow-x-auto">
+          <table className="min-w-full text-left text-sm">
+            <thead className="border-b border-border text-xs uppercase text-muted-foreground">
+              <tr>
+                <th className="px-2 py-2">Hole</th>
+                <th className="px-2 py-2">Name</th>
+                <th className="px-2 py-2">Par</th>
+                <th className="px-2 py-2">Stroke Index</th>
+              </tr>
+            </thead>
+            <tbody>
+              {displayHoles.map((hole, idx) => (
+                <tr key={hole.hole_number} className="border-b border-border">
+                  <td className="px-2 py-2 font-semibold text-foreground">
+                    {hole.hole_number}
+                  </td>
+                  <td className="px-2 py-2">
+                    {editing ? (
                       <input
-                        className="h-9 w-28 rounded-lg border border-border px-2"
+                        className="h-9 w-full min-w-[7rem] rounded-lg border border-border bg-background px-2"
                         value={hole.name}
+                        disabled={pending}
                         onChange={(e) =>
-                          setHoles((prev) =>
+                          setDraftHoles((prev) =>
                             prev.map((h, i) =>
                               i === idx ? { ...h, name: e.target.value } : h
                             )
                           )
                         }
                       />
-                    </td>
-                    <td className="px-2 py-2">
+                    ) : (
+                      <span className="text-foreground">
+                        {hole.name || "—"}
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-2 py-2">
+                    {editing ? (
                       <input
                         type="number"
                         min={3}
                         max={6}
-                        className="h-9 w-16 rounded-lg border border-border px-2"
+                        className="h-9 w-16 rounded-lg border border-border bg-background px-2"
                         value={hole.par}
+                        disabled={pending}
                         onChange={(e) =>
-                          setHoles((prev) =>
+                          setDraftHoles((prev) =>
                             prev.map((h, i) =>
                               i === idx
                                 ? { ...h, par: Number(e.target.value) }
@@ -707,16 +770,21 @@ function CourseConfigSection({
                           )
                         }
                       />
-                    </td>
-                    <td className="px-2 py-2">
+                    ) : (
+                      <span className="text-foreground">{hole.par}</span>
+                    )}
+                  </td>
+                  <td className="px-2 py-2">
+                    {editing ? (
                       <input
                         type="number"
                         min={1}
-                        max={holesCount}
-                        className="h-9 w-16 rounded-lg border border-border px-2"
+                        max={displayHolesCount}
+                        className="h-9 w-16 rounded-lg border border-border bg-background px-2"
                         value={hole.stroke_index}
+                        disabled={pending}
                         onChange={(e) =>
-                          setHoles((prev) =>
+                          setDraftHoles((prev) =>
                             prev.map((h, i) =>
                               i === idx
                                 ? {
@@ -728,171 +796,63 @@ function CourseConfigSection({
                           )
                         }
                       />
-                    </td>
-                    {tees.map((t) => {
-                      const key = t.id ?? t.name;
-                      return (
-                        <td key={key} className="px-2 py-2">
-                          <input
-                            type="number"
-                            min={1}
-                            max={999}
-                            className="h-9 w-20 rounded-lg border border-border px-2"
-                            value={hole.yardages[key] ?? ""}
-                            onChange={(e) =>
-                              setHoles((prev) =>
-                                prev.map((h, i) =>
-                                  i === idx
-                                    ? {
-                                        ...h,
-                                        yardages: {
-                                          ...h.yardages,
-                                          [key]: e.target.value
-                                            ? Number(e.target.value)
-                                            : null,
-                                        },
-                                      }
-                                    : h
-                                )
-                              )
-                            }
-                          />
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-                <tr className="bg-muted font-semibold">
-                  <td className="px-2 py-2" colSpan={4}>
-                    Totals
+                    ) : (
+                      <span className="text-foreground">
+                        {hole.stroke_index}
+                      </span>
+                    )}
                   </td>
-                  {tees.map((t) => {
-                    const key = t.id ?? t.name;
-                    const y = totals.teeYardages[key];
-                    return (
-                      <td key={key} className="px-2 py-2 text-xs">
-                        F{y?.front ?? 0} / B{y?.back ?? 0} / {y?.total ?? 0}
-                      </td>
-                    );
-                  })}
                 </tr>
-              </tbody>
-            </table>
-          </div>
-        </Card>
+              ))}
+              <tr className="bg-muted font-semibold">
+                <td className="px-2 py-2 text-foreground" colSpan={2}>
+                  Totals
+                </td>
+                <td className="px-2 py-2 text-foreground">{totals.totalPar}</td>
+                <td className="px-2 py-2 text-muted-foreground">—</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
 
-      <Card
-          title="Tee boxes and course ratings"
-          body="Provide Course Rating and Slope together — FairCard never invents missing values. Net scoring stays blocked until ratings exist."
-        >
-          <div className="space-y-4">
-            {tees.map((tee, idx) => {
-              const key = tee.id ?? tee.name;
-              return (
-                <div
-                  key={key}
-                  className="rounded-xl border border-border p-4"
-                >
-                  <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
-                    <label className="text-xs font-semibold uppercase text-muted-foreground">
-                      Tee name
-                      <input
-                        className="mt-1 h-10 w-full rounded-lg border border-border px-2 text-sm"
-                        value={tee.name}
-                        onChange={(e) => {
-                          const nextName = e.target.value;
-                          setTees((prev) =>
-                            prev.map((t, i) =>
-                              i === idx ? { ...t, name: nextName } : t
-                            )
-                          );
-                        }}
-                      />
-                    </label>
-                    <label className="text-xs font-semibold uppercase text-muted-foreground">
-                      Color
-                      <input
-                        type="color"
-                        className="mt-1 h-10 w-full rounded-lg border border-border"
-                        value={tee.color}
-                        onChange={(e) =>
-                          setTees((prev) =>
-                            prev.map((t, i) =>
-                              i === idx ? { ...t, color: e.target.value } : t
-                            )
-                          )
-                        }
-                      />
-                    </label>
-                    {(
-                      [
-                        ["course_rating", "Course Rating"],
-                        ["slope_rating", "Slope"],
-                        ["front_course_rating", "Front CR"],
-                        ["front_slope_rating", "Front Slope"],
-                        ["back_course_rating", "Back CR"],
-                        ["back_slope_rating", "Back Slope"],
-                      ] as const
-                    ).map(([field, label]) => (
-                      <label
-                        key={field}
-                        className="text-xs font-semibold uppercase text-muted-foreground"
-                      >
-                        {label}
-                        <input
-                          type="number"
-                          step={field.includes("slope") ? 1 : 0.1}
-                          className="mt-1 h-10 w-full rounded-lg border border-border px-2 text-sm"
-                          value={tee[field] ?? ""}
-                          onChange={(e) =>
-                            setTees((prev) =>
-                              prev.map((t, i) =>
-                                i === idx
-                                  ? {
-                                      ...t,
-                                      [field]: e.target.value
-                                        ? Number(e.target.value)
-                                        : null,
-                                    }
-                                  : t
-                              )
-                            )
-                          }
-                        />
-                      </label>
-                    ))}
-                  </div>
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    Total yardage: {totals.teeYardages[key]?.total ?? 0}
-                  </p>
-                </div>
-              );
-            })}
+        {validationError ? (
+          <p className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800 dark:border-rose-800/50 dark:bg-rose-950/40 dark:text-rose-300">
+            {validationError}
+          </p>
+        ) : null}
+
+        <div className="mt-4 flex flex-wrap gap-2">
+          {editing ? (
+            <>
+              <button
+                type="button"
+                disabled={pending}
+                onClick={handleSave}
+                className="inline-flex h-11 items-center rounded-xl bg-fairway px-4 text-sm font-semibold text-white disabled:opacity-50"
+              >
+                Save Changes
+              </button>
+              <button
+                type="button"
+                disabled={pending}
+                onClick={cancelEdit}
+                className="inline-flex h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-50"
+              >
+                Cancel Changes
+              </button>
+            </>
+          ) : (
             <button
               type="button"
-              onClick={addTee}
-              className="inline-flex h-10 items-center rounded-xl border border-border px-3 text-sm font-semibold"
+              disabled={pending}
+              onClick={beginEdit}
+              className="inline-flex h-11 items-center rounded-xl bg-fairway px-4 text-sm font-semibold text-white disabled:opacity-50"
             >
-              Add tee box
+              Edit Course
             </button>
-          </div>
-        </Card>
-
-      <button
-        type="button"
-        disabled={pending}
-        onClick={() =>
-          onSave({
-            layoutName,
-            holesCount,
-            tees,
-            holes,
-          })
-        }
-        className="inline-flex h-11 items-center rounded-xl bg-fairway px-4 text-sm font-semibold text-white disabled:opacity-50"
-      >
-        Save course &amp; tee configuration
-      </button>
+          )}
+        </div>
+      </Card>
     </div>
   );
 }
