@@ -10,7 +10,7 @@
 | Item | Value |
 |------|-------|
 | Branch | `cursor/scheduling-scoring-payout-02a8` |
-| Tip SHA | Resolve with `git rev-parse origin/cursor/scheduling-scoring-payout-02a8` (includes team-prize attribution + weekly results PDF after `594d2af`) |
+| Tip SHA | `c161ab1fb03e6ea166d59755e873987a41f2dcb4` |
 | Base / latest production `main` | `07e93891190c4f166246036081e9e222da43db12` |
 | Usability feature commit preserved | `4a393615873e5f7172f05834c8508fc0f5a0bd43` |
 
