@@ -3,8 +3,10 @@
 **Date:** 2026-12-17  
 **Approved branch:** `cursor/league-schedule-teesheet-02a8` @ `c5f871bbb68b43b56fb742dfb4566f7cbcb6a02e`  
 **Merged into:** `main` (fast-forward from `b17d1e8dcc46aa108dc6a381198be198d0b28353`)  
-**Production commit SHA:** `c5f871bbb68b43b56fb742dfb4566f7cbcb6a02e`  
-**Vercel deployment:** success — https://vercel.com/fair-card/fair-card/2zKAzKxZSHtYSzV18wdYs7XURLUc  
+**Production feature commit SHA:** `c5f871bbb68b43b56fb742dfb4566f7cbcb6a02e`  
+**Latest `main` (includes this report):** `82dcccc67ee64e05f08d961fbadbb56ffda78276`  
+**Vercel deployment (feature):** success — https://vercel.com/fair-card/fair-card/2zKAzKxZSHtYSzV18wdYs7XURLUc  
+**Vercel deployment (report docs):** success — https://vercel.com/fair-card/fair-card/HwQvNH8ZoHxfDdewMZcEYxJTEVFF  
 **Supabase project:** `sbvhjfjrthnopnlagrkf` (ACTIVE_HEALTHY)
 
 ---
