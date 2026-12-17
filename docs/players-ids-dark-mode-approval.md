@@ -46,7 +46,21 @@ Adds `player_id_prefix`, `original_clubhouse_id`, dual-format CHECK, case-insens
 
 ## 4–12. Screenshots
 
-Captured after local/preview verification (see artifacts under `/opt/cursor/artifacts/` when published). Distinguish live app screenshots from fixtures in the final report.
+**Type: fixture screenshots** of the real Manager Hub React components with sample data (`UI_FIXTURES=1` → `/ui-fixtures/*`). Not live production clubhouse sessions. Banner on each page labels fixture mode.
+
+| # | File | Notes |
+| --- | --- | --- |
+| 4–5 | `players-light-desktop.png` | After redesign, Light Mode |
+| 5b | `players-light-details-sheet.png` | On-demand details sheet |
+| 6 | `players-dark-desktop.png` | Players Dark Mode |
+| 7 | `dashboard-dark.png` | Dashboard Dark Mode |
+| 8 | `schedule-dark.png` | League scheduling Dark Mode |
+| 9 | `handicaps-dark.png` | Handicaps Dark Mode |
+| 10 | `scoring-dark.png` | Scoring Dark Mode |
+| 11 | `appearance-settings-dark.png`, `appearance-header-menu.png` | Settings + header menu |
+| 12 | `players-light-mobile.png`, `players-dark-mobile.png` | Mobile Players |
+
+Before (split-panel / multi-column) was the prior production Players page; this package focuses on the redesigned after state. Artifacts: `/opt/cursor/artifacts/`.
 
 ## 13. Player ID generation examples
 
