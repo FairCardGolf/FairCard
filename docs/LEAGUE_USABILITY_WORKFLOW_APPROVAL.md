@@ -6,7 +6,7 @@
 | --- | --- |
 | Development branch | `cursor/league-usability-workflow-02a8` |
 | Base | `main` @ `660719ae044ef39e246872e747a144091481eeb3` (post League Management Expansion deploy) |
-| Commit SHA | _(filled after push)_ |
+| Commit SHA | `0ac8b49` (+ follow-up for list Schedule link) |
 | Staging DB | `faircard_staging_preprod` (local isolated) |
 | Production | **Not touched** |
 

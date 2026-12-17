@@ -69,7 +69,7 @@ export function PairingsEditor({
           </Link>
           <span className="text-muted-foreground"> / </span>
           <Link
-            href={`/dashboard/leagues/${league.id}?tab=pairings`}
+            href={`/dashboard/leagues/${league.id}?tab=schedule`}
             className="hover:underline"
           >
             {league.name}

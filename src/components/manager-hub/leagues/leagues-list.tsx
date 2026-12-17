@@ -254,10 +254,10 @@ export function LeaguesList({
                     Manage League
                   </Link>
                   <Link
-                    href={`/dashboard/leagues/${league.id}?tab=pairings`}
+                    href={`/dashboard/leagues/${league.id}?tab=schedule`}
                     className="inline-flex h-10 items-center rounded-xl border border-border bg-card px-3.5 text-sm font-semibold text-muted-foreground hover:bg-muted"
                   >
-                    Pairings
+                    Schedule
                   </Link>
                   <Link
                     href={`/dashboard/leagues/${league.id}?tab=standings`}
