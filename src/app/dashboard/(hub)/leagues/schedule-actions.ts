@@ -446,3 +446,25 @@ export async function deleteTeeTimeLockAction(input: {
     };
   }
 }
+
+export async function skipTeeTimeLockForWeekAction(input: {
+  leagueId: string;
+  lockId: string;
+  weekNumber: number;
+}) {
+  try {
+    const session = await requireManager();
+    const { skipTeeTimeLockForWeek } = await import(
+      "@/lib/schedule/tee-time-locks"
+    );
+    return await skipTeeTimeLockForWeek({ session, ...input });
+  } catch (err) {
+    return {
+      ok: false as const,
+      message:
+        err instanceof Error
+          ? err.message
+          : "Could not apply one-week lock override.",
+    };
+  }
+}

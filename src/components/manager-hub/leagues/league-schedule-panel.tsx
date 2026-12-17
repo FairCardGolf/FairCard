@@ -39,8 +39,12 @@ import {
   removeTeeTimeSlotAction,
   saveScheduleNotesAction,
   saveWeekTeeTimesAction,
+  skipTeeTimeLockForWeekAction,
 } from "@/app/dashboard/(hub)/leagues/schedule-actions";
-import type { TeeTimeLock } from "@/lib/schedule/tee-time-locks";
+import type {
+  TeeLockConflict,
+  TeeTimeLock,
+} from "@/lib/schedule/tee-time-locks";
 import {
   formatDisplayDate,
   formatDisplayTime,
@@ -170,6 +174,10 @@ export function LeagueSchedulePanel({
     bId: string;
     labels: string[];
   } | null>(null);
+  const [teeLockConflictPrompt, setTeeLockConflictPrompt] = useState<{
+    scope: "week" | "season";
+    conflict: TeeLockConflict;
+  } | null>(null);
   const [selectedDivisionId, setSelectedDivisionId] = useState<string>("");
   const [applyScope, setApplyScope] =
     useState<WeekSettingsApplyScope>("this");
@@ -202,6 +210,22 @@ export function LeagueSchedulePanel({
     if (!showDivisionSelector || !selectedDivisionId) return teams;
     return teams.filter((t) => t.division_id === selectedDivisionId);
   }, [teams, showDivisionSelector, selectedDivisionId]);
+
+  const seasonGridTeeTimes = useMemo(() => {
+    if (!season) return [] as string[];
+    if (!showDivisionSelector || !selectedDivisionId) return season.tee_times;
+    return [
+      ...new Set(
+        season.weeks.flatMap((w) =>
+          w.cells
+            .filter(
+              (c) => !c.division_id || c.division_id === selectedDivisionId
+            )
+            .map((c) => c.tee_time)
+        )
+      ),
+    ].sort();
+  }, [season, showDivisionSelector, selectedDivisionId]);
 
   const scopedMatchups = useMemo(() => {
     if (!week) return [];
@@ -668,6 +692,16 @@ export function LeagueSchedulePanel({
           });
         }
         if (!result.ok) {
+          const lockConflicts =
+            "teeLockConflicts" in result ? result.teeLockConflicts : undefined;
+          if (lockConflicts?.length) {
+            setTeeLockConflictPrompt({
+              scope: "week",
+              conflict: lockConflicts[0],
+            });
+            setMessage(lockConflicts[0].message);
+            return;
+          }
           setMessage(result.message);
           return;
         }
@@ -710,6 +744,16 @@ export function LeagueSchedulePanel({
         divisionId,
       });
       if (!result.ok) {
+        const lockConflicts =
+          "teeLockConflicts" in result ? result.teeLockConflicts : undefined;
+        if (lockConflicts?.length) {
+          setTeeLockConflictPrompt({
+            scope: "season",
+            conflict: lockConflicts[0],
+          });
+          setMessage(lockConflicts[0].message);
+          return;
+        }
         setMessage(result.message);
         return;
       }
@@ -722,6 +766,100 @@ export function LeagueSchedulePanel({
           `Season schedule successfully generated.\n${result.weeksWritten} weeks scheduled.\n${result.matchupsWritten} matchups created.`
         );
       }
+      refreshWeek(selectedEventId);
+      refreshSeason();
+      setMode("season");
+      router.refresh();
+    });
+  }
+
+  function resolveTeeLockConflict(
+    action: "override_a" | "override_b" | "edit" | "cancel"
+  ) {
+    const prompt = teeLockConflictPrompt;
+    if (!prompt) return;
+    if (action === "cancel") {
+      setTeeLockConflictPrompt(null);
+      setMessage("Season generation cancelled. Recurring locks unchanged.");
+      return;
+    }
+    if (action === "edit") {
+      setTeeLockConflictPrompt(null);
+      setTeeLocksOpen(true);
+      return;
+    }
+    const parties = prompt.conflict.parties ?? [];
+    const party = action === "override_a" ? parties[0] : parties[1];
+    const weekNumber = prompt.conflict.weekNumber;
+    if (!party || !weekNumber) {
+      setMessage("Could not resolve lock conflict — missing lock details.");
+      return;
+    }
+    startTransition(async () => {
+      const skipped = await skipTeeTimeLockForWeekAction({
+        leagueId: league.id,
+        lockId: party.lockId,
+        weekNumber,
+      });
+      if (!skipped.ok) {
+        setMessage(skipped.message);
+        return;
+      }
+      setTeeLockConflictPrompt(null);
+      setMessage(
+        `Overrode ${party.partnershipName} lock for week ${weekNumber} only. Recurring lock kept for other weeks. Retrying generation…`
+      );
+      refreshTeeLocks();
+      const divisionId = selectedDivisionId || null;
+      if (prompt.scope === "week") {
+        if (!selectedEventId) return;
+        const result = await generateWeekScheduleAction(
+          league.id,
+          selectedEventId,
+          { divisionId }
+        );
+        if (!result.ok) {
+          const lockConflicts =
+            "teeLockConflicts" in result ? result.teeLockConflicts : undefined;
+          if (lockConflicts?.length) {
+            setTeeLockConflictPrompt({
+              scope: "week",
+              conflict: lockConflicts[0],
+            });
+            setMessage(lockConflicts[0].message);
+            return;
+          }
+          setMessage(result.message);
+          return;
+        }
+        setMessage(
+          `Generated ${result.matchupsWritten} tee time(s) for this week after lock override.`
+        );
+        refreshWeek(selectedEventId);
+        router.refresh();
+        return;
+      }
+      const result = await generateSeasonScheduleAction(league.id, {
+        regenerateFutureOnly: true,
+        divisionId,
+      });
+      if (!result.ok) {
+        const lockConflicts =
+          "teeLockConflicts" in result ? result.teeLockConflicts : undefined;
+        if (lockConflicts?.length) {
+          setTeeLockConflictPrompt({
+            scope: "season",
+            conflict: lockConflicts[0],
+          });
+          setMessage(lockConflicts[0].message);
+          return;
+        }
+        setMessage(result.message);
+        return;
+      }
+      setMessage(
+        `Season schedule successfully generated after lock override.\n${result.weeksWritten} weeks scheduled.\n${result.matchupsWritten} matchups created.`
+      );
       refreshWeek(selectedEventId);
       refreshSeason();
       setMode("season");
@@ -1826,7 +1964,7 @@ export function LeagueSchedulePanel({
                   <tr>
                     <th className="border border-border px-2 py-1">Week</th>
                     <th className="border border-border px-2 py-1">Date</th>
-                    {season.tee_times.map((t) => (
+                    {seasonGridTeeTimes.map((t) => (
                       <th key={t} className="border border-border px-2 py-1">
                         {formatClock(t)}
                       </th>
@@ -1835,7 +1973,16 @@ export function LeagueSchedulePanel({
                 </thead>
                 <tbody>
                   {season.weeks.map((w) => {
-                    const byTee = new Map(w.cells.map((c) => [c.tee_time, c]));
+                    const scopedCells = selectedDivisionId
+                      ? w.cells.filter(
+                          (c) =>
+                            !c.division_id ||
+                            c.division_id === selectedDivisionId
+                        )
+                      : w.cells;
+                    const byTee = new Map(
+                      scopedCells.map((c) => [c.tee_time, c])
+                    );
                     return (
                       <tr key={w.event_id}>
                         <td className="border border-border px-2 py-1 font-medium">
@@ -1855,7 +2002,7 @@ export function LeagueSchedulePanel({
                             {formatDisplayDate(w.event_date)}
                           </button>
                         </td>
-                        {season.tee_times.map((t) => {
+                        {seasonGridTeeTimes.map((t) => {
                           const cell = byTee.get(t);
                           return (
                             <td
@@ -2351,6 +2498,80 @@ export function LeagueSchedulePanel({
           events.find((e) => e.id === selectedEventId)?.week_number ?? 1
         }
       />
+
+      {teeLockConflictPrompt ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-lg rounded-2xl border border-border bg-card p-5 shadow-lg">
+            <h3 className="text-base font-bold text-foreground">
+              Tee time lock conflict
+            </h3>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {teeLockConflictPrompt.conflict.message}
+            </p>
+            <dl className="mt-3 grid gap-1 text-sm text-foreground">
+              {teeLockConflictPrompt.conflict.weekNumber ? (
+                <div>
+                  <span className="font-semibold">Week:</span>{" "}
+                  {teeLockConflictPrompt.conflict.weekNumber}
+                  {teeLockConflictPrompt.conflict.weekDate
+                    ? ` (${teeLockConflictPrompt.conflict.weekDate})`
+                    : ""}
+                </div>
+              ) : null}
+              {teeLockConflictPrompt.conflict.divisionName ? (
+                <div>
+                  <span className="font-semibold">Division:</span>{" "}
+                  {teeLockConflictPrompt.conflict.divisionName}
+                </div>
+              ) : null}
+              {(teeLockConflictPrompt.conflict.parties ?? []).map((p) => (
+                <div key={p.lockId}>
+                  <span className="font-semibold">
+                    {p.partnershipName}
+                    {p.teamNumber != null ? ` (Team ${p.teamNumber})` : ""}:
+                  </span>{" "}
+                  locked to {p.positionLabel}
+                </div>
+              ))}
+            </dl>
+            <p className="mt-3 text-xs text-muted-foreground">
+              A one-week override does not remove the recurring lock for other
+              weeks. Opponent rotation stays unchanged.
+            </p>
+            <div className="mt-4 flex flex-col gap-2">
+              {(teeLockConflictPrompt.conflict.parties ?? []).map((p, idx) => (
+                <button
+                  key={`override-${p.lockId}`}
+                  type="button"
+                  disabled={pending}
+                  className="h-10 rounded-xl bg-fairway px-4 text-sm font-semibold text-white disabled:opacity-50"
+                  onClick={() =>
+                    resolveTeeLockConflict(
+                      idx === 0 ? "override_a" : "override_b"
+                    )
+                  }
+                >
+                  Override {p.partnershipName} lock for this week only
+                </button>
+              ))}
+              <button
+                type="button"
+                className="h-10 rounded-xl border border-border px-4 text-sm font-semibold hover:bg-muted"
+                onClick={() => resolveTeeLockConflict("edit")}
+              >
+                Edit an existing recurring lock
+              </button>
+              <button
+                type="button"
+                className="h-10 rounded-xl border border-border px-4 text-sm font-semibold hover:bg-muted"
+                onClick={() => resolveTeeLockConflict("cancel")}
+              >
+                Cancel generation
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {lockMovePrompt ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">

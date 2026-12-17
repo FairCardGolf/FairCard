@@ -550,7 +550,11 @@ export async function generateAndSaveSeasonSchedule(
   }
 ): Promise<
   | { ok: true; weeksWritten: number; matchupsWritten: number }
-  | { ok: false; message: string }
+  | {
+      ok: false;
+      message: string;
+      teeLockConflicts?: import("@/lib/schedule/tee-time-locks").TeeLockConflict[];
+    }
 > {
   const clubhouse = await requireClubhouse(session);
   const league = await getLeagueForManager(session, leagueId);
@@ -653,6 +657,17 @@ export async function generateAndSaveSeasonSchedule(
       .map((t) => [t.partnership_id, t.league_team_id!] as const)
   );
   const currentWeekNumber = events[0]?.week_number ?? 1;
+  let divisionName: string | null = null;
+  if (divisionId) {
+    try {
+      const { listLeagueDivisions } = await import("@/lib/leagues/divisions");
+      const divisions = await listLeagueDivisions(session, leagueId);
+      divisionName =
+        divisions.find((d) => d.id === divisionId)?.name ?? null;
+    } catch {
+      divisionName = null;
+    }
+  }
 
   const interval = league.tee_interval_minutes ?? 7;
   const firstTee =
@@ -677,17 +692,22 @@ export async function generateAndSaveSeasonSchedule(
         partnershipToTeamId,
         weekNumber: event.week_number,
         currentWeekNumber,
+        weekDate: event.event_date ?? null,
+        divisionId,
+        divisionName,
       });
       const hard = locked.conflicts.filter(
         (c) =>
           c.code === "same_position" ||
+          c.code === "incompatible_locks" ||
           c.code === "too_many_locks" ||
           c.code === "position_out_of_range"
       );
       if (hard.length > 0) {
         return {
           ok: false,
-          message: `Week ${event.week_number}: ${hard[0].message}`,
+          message: hard[0].message,
+          teeLockConflicts: hard,
         };
       }
       weekMatchups = locked.matchups;
@@ -852,6 +872,7 @@ export async function buildFullSeasonView(
         matchup_id: String(m.id),
         tee_time: String(m.tee_time ?? ""),
         label: String(m.label ?? ""),
+        division_id: m.division_id ? String(m.division_id) : null,
       }));
       return {
         event_id: event.id,

@@ -1,6 +1,6 @@
 # League Scheduling, Tee Time Locks, Scoring & Payout — Final Predeployment Approval Package
 
-**Status:** Staging Hub-module verification **PASS (43/43)**. Actual Manager Hub browser login + Full Season grid + authenticated PDF download verified on isolated staging.  
+**Status:** Staging verification **PASS** after multi-division regeneration fix and tee-lock conflict resolution UX.  
 **Production deployment is NOT authorized.** Do not merge, deploy, or apply production migrations until you explicitly approve.
 
 **Evidence classes (do not conflate):**
@@ -12,7 +12,7 @@
 | **C. Unit / engine tests** | Pure library tests (`npm test`) |
 | **D. UI fixtures** | `/ui-fixtures/*` with `UI_FIXTURES=1` — layout only, **not** staging competition data |
 
-This package does **not** claim production readiness: production backup / PITR status could not be verified from this environment.
+This package does **not** claim production readiness: production backup / PITR status could not be confirmed from this environment (manual dashboard steps below).
 
 ---
 
@@ -21,160 +21,156 @@ This package does **not** claim production readiness: production backup / PITR s
 | Item | Value |
 |------|-------|
 | Branch | `cursor/scheduling-scoring-payout-02a8` |
-| Final verification package | `e16e9da54dce420460bd98a4f4700521357ef940` |
-| Branch HEAD | `bf08d49d2fb66590345d56196bacc28dca040ea5` |
+| Final verification package | See Branch HEAD after this document’s commit (`git rev-parse HEAD`) |
 | Production `main` | `07e93891190c4f166246036081e9e222da43db12` |
-| Usability feature preserved | `4a393615873e5f7172f05834c8508fc0f5a0bd43` |
 
 ---
 
-## 2. Staging Hub-module verification (Class A) — 43 / 43 PASS
+## 2. Multi-division regeneration — root cause and correction
+
+### Root cause
+
+`faircard_apply_week_schedule_revision` correctly replaced only the scoped division’s matchups, but then called `faircard_sync_pairings_from_matchups` **without** division scope. Sync rebuilt **all** pairings for the league week and reused parked pairing rows by `group_number` order. When East already held pairings and West (or a second East regenerate) introduced new `pairing_id = null` matchups, sync could claim an East pairing still linked to another matchup, violating `league_event_matchups_pairing_uidx` (one matchup per pairing). That forced the earlier workaround of manually detaching pairings — **not** acceptable manager workflow.
+
+A secondary undivided-regen failure: moving golfers between tee groups mid-sync collided on `league_pairing_players_event_player_uidx` before orphan cleanup.
+
+### Correction (migration `20261231_division_scoped_pairing_sync_and_lock_skips.sql`)
+
+- Pass `v_scope_division` into pairing sync.
+- When scoped: only park / reuse / update / orphan-delete pairings for that division; never steal pairings claimed by out-of-scope matchups.
+- Before attaching a golfer to a pairing, delete other in-scope `league_pairing_players` rows for the same golfer/guest on the event (prevents mid-loop unique collisions).
+- Keep a **single** 5-arg sync signature (defaults) to avoid PostgREST/Postgres overload ambiguity when `p_fail_point` is null.
+- Add `skipped_weeks integer[]` on `league_tee_time_locks` for one-week overrides without removing the recurring lock.
+
+Preserved: protected/started/scored/finalized week gates, published confirm + republication, permanent golfer/partnership/team IDs, schedule revision checks, transaction-scoped advisory locks, atomic season apply (no sequential non-atomic client mutations).
+
+### Verification
+
+| Evidence | Result |
+|----------|--------|
+| Class A: East generate → West generate (no detach) | PASS |
+| Class A: East regenerate ×3; West unchanged; no duplicate `pairing_id` | PASS |
+| Class B: Manager Hub East regenerate twice + refresh; West unchanged | PASS (`hub-multidiv-east-regen.png`, `hub-multidiv-west-unchanged.png`) |
+| Full Season grid filtered by selected division | Fixed so shared clock times no longer overwrite the other division’s cells |
+
+---
+
+## 3. Conflicting recurring tee time locks
+
+Legitimate constraint: Team A locked first + Team B locked last cannot both be honored when they play each other that week.
+
+### Behavior
+
+- Engine emits structured `incompatible_locks` with week number, date, division name, both partnerships, and both position labels.
+- Manager Hub modal offers: override A this week only, override B this week only, edit recurring lock, cancel generation.
+- Override writes `skipped_weeks` on the lock — recurring preference unchanged for other weeks; opponents still rotate.
+
+### Verification
+
+| Evidence | Result |
+|----------|--------|
+| Class A: structured conflict + one-week skips → full season completes | PASS (46/46 matrix) |
+| Class B: conflict modal + overrides → generation completes | PASS (`hub-tee-lock-conflict-dialog.png`, `hub-tee-lock-conflict-resolved.png`) |
+
+---
+
+## 4. Staging Hub-module matrix (Class A)
 
 Artifact: `/opt/cursor/artifacts/predeploy-verification/predeploy-results.json`  
 DB: `faircard_staging_preprod` only. Disposable `[PREDEPLOY]*` leagues. **No production FCG Test writes.**
 
-### 2.1 Full season scheduling (6 teams × 16 weeks)
+**Latest run: 46 passed, 0 failed** (includes multi-div regen ×3 and tee-lock conflict override path).
 
-| Check | Result |
-|-------|--------|
-| Create league 16 weeks | PASS |
-| Preview 16 weeks / 48 matchups | PASS |
-| Save Auto Generate Entire Season | PASS `weeksWritten=16` `matchupsWritten=48` |
-| DB: every week has 3 matchups; total 48 | PASS (`season-matchup-counts.txt`) |
-| Pairings synchronized | PASS `pairings=48` `players=192` |
-| Reload all 16 weeks still visible | PASS |
-| Regenerate (participant unique constraint fix) | PASS still 48 matchups |
-
-### 2.2 Multi-division isolation
-
-| Check | Result |
-|-------|--------|
-| Generate East only | PASS 16 matchups |
-| West untouched after East | PASS 0 |
-| Generate West | PASS 16 |
-| East unchanged after West | PASS still 16 |
-
-Requires migrations **20261229** + **20261230**. Second-division generate currently needs pairings detached first so sync does not assign one `pairing_id` to two matchups (documented limitation).
-
-### 2.3 Tee time locks
-
-| Check | Result |
-|-------|--------|
-| Lock first tee entire season | PASS |
-| First every week; opponents rotate | PASS (5 distinct opponents) |
-| Lock last + generate | When first+last play each other in Week 1, engine **rejects with clear message** (expected) |
-| Start time → 18:30; ordinal first lock retained | PASS |
-| Substitute keeps lock | PASS |
-| One-week override | PASS |
-| Conflicting same-position locks | PASS clear message |
-
-### 2.4 Scoring & payouts ($4000 / 10 weeks)
-
-| Check | Result |
-|-------|--------|
-| Confirm pot → weekly **$400** | PASS |
-| Multi-division schedule + substitute | PASS |
-| Start Week freezes `payout_playing_handicap` | PASS (needs **20261230** RPC) |
-| Sub handicap snapshot (actual golfer) | PASS |
-| Scorecards + finalize | PASS |
-| Individual flights (decimal nets) | PASS |
-| Team combined-net payouts | PASS |
-| Team prize → original partnership; sub $0 | PASS |
-| Weekly budget remains $400 | PASS |
-| Retained / remaining ledger | PASS |
-| Duplicate finalize does not double-award | PASS |
-
-### 2.5 Weekly combined results PDF (staging records)
-
-| Check | Result |
-|-------|--------|
-| PDF from staging payout rows | PASS `week-1-staging-results.pdf` |
-| Fund reconciles to DB | PASS |
-| Decimal HCP / nets + partnership attribution | PASS |
-| Unauthenticated download | **401 Unauthorized** |
-
-Visual inspection: header, flights, team attribution, fund summary, footer Powered by FairCard Golf. US Letter 612×792.
+Prior scoring/payout/PDF rules unchanged and still covered (prize attribution to original partnership, sub excluded from team prize, $400 weekly budget, duplicate finalize safe, authenticated PDF fund reconcile).
 
 ---
 
-## 3. Actual Manager Hub browser (Class B)
+## 5. Actual Manager Hub browser (Class B)
 
 | Screenshot | Content |
 |------------|---------|
-| `hub-season-schedule.png` | Schedule tab; Weeks 1–16; Auto Generate / Tee Time Locks |
-| `hub-full-season-grid.png` | Full Season Schedule **16 weeks × 3 slots** |
-| `hub-tee-locks.png` | Tee Time Locks dialog |
-| `hub-points.png` | Points East/West |
-| `hub-payouts.png` | Payouts reporting page |
-| `hub-weekly-results-downloaded.pdf` | Authenticated PDF download **HTTP 200** |
-
-Class A covers the same `generateAndSaveSeasonSchedule` stack as the Auto Generate button. Browser confirmed the Full Season grid for a Class A–generated 16-week league and live PDF download.
+| `hub-multidiv-east-regen.png` | East after Hub season regenerate |
+| `hub-multidiv-west-unchanged.png` | West unchanged after East regenerations |
+| `hub-tee-lock-conflict-dialog.png` | In-app conflict modal (week, partnerships, positions) |
+| `hub-tee-lock-conflict-resolved.png` | Season grid after one-week overrides |
+| `hub-tee-locks-state.png` | Recurring locks panel |
+| Prior: `hub-full-season-grid.png`, `hub-points.png`, `hub-payouts.png`, `hub-weekly-results-downloaded.pdf` | Earlier staging browser evidence |
 
 ---
 
-## 4. Regression tests
+## 6. Regression tests
 
 | Suite | Result |
 |-------|--------|
-| `npm test` | **268 / 268** |
+| `npm test` | **270 / 270** |
 | `npx tsc --noEmit` | Clean |
 | `npm run build` | Success |
 | Staging security smoke | **11 / 11** |
-| Hub predeploy verification | **43 / 43** |
+| Hub predeploy verification | **46 / 46** |
+| Browser multi-div regen | PASS |
+| Browser tee-lock conflict resolution | PASS |
 
 ---
 
-## 5. Migration preflight (apply order)
+## 7. Migration sequence (execution order)
 
-1. `20261226_fix_apply_week_participant_replace_order.sql` — participant delete-before-upsert; division-scoped slot offset  
-2. `20261227_league_tee_time_locks.sql` — `league_tee_time_locks`  
-3. `20261228_payout_decimal_handicap_and_eos.sql` — decimal HCP columns, EOS distributions, pot config; **one-time copy** `playing_handicap` → `match_play_playing_handicap` (not historical recalculation / Player ID change)  
-4. `20261229_matchup_slot_unique_per_division.sql` — slot unique per division  
-5. `20261230_start_week_decimal_hcp_and_pairing_div_unique.sql` — pairing group unique per division; Start Week RPC writes payout decimals  
+1. `20261226_fix_apply_week_participant_replace_order.sql`
+2. `20261227_league_tee_time_locks.sql`
+3. `20261228_payout_decimal_handicap_and_eos.sql` — one-time copy `playing_handicap` → `match_play_playing_handicap` only (not historical recalculation / Player ID change)
+4. `20261229_matchup_slot_unique_per_division.sql`
+5. `20261230_start_week_decimal_hcp_and_pairing_div_unique.sql`
+6. **`20261231_division_scoped_pairing_sync_and_lock_skips.sql`** — division-scoped pairing sync + `skipped_weeks`
 
-After apply: reload PostgREST schema. New tables: revoke public; service_role grants.
+After apply: `NOTIFY pgrst, 'reload schema';` (included in 20261231).
 
-**Compatibility:** Additive vs current production app until new code ships. Ship app with 20261226 together; ship 20261229/30 with multi-div + decimal freeze. Existing IDs and historical scorecards unchanged.
+**Compatibility:** Additive vs currently deployed production app until new code ships. Existing golfer IDs, team IDs, and historical scorecards unchanged. No automatic historical recalculation or handicap backfill. RLS: new/changed RPCs remain `SECURITY DEFINER` with `service_role` execute; table grants unchanged except additive `skipped_weeks` column.
 
----
+**App rollback:** Redeploy previous production SHA; additive DB objects can remain.
 
-## 6. Production backup / PITR
-
-**Not verified in this environment.** No production backup console access from this agent.
-
-Before approving production migrations, confirm recent backup and/or PITR window, restore procedure, and owner. Until then, **do not claim production readiness.**
+**DB recovery / forward-fix:** Prefer leave additive objects. If a bad migration must be undone, restore via confirmed backup/PITR to a clone, validate, then cut over — or leave objects and ship a forward-fix migration after staging re-verification.
 
 ---
 
-## 7. Deployment sequence (only after explicit approval)
+## 8. Production backup / PITR
 
-1. Confirm backup / PITR.  
+**Not fully verified from this agent environment.**
+
+| Item | Status |
+|------|--------|
+| Project `sbvhjfjrthnopnlagrkf` (FairCard Golf Project) | `ACTIVE_HEALTHY` (read-only MCP) |
+| Managed backup timestamp / retention | **Unknown here** — Supabase MCP has no Backups API |
+| PITR enabled / recovery window | **Unknown here** — do not assume Pro includes PITR on |
+
+Manual steps for you (dashboard): see `/opt/cursor/artifacts/predeploy-verification/backup-pitr-assessment.md`
+
+1. https://supabase.com/dashboard/project/sbvhjfjrthnopnlagrkf  
+2. Confirm plan / PITR add-on.  
+3. Database → Backups: last successful backup, retention, PITR window.  
+4. Confirm restore ownership and a staging clone target.
+
+Until backup/PITR is confirmed by you, **do not claim production readiness.**
+
+---
+
+## 9. Deployment procedure (only after your explicit approval)
+
+1. You confirm backup / PITR.  
 2. Deploy approved app SHA.  
-3. Apply 20261226 → 20261230.  
-4. Reload PostgREST schema.  
-5. Smoke: 6×16 generate; tee lock; Start Week decimals; sub team prize attribution; authenticated PDF; unauth 401.
+3. Apply migrations **20261226 → 20261231** in order.  
+4. Reload PostgREST schema (migration notifies; verify).  
+5. Smoke: multi-div regenerate without detach; first+last conflict modal + one-week override; Start Week decimals; sub team prize attribution; authenticated PDF; unauth 401.
 
 ---
 
-## 8. Rollback
+## 10. Remaining blockers / limitations
 
-- **App:** Redeploy previous production SHA.  
-- **DB:** Prefer leave additive objects; restore from backup/PITR if needed.  
-- **Forward-fix:** Fix on staging; re-run `hub-staging-predeploy-verification.ts` + Hub browser smoke.
-
----
-
-## 9. Remaining limitations
-
-1. Production backup/PITR not confirmed here.  
-2. Multi-div second generate may need pairings detached first.  
-3. First+last locks conflict on weeks those teams play each other (clear error).  
-4. Browser Auto Generate click for a fresh 16-week league not re-driven this session (Class A + Full Season grid cover persistence).  
-5. No production FCG Test changes; no historical handicap backfill; no Player ID / DNS / Owner Portal changes.
+1. **Production backup/PITR not confirmed by you yet** — blocks production readiness claim.  
+2. No production FCG Test changes; no historical handicap backfill; no Player ID / DNS / `ADMIN_DATA_MODE` / Owner Portal permission changes in this work.  
+3. Full Season grid previously mixed divisions when tee clocks matched — fixed to filter by selected division; re-check visually after deploy.
 
 ---
 
-## 10. FairCard money boundary
+## 11. FairCard money boundary
 
 FairCard calculates and reports allocations only. The clubhouse holds and distributes money. Remaining fund = calculated unallocated, not a bank balance.
 

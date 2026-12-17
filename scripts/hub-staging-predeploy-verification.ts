@@ -501,23 +501,7 @@ async function section1MultiDivision(session: ManagerSession) {
     );
   }
 
-  // Detach pairings before generating the second division so sync does not try
-  // to attach two matchups to one pairing_id (unique).
-  await sql(
-    `delete from league_pairing_players
-     where league_event_id in (select id from league_events where league_id=$1)`,
-    [league.id]
-  );
-  await sql(
-    `delete from league_pairings
-     where league_event_id in (select id from league_events where league_id=$1)`,
-    [league.id]
-  );
-  await sql(
-    `update league_event_matchups set pairing_id = null where league_id=$1`,
-    [league.id]
-  );
-
+  // No manual pairing detach — division-scoped sync must handle this.
   const westSave = await generateAndSaveSeasonSchedule(session, league.id, {
     divisionId: west.id,
   });
@@ -547,6 +531,59 @@ async function section1MultiDivision(session: ManagerSession) {
     fail(
       "s1_div_east_unchanged_after_west",
       `east was ${eastSave.matchupsWritten} now ${eastCount}`
+    );
+  }
+
+  // Regenerate East repeatedly without touching West pairings/matchups.
+  const westExpected = westSave.ok ? westSave.matchupsWritten : -1;
+  let eastRegenOk = westSave.ok;
+  if (eastRegenOk) {
+    for (let i = 1; i <= 3; i += 1) {
+      const eastRegen = await generateAndSaveSeasonSchedule(session, league.id, {
+        divisionId: east.id,
+      });
+      if (!eastRegen.ok) {
+        fail(`s1_div_east_regen_${i}`, eastRegen.message);
+        eastRegenOk = false;
+        break;
+      }
+      const westDuring = await sql<{ c: number }>(
+        `select count(*)::int as c
+         from league_event_matchups m
+         join league_events e on e.id = m.league_event_id
+         where e.league_id = $1 and m.division_id = $2`,
+        [league.id, west.id]
+      );
+      if (Number(westDuring[0]?.c) !== westExpected) {
+        fail(
+          `s1_div_east_regen_${i}_west_stable`,
+          `west matchups changed to ${westDuring[0]?.c}`
+        );
+        eastRegenOk = false;
+        break;
+      }
+      const pairingCheck = await sql<{ bad: number }>(
+        `select count(*)::int as bad from (
+           select pairing_id from league_event_matchups
+           where league_id = $1 and pairing_id is not null
+           group by pairing_id having count(*) > 1
+         ) x`,
+        [league.id]
+      );
+      if (Number(pairingCheck[0]?.bad) > 0) {
+        fail(
+          `s1_div_east_regen_${i}_pairing_unique`,
+          "duplicate pairing_id links"
+        );
+        eastRegenOk = false;
+        break;
+      }
+    }
+  }
+  if (eastRegenOk) {
+    pass(
+      "s1_div_east_regen_x3",
+      "east regenerated 3x; west unchanged; pairings unique"
     );
   }
 
@@ -583,23 +620,6 @@ async function section2TeeLocks(
   }
   pass("s2_lock_first", `team ${first.team_number}`);
 
-  // Clear draft pairings so regenerate can rebuild player rows without
-  // (league_event_id, player_id) collisions from prior participant UUIDs.
-  await sql(
-    `delete from league_pairing_players
-     where league_event_id in (select id from league_events where league_id = $1)`,
-    [season.leagueId]
-  );
-  await sql(
-    `delete from league_pairings
-     where league_event_id in (select id from league_events where league_id = $1)`,
-    [season.leagueId]
-  );
-  await sql(
-    `update league_event_matchups set pairing_id = null
-     where league_id = $1`,
-    [season.leagueId]
-  );
   const regen = await generateAndSaveSeasonSchedule(session, season.leagueId, {
     confirmAffectsScoredWeeks: true,
   });
@@ -657,60 +677,107 @@ async function section2TeeLocks(
   } else {
     pass("s2_lock_last", `team ${last.team_number}`);
   }
-  const lastLockId = lockLast.ok ? lockLast.lock.id : null;
-  await sql(
-    `delete from league_pairing_players
-     where league_event_id in (select id from league_events where league_id = $1)`,
-    [season.leagueId]
-  );
-  await sql(
-    `delete from league_pairings
-     where league_event_id in (select id from league_events where league_id = $1)`,
-    [season.leagueId]
-  );
-  await sql(
-    `update league_event_matchups set pairing_id = null where league_id = $1`,
-    [season.leagueId]
-  );
   const regen2 = await generateAndSaveSeasonSchedule(session, season.leagueId, {
     confirmAffectsScoredWeeks: true,
   });
   if (!regen2.ok) {
-    // When first+last locked teams are scheduled against each other, they cannot
-    // occupy two different tee slots in the same week — engine reports clearly.
-    if (/Could not place locked team|same.?position|breaking another lock/i.test(regen2.message)) {
+    const conflicts =
+      "teeLockConflicts" in regen2 ? regen2.teeLockConflicts ?? [] : [];
+    const incompatible = conflicts.find((c) => c.code === "incompatible_locks");
+    if (
+      incompatible?.parties?.length === 2 &&
+      incompatible.weekNumber &&
+      /scheduled against each other|incompatible|both locks cannot/i.test(
+        incompatible.message
+      )
+    ) {
       pass(
-        "s2_both_locks_generate",
+        "s2_both_locks_conflict_detail",
+        `week ${incompatible.weekNumber}; parties=${incompatible.parties
+          .map((p) => `${p.partnershipName}:${p.positionLabel}`)
+          .join(" vs ")}`
+      );
+      // Resolve by one-week skip of the last-lock team; recurring lock remains.
+      const { skipTeeTimeLockForWeek } = await import(
+        "../src/lib/schedule/tee-time-locks"
+      );
+      const overrideParty =
+        incompatible.parties.find((p) => p.leagueTeamId === last.league_team_id) ??
+        incompatible.parties[1];
+      const skipped = await skipTeeTimeLockForWeek({
+        session,
+        leagueId: season.leagueId,
+        lockId: overrideParty.lockId,
+        weekNumber: incompatible.weekNumber,
+      });
+      if (!skipped.ok) {
+        fail("s2_conflict_one_week_override", skipped.message);
+      } else {
+        pass(
+          "s2_conflict_one_week_override",
+          `skipped week ${incompatible.weekNumber} for ${overrideParty.partnershipName}`
+        );
+        const regen3 = await generateAndSaveSeasonSchedule(
+          session,
+          season.leagueId,
+          { confirmAffectsScoredWeeks: true }
+        );
+        if (!regen3.ok) {
+          // May hit another conflict week — keep overriding last lock weeks.
+          let attempt = regen3;
+          let loops = 0;
+          while (
+            !attempt.ok &&
+            "teeLockConflicts" in attempt &&
+            attempt.teeLockConflicts?.[0]?.code === "incompatible_locks" &&
+            loops < 8
+          ) {
+            const c = attempt.teeLockConflicts[0];
+            const party =
+              c.parties?.find((p) => p.leagueTeamId === last.league_team_id) ??
+              c.parties?.[1];
+            if (!party || !c.weekNumber) break;
+            await skipTeeTimeLockForWeek({
+              session,
+              leagueId: season.leagueId,
+              lockId: party.lockId,
+              weekNumber: c.weekNumber,
+            });
+            attempt = await generateAndSaveSeasonSchedule(
+              session,
+              season.leagueId,
+              { confirmAffectsScoredWeeks: true }
+            );
+            loops += 1;
+          }
+          if (!attempt.ok) {
+            fail("s2_both_locks_generate", attempt.message);
+          } else {
+            pass(
+              "s2_both_locks_generate",
+              `completed after ${loops + 1} one-week override(s); matchups=${attempt.matchupsWritten}`
+            );
+          }
+        } else {
+          pass(
+            "s2_both_locks_generate",
+            `completed after one-week override; matchups=${regen3.matchupsWritten}`
+          );
+        }
+      }
+    } else if (
+      /Could not place locked team|same.?position|breaking another lock|scheduled against each other/i.test(
+        regen2.message
+      )
+    ) {
+      pass(
+        "s2_both_locks_conflict_detail",
         `engine rejected impossible dual-lock week: ${regen2.message}`
       );
-      // Remove last lock so remaining checks use first-only (ordinal) locking.
-      if (lastLockId) {
-        const { deleteTeeTimeLock } = await import(
-          "../src/lib/schedule/tee-time-locks"
-        );
-        await deleteTeeTimeLock({
-          session,
-          leagueId: season.leagueId,
-          lockId: lastLockId,
-        });
-      }
-      await sql(
-        `delete from league_pairing_players
-         where league_event_id in (select id from league_events where league_id=$1)`,
-        [season.leagueId]
+      fail(
+        "s2_both_locks_generate",
+        "expected structured incompatible_locks with one-week override path"
       );
-      await sql(
-        `delete from league_pairings
-         where league_event_id in (select id from league_events where league_id=$1)`,
-        [season.leagueId]
-      );
-      await sql(
-        `update league_event_matchups set pairing_id = null where league_id=$1`,
-        [season.leagueId]
-      );
-      await generateAndSaveSeasonSchedule(session, season.leagueId, {
-        confirmAffectsScoredWeeks: true,
-      });
     } else {
       fail("s2_both_locks_generate", regen2.message);
     }
@@ -765,23 +832,38 @@ async function section2TeeLocks(
       `update league_events set start_time = '18:30', first_tee_time = '18:30' where id = $1`,
       [event1.id]
     );
-    await sql(
-      `delete from league_pairing_players
-       where league_event_id in (select id from league_events where league_id=$1)`,
-      [season.leagueId]
-    );
-    await sql(
-      `delete from league_pairings
-       where league_event_id in (select id from league_events where league_id=$1)`,
-      [season.leagueId]
-    );
-    await sql(
-      `update league_event_matchups set pairing_id = null where league_id=$1`,
-      [season.leagueId]
-    );
-    const afterTime = await generateAndSaveSeasonSchedule(session, season.leagueId, {
+    let afterTime = await generateAndSaveSeasonSchedule(session, season.leagueId, {
       confirmAffectsScoredWeeks: true,
     });
+    // Resolve any remaining first-vs-last conflict weeks with one-week skips.
+    {
+      const { skipTeeTimeLockForWeek } = await import(
+        "../src/lib/schedule/tee-time-locks"
+      );
+      let loops = 0;
+      while (
+        !afterTime.ok &&
+        "teeLockConflicts" in afterTime &&
+        afterTime.teeLockConflicts?.[0]?.code === "incompatible_locks" &&
+        loops < 8
+      ) {
+        const c = afterTime.teeLockConflicts[0];
+        const party =
+          c.parties?.find((p) => p.leagueTeamId === last.league_team_id) ??
+          c.parties?.[1];
+        if (!party || !c.weekNumber) break;
+        await skipTeeTimeLockForWeek({
+          session,
+          leagueId: season.leagueId,
+          lockId: party.lockId,
+          weekNumber: c.weekNumber,
+        });
+        afterTime = await generateAndSaveSeasonSchedule(session, season.leagueId, {
+          confirmAffectsScoredWeeks: true,
+        });
+        loops += 1;
+      }
+    }
     if (!afterTime.ok) {
       fail("s2_start_time_change_keeps_position", afterTime.message);
     } else {
@@ -999,20 +1081,6 @@ async function section3ScoringPayouts(session: ManagerSession) {
   await generateAndSaveSeasonSchedule(session, league.id, {
     divisionId: east.id,
   });
-  await sql(
-    `delete from league_pairing_players
-     where league_event_id in (select id from league_events where league_id=$1)`,
-    [league.id]
-  );
-  await sql(
-    `delete from league_pairings
-     where league_event_id in (select id from league_events where league_id=$1)`,
-    [league.id]
-  );
-  await sql(
-    `update league_event_matchups set pairing_id = null where league_id=$1`,
-    [league.id]
-  );
   const westSched = await generateAndSaveSeasonSchedule(session, league.id, {
     divisionId: west.id,
   });

@@ -24,20 +24,38 @@ export type TeeTimeLock = {
   apply_scope: TeeLockApplyScope;
   week_number: number | null;
   active: boolean;
+  /** Weeks where this recurring lock is ignored without removing it. */
+  skipped_weeks: number[];
   team_number?: number;
   partnership_name?: string;
+};
+
+export type TeeLockConflictParty = {
+  lockId: string;
+  leagueTeamId: string;
+  partnershipId: string;
+  partnershipName: string;
+  teamNumber: number | null;
+  positionCode: TeeLockPositionCode;
+  positionLabel: string;
 };
 
 export type TeeLockConflict = {
   code:
     | "too_many_locks"
     | "same_position"
+    | "incompatible_locks"
     | "position_out_of_range"
     | "wrong_division"
     | "duplicate_golfer"
     | "protected_week"
     | "bye_conflict";
   message: string;
+  weekNumber?: number;
+  weekDate?: string | null;
+  divisionId?: string | null;
+  divisionName?: string | null;
+  parties?: TeeLockConflictParty[];
 };
 
 function requireSupabase() {
@@ -45,6 +63,13 @@ function requireSupabase() {
   const supabase = getSupabaseAdmin();
   if (!supabase) throw new Error("Database unavailable.");
   return supabase;
+}
+
+function normalizeSkippedWeeks(raw: unknown): number[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((n: unknown) => Number(n))
+    .filter((n): n is number => Number.isFinite(n) && n >= 1);
 }
 
 export function resolveLockSlotIndex(
@@ -76,6 +101,7 @@ export function lockAppliesToWeek(
   options?: { currentWeekNumber?: number }
 ): boolean {
   if (!lock.active) return false;
+  if ((lock.skipped_weeks ?? []).includes(weekNumber)) return false;
   if (lock.apply_scope === "entire_season") return true;
   if (lock.apply_scope === "selected_week") {
     return lock.week_number === weekNumber;
@@ -150,12 +176,85 @@ export function detectTeeLockConflicts(options: {
  * locked tee slots. Opponent rotation from the engine is preserved; only
  * tee-slot assignment changes. Does not lock the opponent.
  */
+function partyFromLock(lock: TeeTimeLock): TeeLockConflictParty {
+  return {
+    lockId: lock.id,
+    leagueTeamId: lock.league_team_id,
+    partnershipId: lock.partnership_id,
+    partnershipName: lock.partnership_name ?? `Team ${lock.team_number ?? "?"}`,
+    teamNumber: lock.team_number ?? null,
+    positionCode: lock.position_code,
+    positionLabel: formatLockPosition(lock),
+  };
+}
+
+/**
+ * Detect when two locked partnerships play each other but require different
+ * tee positions (e.g. first vs last). Both locks cannot be honored that week.
+ */
+export function detectIncompatibleLockMatchups(options: {
+  matchups: GeneratedMatchup[];
+  locks: TeeTimeLock[];
+  partnershipToTeamId: Map<string, string>;
+  weekNumber: number;
+  currentWeekNumber?: number;
+  weekDate?: string | null;
+  divisionId?: string | null;
+  divisionName?: string | null;
+}): TeeLockConflict[] {
+  const active = options.locks.filter((l) =>
+    lockAppliesToWeek(l, options.weekNumber, {
+      currentWeekNumber: options.currentWeekNumber,
+    })
+  );
+  const byTeam = new Map(active.map((l) => [l.league_team_id, l]));
+  const out: TeeLockConflict[] = [];
+
+  for (const m of options.matchups) {
+    if (m.isBye || !m.partnershipBId) continue;
+    const teamA = options.partnershipToTeamId.get(m.partnershipAId);
+    const teamB = options.partnershipToTeamId.get(m.partnershipBId);
+    if (!teamA || !teamB) continue;
+    const lockA = byTeam.get(teamA);
+    const lockB = byTeam.get(teamB);
+    if (!lockA || !lockB) continue;
+    const slotA = resolveLockSlotIndex(lockA, options.matchups.length);
+    const slotB = resolveLockSlotIndex(lockB, options.matchups.length);
+    if (slotA == null || slotB == null) continue;
+    if (slotA === slotB) continue;
+
+    const parties = [partyFromLock(lockA), partyFromLock(lockB)];
+    out.push({
+      code: "incompatible_locks",
+      weekNumber: options.weekNumber,
+      weekDate: options.weekDate ?? null,
+      divisionId: options.divisionId ?? lockA.division_id ?? lockB.division_id,
+      divisionName: options.divisionName ?? null,
+      parties,
+      message: [
+        `Week ${options.weekNumber}`,
+        options.weekDate ? `(${options.weekDate})` : null,
+        options.divisionName ? `· ${options.divisionName}` : null,
+        `— ${parties[0].partnershipName} locked to ${parties[0].positionLabel}`,
+        `and ${parties[1].partnershipName} locked to ${parties[1].positionLabel}`,
+        `are scheduled against each other. Both locks cannot be honored this week.`,
+      ]
+        .filter(Boolean)
+        .join(" "),
+    });
+  }
+  return out;
+}
+
 export function applyTeeLocksToWeekMatchups(options: {
   matchups: GeneratedMatchup[];
   locks: TeeTimeLock[];
   partnershipToTeamId: Map<string, string>;
   weekNumber: number;
   currentWeekNumber?: number;
+  weekDate?: string | null;
+  divisionId?: string | null;
+  divisionName?: string | null;
 }): { matchups: GeneratedMatchup[]; conflicts: TeeLockConflict[] } {
   const week = options.matchups.map((m) => ({ ...m }));
   const conflicts = detectTeeLockConflicts({
@@ -164,6 +263,23 @@ export function applyTeeLocksToWeekMatchups(options: {
     weekNumber: options.weekNumber,
     currentWeekNumber: options.currentWeekNumber,
   });
+
+  const incompatible = detectIncompatibleLockMatchups({
+    matchups: week,
+    locks: options.locks,
+    partnershipToTeamId: options.partnershipToTeamId,
+    weekNumber: options.weekNumber,
+    currentWeekNumber: options.currentWeekNumber,
+    weekDate: options.weekDate,
+    divisionId: options.divisionId,
+    divisionName: options.divisionName,
+  });
+  if (incompatible.length > 0) {
+    return {
+      matchups: week,
+      conflicts: [...conflicts, ...incompatible],
+    };
+  }
 
   const active = options.locks.filter((l) =>
     lockAppliesToWeek(l, options.weekNumber, {
@@ -187,6 +303,10 @@ export function applyTeeLocksToWeekMatchups(options: {
         conflicts.push({
           code: "bye_conflict",
           message: `Locked partnership (team ${lock.team_number ?? "?"}) is not scheduled this week (possible BYE).`,
+          weekNumber: options.weekNumber,
+          weekDate: options.weekDate ?? null,
+          divisionId: options.divisionId ?? lock.division_id,
+          divisionName: options.divisionName ?? null,
         });
       }
       continue;
@@ -229,6 +349,11 @@ export function applyTeeLocksToWeekMatchups(options: {
     if (!inSlot) {
       hard.push({
         code: "same_position",
+        weekNumber: options.weekNumber,
+        weekDate: options.weekDate ?? null,
+        divisionId: options.divisionId ?? lock.division_id,
+        divisionName: options.divisionName ?? null,
+        parties: [partyFromLock(lock)],
         message: `Could not place locked team ${lock.team_number ?? "?"} into tee position ${slot + 1} without breaking another lock.`,
       });
       continue;
@@ -239,8 +364,17 @@ export function applyTeeLocksToWeekMatchups(options: {
         (a === prior || b === prior) &&
         (a === lock.league_team_id || b === lock.league_team_id);
       if (!bothInMatchup) {
+        const other = active.find((l) => l.league_team_id === prior);
         hard.push({
           code: "same_position",
+          weekNumber: options.weekNumber,
+          weekDate: options.weekDate ?? null,
+          divisionId: options.divisionId ?? lock.division_id,
+          divisionName: options.divisionName ?? null,
+          parties: [
+            partyFromLock(lock),
+            ...(other ? [partyFromLock(other)] : []),
+          ],
           message: `Two locked partnerships require tee position ${slot + 1} but are not scheduled against each other.`,
         });
       }
@@ -285,6 +419,7 @@ export async function listTeeTimeLocks(
     const team =
       byTeam.get(String(row.league_team_id)) ??
       byPartnership.get(String(row.partnership_id));
+    const skipped = normalizeSkippedWeeks(row.skipped_weeks);
     return {
       id: String(row.id),
       league_id: String(row.league_id),
@@ -302,6 +437,7 @@ export async function listTeeTimeLocks(
           ? null
           : Number(row.week_number),
       active: row.active === true,
+      skipped_weeks: skipped,
       team_number: team?.team_number,
       partnership_name: team?.partnership_name,
     };
@@ -337,8 +473,20 @@ export async function upsertTeeTimeLock(options: {
     return { ok: false, message: "League team not found for this lock." };
   }
 
+  const lockId = options.id ?? randomUUID();
+  let skippedWeeks: number[] = [];
+  if (options.id) {
+    const { data: existing } = await supabase
+      .from("league_tee_time_locks")
+      .select("skipped_weeks")
+      .eq("id", options.id)
+      .eq("league_id", options.leagueId)
+      .maybeSingle();
+    skippedWeeks = normalizeSkippedWeeks(existing?.skipped_weeks);
+  }
+
   const row = {
-    id: options.id ?? randomUUID(),
+    id: lockId,
     league_id: options.leagueId,
     division_id: options.divisionId ?? team.division_id ?? null,
     league_team_id: team.league_team_id,
@@ -358,6 +506,7 @@ export async function upsertTeeTimeLock(options: {
     week_number:
       options.applyScope === "selected_week" ? options.weekNumber ?? null : null,
     active: options.active !== false,
+    skipped_weeks: skippedWeeks,
     created_by_manager_id: options.session.id,
     updated_at: new Date().toISOString(),
   };
@@ -404,6 +553,54 @@ export async function deleteTeeTimeLock(options: {
     return { ok: false, message: "Could not remove tee time lock." };
   }
   return { ok: true };
+}
+
+/**
+ * Skip a recurring lock for one week only. Does not change position or remove
+ * the lock for other weeks.
+ */
+export async function skipTeeTimeLockForWeek(options: {
+  session: ManagerSession;
+  leagueId: string;
+  lockId: string;
+  weekNumber: number;
+}): Promise<{ ok: true; lock: TeeTimeLock } | { ok: false; message: string }> {
+  const league = await getLeagueForManager(options.session, options.leagueId);
+  if (!league) return { ok: false, message: "League not found." };
+  if (!Number.isFinite(options.weekNumber) || options.weekNumber < 1) {
+    return { ok: false, message: "Week number is required." };
+  }
+  const supabase = requireSupabase();
+  const { data: row, error: loadError } = await supabase
+    .from("league_tee_time_locks")
+    .select("*")
+    .eq("id", options.lockId)
+    .eq("league_id", options.leagueId)
+    .maybeSingle();
+  if (loadError || !row) {
+    return { ok: false, message: "Tee time lock not found." };
+  }
+  const existing = normalizeSkippedWeeks(row.skipped_weeks);
+  if (!existing.includes(options.weekNumber)) {
+    existing.push(options.weekNumber);
+  }
+  existing.sort((a: number, b: number) => a - b);
+  const { error } = await supabase
+    .from("league_tee_time_locks")
+    .update({
+      skipped_weeks: existing,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", options.lockId)
+    .eq("league_id", options.leagueId);
+  if (error) {
+    console.error("skipTeeTimeLockForWeek:", error);
+    return { ok: false, message: "Could not save one-week lock override." };
+  }
+  const locks = await listTeeTimeLocks(options.session, options.leagueId);
+  const lock = locks.find((l) => l.id === options.lockId);
+  if (!lock) return { ok: false, message: "Override saved but lock reload failed." };
+  return { ok: true, lock };
 }
 
 export function formatLockPosition(lock: TeeTimeLock): string {

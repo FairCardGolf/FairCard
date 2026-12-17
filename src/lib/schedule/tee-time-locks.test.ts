@@ -21,6 +21,7 @@ function lock(
     apply_scope: partial.apply_scope ?? "entire_season",
     week_number: partial.week_number ?? null,
     active: partial.active ?? true,
+    skipped_weeks: partial.skipped_weeks ?? [],
     team_number: partial.team_number,
     ...partial,
   };
@@ -105,5 +106,95 @@ describe("tee time locks", () => {
       weekNumber: 1,
     });
     assert.ok(conflicts.some((c) => c.code === "too_many_locks"));
+  });
+
+  it("flags incompatible first/last locks when those teams play each other", () => {
+    const matchups = [
+      {
+        weekIndex: 0,
+        teeSlotIndex: 0,
+        partnershipAId: "a",
+        partnershipBId: "b",
+        isBye: false,
+      },
+      {
+        weekIndex: 0,
+        teeSlotIndex: 1,
+        partnershipAId: "c",
+        partnershipBId: "d",
+        isBye: false,
+      },
+      {
+        weekIndex: 0,
+        teeSlotIndex: 2,
+        partnershipAId: "e",
+        partnershipBId: "f",
+        isBye: false,
+      },
+    ];
+    const partnershipToTeamId = new Map([
+      ["a", "team-a"],
+      ["b", "team-b"],
+      ["c", "team-c"],
+      ["d", "team-d"],
+      ["e", "team-e"],
+      ["f", "team-f"],
+    ]);
+    const { conflicts } = applyTeeLocksToWeekMatchups({
+      matchups,
+      locks: [
+        lock({
+          id: "lock-a",
+          league_team_id: "team-a",
+          partnership_id: "a",
+          partnership_name: "Alpha",
+          position_code: "first",
+          team_number: 1,
+        }),
+        lock({
+          id: "lock-b",
+          league_team_id: "team-b",
+          partnership_id: "b",
+          partnership_name: "Bravo",
+          position_code: "last",
+          team_number: 2,
+        }),
+      ],
+      partnershipToTeamId,
+      weekNumber: 1,
+      weekDate: "2027-05-05",
+      divisionName: "East",
+    });
+    const hit = conflicts.find((c) => c.code === "incompatible_locks");
+    assert.ok(hit, "expected incompatible_locks conflict");
+    assert.equal(hit?.weekNumber, 1);
+    assert.equal(hit?.weekDate, "2027-05-05");
+    assert.equal(hit?.divisionName, "East");
+    assert.equal(hit?.parties?.length, 2);
+  });
+
+  it("honors skipped_weeks without removing the recurring lock", () => {
+    assert.equal(
+      lockAppliesToWeek(
+        lock({
+          league_team_id: "t1",
+          position_code: "first",
+          skipped_weeks: [3],
+        }),
+        3
+      ),
+      false
+    );
+    assert.equal(
+      lockAppliesToWeek(
+        lock({
+          league_team_id: "t1",
+          position_code: "first",
+          skipped_weeks: [3],
+        }),
+        4
+      ),
+      true
+    );
   });
 });

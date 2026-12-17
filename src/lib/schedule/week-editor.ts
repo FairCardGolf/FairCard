@@ -473,7 +473,14 @@ export async function generateAndSaveWeekSchedule(options: {
   confirmAffectsScores?: boolean;
   confirmPublishedResync?: boolean;
   divisionId?: string | null;
-}): Promise<{ ok: true; matchupsWritten: number } | { ok: false; message: string }> {
+}): Promise<
+  | { ok: true; matchupsWritten: number }
+  | {
+      ok: false;
+      message: string;
+      teeLockConflicts?: import("@/lib/schedule/tee-time-locks").TeeLockConflict[];
+    }
+> {
   const league = await getLeagueForManager(options.session, options.leagueId);
   if (!league) return { ok: false, message: "League not found." };
   const events = [...(league.events ?? [])].sort(
@@ -533,15 +540,22 @@ export async function generateAndSaveWeekSchedule(options: {
         partnershipToTeamId,
         weekNumber: event.week_number,
         currentWeekNumber: event.week_number,
+        weekDate: event.event_date ?? null,
+        divisionId: options.divisionId ?? null,
       });
       const hard = locked.conflicts.filter(
         (c) =>
           c.code === "same_position" ||
+          c.code === "incompatible_locks" ||
           c.code === "too_many_locks" ||
           c.code === "position_out_of_range"
       );
       if (hard.length > 0) {
-        return { ok: false, message: hard[0].message };
+        return {
+          ok: false,
+          message: hard[0].message,
+          teeLockConflicts: hard,
+        };
       }
       weekMatchups = locked.matchups;
     }

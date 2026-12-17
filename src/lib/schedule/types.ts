@@ -85,6 +85,8 @@ export type FullSeasonGridCell = {
   matchup_id: string | null;
   tee_time: string;
   label: string; // e.g. "1-10" or "3-BYE"
+  /** Present when the league uses divisions; used to filter the season grid. */
+  division_id?: string | null;
 };
 
 export type WeekSettingsApplyScope = "this" | "following" | "all";
