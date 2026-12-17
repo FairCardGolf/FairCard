@@ -2,8 +2,9 @@
 
 **Branch:** `cursor/league-schedule-teesheet-02a8`  
 **Date:** 2026-12-17  
-**Status:** Staging verification complete. **Production migration / deploy / merge are NOT approved.**  
-**Decision required:** Explicit human approval before any production action.
+**Status:** Production migration, merge, and deploy completed 2026-12-17.  
+**Report:** `docs/LEAGUE_SCHEDULE_PAIRINGS_DEPLOYMENT_REPORT.md`  
+**Production commit:** `c5f871bbb68b43b56fb742dfb4566f7cbcb6a02e`
 
 ---
 
