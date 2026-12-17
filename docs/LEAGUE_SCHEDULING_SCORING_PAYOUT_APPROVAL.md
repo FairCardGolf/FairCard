@@ -21,7 +21,7 @@ This package does **not** claim production readiness: production backup / PITR s
 | Item | Value |
 |------|-------|
 | Branch | `cursor/scheduling-scoring-payout-02a8` |
-| Final verification package | See Branch HEAD after this document’s commit (`git rev-parse HEAD`) |
+| Final verification package | 67c5a1cec2d475c0c8088146712adaa78712c5d0 |
 | Production `main` | `07e93891190c4f166246036081e9e222da43db12` |
 
 ---
