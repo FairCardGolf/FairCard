@@ -183,9 +183,21 @@ Unit tests: points / payouts / flights / divisions / course-sides — passing.
 TypeScript: `tsc --noEmit` clean.  
 Production build: `npm run build` succeeded on this branch.
 
-### Screenshots
+### Screenshots (staging Hub UI)
 
-Hub UI screenshots (when captured) live under `/opt/cursor/artifacts/league-expansion/`. Core competition path is verified by the application-level E2E above against the same Hub libraries the Manager Hub UI calls.
+Captured from Manager Hub on staging at `/opt/cursor/artifacts/league-expansion/`:
+
+| File | Content |
+|---|---|
+| `hub-leagues-list.png` | Leagues list including `[E2E-EXP]` leagues |
+| `hub-league-detail.png` | League overview + tabs (Divisions/Schedule/Points/Payouts) |
+| `hub-divisions.png` | Three divisions (A/B/C Flights) |
+| `hub-schedule.png` | Week 1 Front 9 with Edit Schedule + Auto Generate |
+| `hub-points.png` | Mode A/B rules + eligibility + calculation preview |
+| `hub-payouts.png` | Prize pot + weekly flights finalize controls |
+| `hub-clone-wizard.png` | Clone League wizard Step 1 of 5 |
+
+Core competition data path is also verified by the application-level E2E above (same Hub libraries the UI calls).
 
 ---
 
