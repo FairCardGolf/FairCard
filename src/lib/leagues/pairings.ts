@@ -121,6 +121,7 @@ export async function generatePairingsForEvent(
     overwrite?: boolean;
   }
 ): Promise<LeaguePairing[]> {
+  await assertNotScheduleManaged(eventId);
   const { league, event, pairings } = await listPairingsForEvent(
     session,
     leagueId,
@@ -357,6 +358,19 @@ export async function generatePairingsWithPartnerships(
   return refreshed.pairings;
 }
 
+async function assertNotScheduleManaged(eventId: string): Promise<void> {
+  const supabase = requireSupabase();
+  const { count } = await supabase
+    .from("league_event_matchups")
+    .select("id", { count: "exact", head: true })
+    .eq("league_event_id", eventId);
+  if ((count ?? 0) > 0) {
+    throw new Error(
+      "This week’s groups are managed from the Schedule page. Edit the Schedule instead of changing Pairings directly."
+    );
+  }
+}
+
 export async function updatePairingGroup(
   session: ManagerSession,
   leagueId: string,
@@ -370,6 +384,7 @@ export async function updatePairingGroup(
   }>
 ): Promise<void> {
   await listPairingsForEvent(session, leagueId, eventId);
+  await assertNotScheduleManaged(eventId);
   const supabase = requireSupabase();
   const { error } = await supabase
     .from("league_pairings")
@@ -390,6 +405,7 @@ export async function addPairingGroup(
   leagueId: string,
   eventId: string
 ): Promise<void> {
+  await assertNotScheduleManaged(eventId);
   const { league, event, pairings } = await listPairingsForEvent(
     session,
     leagueId,
@@ -436,6 +452,7 @@ export async function removePairingGroup(
   pairingId: string
 ): Promise<void> {
   await listPairingsForEvent(session, leagueId, eventId);
+  await assertNotScheduleManaged(eventId);
   const supabase = requireSupabase();
   await supabase.from("league_pairing_players").delete().eq("pairing_id", pairingId);
   const { error } = await supabase
@@ -466,6 +483,7 @@ export async function assignPlayerToPairing(
   }
 ): Promise<void> {
   await listPairingsForEvent(session, leagueId, eventId);
+  await assertNotScheduleManaged(eventId);
   const supabase = requireSupabase();
 
   if (assignment.player_id) {
@@ -508,6 +526,7 @@ export async function removePlayerFromPairing(
   playerRowId: string
 ): Promise<void> {
   await listPairingsForEvent(session, leagueId, eventId);
+  await assertNotScheduleManaged(eventId);
   const supabase = requireSupabase();
   const { error } = await supabase
     .from("league_pairing_players")

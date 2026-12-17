@@ -143,6 +143,17 @@ export async function listLeaguePlayingGroups(
   leagueId: string,
   eventId: string
 ): Promise<LivePlayingGroup[]> {
+  const { findSchedulePairingsInconsistency } = await import(
+    "@/lib/schedule/sync-pairings"
+  );
+  const consistency = await findSchedulePairingsInconsistency(eventId);
+  if (!consistency.consistent) {
+    throw new Error(
+      consistency.message ||
+        "Schedule and published Pairings are inconsistent. Republish after saving the Schedule."
+    );
+  }
+
   const { league, pairings } = await listPairingsForEvent(
     session,
     leagueId,

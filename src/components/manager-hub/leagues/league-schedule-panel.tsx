@@ -349,17 +349,40 @@ export function LeagueSchedulePanel({
     });
   }
 
+  function confirmPublishedResync(): boolean {
+    return window.confirm(
+      "Published Pairings exist for this week. Saving the Schedule will update those groups and return them to draft so you can review and republish before scoring.\n\nContinue?"
+    );
+  }
+
   function saveEdit() {
     if (!week) return;
     startTransition(async () => {
+      let confirmPub = false;
       for (const removal of pendingRemovals) {
-        const result = await removeTeeTimeSlotAction({
+        let result = await removeTeeTimeSlotAction({
           leagueId: league.id,
           eventId: week.event_id,
           matchupId: removal.matchupId,
           mode: removal.mode,
           intervalMinutes: weekInterval,
+          confirmPublishedResync: confirmPub,
         });
+        if (
+          !result.ok &&
+          /published pairings/i.test(result.message) &&
+          confirmPublishedResync()
+        ) {
+          confirmPub = true;
+          result = await removeTeeTimeSlotAction({
+            leagueId: league.id,
+            eventId: week.event_id,
+            matchupId: removal.matchupId,
+            mode: removal.mode,
+            intervalMinutes: weekInterval,
+            confirmPublishedResync: true,
+          });
+        }
         if (!result.ok) {
           setMessage(result.message);
           return;
@@ -368,7 +391,7 @@ export function LeagueSchedulePanel({
       const remaining = week.matchups.filter(
         (m) => !pendingRemovals.some((r) => r.matchupId === m.id)
       );
-      const result = await saveWeekTeeTimesAction({
+      let result = await saveWeekTeeTimesAction({
         leagueId: league.id,
         eventId: week.event_id,
         matchups: remaining.map((m) => ({
@@ -377,12 +400,35 @@ export function LeagueSchedulePanel({
           slot_index: m.slot_index,
           session_index: m.session_index,
         })),
+        confirmPublishedResync: confirmPub,
       });
+      if (
+        !result.ok &&
+        "requiresPublishedConfirm" in result &&
+        result.requiresPublishedConfirm &&
+        confirmPublishedResync()
+      ) {
+        result = await saveWeekTeeTimesAction({
+          leagueId: league.id,
+          eventId: week.event_id,
+          matchups: remaining.map((m) => ({
+            id: m.id,
+            tee_time: m.tee_time ?? "",
+            slot_index: m.slot_index,
+            session_index: m.session_index,
+          })),
+          confirmPublishedResync: true,
+        });
+      }
       if (!result.ok) {
         setMessage(result.message);
         return;
       }
-      setMessage("Schedule saved.");
+      setMessage(
+        "syncMessage" in result && result.syncMessage
+          ? result.syncMessage
+          : "Schedule saved. Pairings draft groups synchronized."
+      );
       setEditing(false);
       setDirty(false);
       setRemovedStack([]);
@@ -513,6 +559,21 @@ export function LeagueSchedulePanel({
     });
   }
 
+  async function withPublishedConfirm<T extends { ok: boolean; message?: string }>(
+    run: (confirmPublishedResync: boolean) => Promise<T>
+  ): Promise<T> {
+    let result = await run(false);
+    if (
+      !result.ok &&
+      result.message &&
+      /published pairings/i.test(result.message) &&
+      confirmPublishedResync()
+    ) {
+      result = await run(true);
+    }
+    return result;
+  }
+
   function addTeeTime(afterSlotIndex?: number) {
     if (!selectedEventId) return;
     startTransition(async () => {
@@ -520,17 +581,20 @@ export function LeagueSchedulePanel({
         setMessage("Save or cancel your current edits before adding a tee time.");
         return;
       }
-      const result = await addTeeTimeSlotAction({
-        leagueId: league.id,
-        eventId: selectedEventId,
-        afterSlotIndex: afterSlotIndex ?? null,
-        teeTime: null,
-      });
+      const result = await withPublishedConfirm((confirmPublishedResync) =>
+        addTeeTimeSlotAction({
+          leagueId: league.id,
+          eventId: selectedEventId,
+          afterSlotIndex: afterSlotIndex ?? null,
+          teeTime: null,
+          confirmPublishedResync,
+        })
+      );
       if (!result.ok) {
         setMessage(result.message);
         return;
       }
-      setMessage("Tee time added.");
+      setMessage("Tee time added. Pairings draft synchronized.");
       refreshWeek(selectedEventId);
     });
   }
@@ -621,27 +685,31 @@ export function LeagueSchedulePanel({
   function assignPartnership(partnershipId: string | null) {
     if (!assignTarget || !selectedEventId) return;
     startTransition(async () => {
-      const result =
+      const result = await withPublishedConfirm((confirmPublishedResync) =>
         partnershipId === null
-          ? await clearMatchupSideAction({
+          ? clearMatchupSideAction({
               leagueId: league.id,
               eventId: selectedEventId,
               matchupId: assignTarget.matchupId,
               side: assignTarget.side,
+              confirmPublishedResync,
             })
-          : await assignPartnershipSideAction({
+          : assignPartnershipSideAction({
               leagueId: league.id,
               eventId: selectedEventId,
               matchupId: assignTarget.matchupId,
               side: assignTarget.side,
               partnershipId,
-            });
+              confirmPublishedResync,
+            })
+      );
       if (!result.ok) {
         setMessage(result.message);
         return;
       }
       setAssignTarget(null);
       setAssignQuery("");
+      setMessage("Assignment saved. Pairings draft synchronized.");
       refreshWeek(selectedEventId);
     });
   }
@@ -649,21 +717,25 @@ export function LeagueSchedulePanel({
   function assignGolfer(player: LeaguePlayerRow) {
     if (!assignTarget || !selectedEventId) return;
     startTransition(async () => {
-      const result = await assignIndividualGolferAction({
-        leagueId: league.id,
-        eventId: selectedEventId,
-        matchupId: assignTarget.matchupId,
-        side: assignTarget.side,
-        golferId: player.golferId,
-        firstName: player.firstName,
-        lastName: player.lastName,
-      });
+      const result = await withPublishedConfirm((confirmPublishedResync) =>
+        assignIndividualGolferAction({
+          leagueId: league.id,
+          eventId: selectedEventId,
+          matchupId: assignTarget.matchupId,
+          side: assignTarget.side,
+          golferId: player.golferId,
+          firstName: player.firstName,
+          lastName: player.lastName,
+          confirmPublishedResync,
+        })
+      );
       if (!result.ok) {
         setMessage(result.message);
         return;
       }
       setAssignTarget(null);
       setAssignQuery("");
+      setMessage("Golfer assigned. Pairings draft synchronized.");
       refreshWeek(selectedEventId);
     });
   }

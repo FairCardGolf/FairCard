@@ -49,6 +49,17 @@ export async function startLeagueWeek(options: {
   const event = league.events?.find((e) => e.id === options.eventId);
   if (!event) throw new Error("League week not found.");
 
+  const { findSchedulePairingsInconsistency } = await import(
+    "@/lib/schedule/sync-pairings"
+  );
+  const consistency = await findSchedulePairingsInconsistency(options.eventId);
+  if (!consistency.consistent) {
+    throw new Error(
+      consistency.message ||
+        "Schedule and published Pairings are inconsistent. Resolve before starting the week."
+    );
+  }
+
   const supabase = requireSupabase();
   const { data: eventRow } = await supabase
     .from("league_events")

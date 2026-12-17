@@ -155,6 +155,7 @@ export async function saveWeekTeeTimesAction(input: {
     slot_index: number;
     session_index: number;
   }>;
+  confirmPublishedResync?: boolean;
 }) {
   try {
     const session = await requireManager();
@@ -232,6 +233,7 @@ export async function addTeeTimeSlotAction(input: {
   eventId: string;
   afterSlotIndex?: number | null;
   teeTime?: string | null;
+  confirmPublishedResync?: boolean;
 }) {
   try {
     const session = await requireManager();
@@ -250,6 +252,7 @@ export async function removeTeeTimeSlotAction(input: {
   matchupId: string;
   mode: "keep" | "shift";
   intervalMinutes?: number;
+  confirmPublishedResync?: boolean;
 }) {
   try {
     const session = await requireManager();
@@ -269,6 +272,7 @@ export async function assignPartnershipSideAction(input: {
   matchupId: string;
   side: "a" | "b";
   partnershipId: string | null;
+  confirmPublishedResync?: boolean;
 }) {
   try {
     const session = await requireManager();
@@ -285,7 +289,10 @@ export async function assignPartnershipSideAction(input: {
 export async function generateWeekScheduleAction(
   leagueId: string,
   eventId: string,
-  options?: { confirmAffectsScores?: boolean }
+  options?: {
+    confirmAffectsScores?: boolean;
+    confirmPublishedResync?: boolean;
+  }
 ) {
   try {
     const session = await requireManager();
@@ -294,6 +301,7 @@ export async function generateWeekScheduleAction(
       leagueId,
       eventId,
       confirmAffectsScores: options?.confirmAffectsScores,
+      confirmPublishedResync: options?.confirmPublishedResync,
     });
   } catch (err) {
     return {
@@ -329,6 +337,7 @@ export async function assignIndividualGolferAction(input: {
   golferId: string;
   firstName: string;
   lastName: string;
+  confirmPublishedResync?: boolean;
 }) {
   try {
     const session = await requireManager();
@@ -347,6 +356,7 @@ export async function clearMatchupSideAction(input: {
   eventId: string;
   matchupId: string;
   side: "a" | "b";
+  confirmPublishedResync?: boolean;
 }) {
   try {
     const session = await requireManager();

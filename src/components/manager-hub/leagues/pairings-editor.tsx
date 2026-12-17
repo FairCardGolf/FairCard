@@ -23,12 +23,15 @@ export function PairingsEditor({
   pairings: initialPairings,
   partnerships = [],
   selectedPartnershipIds = [],
+  scheduleManaged = false,
 }: {
   league: League;
   event: LeagueEvent;
   pairings: LeaguePairing[];
   partnerships?: Partnership[];
   selectedPartnershipIds?: string[];
+  /** When true, Schedule is authoritative — block conflicting Pairings edits. */
+  scheduleManaged?: boolean;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -83,119 +86,142 @@ export function PairingsEditor({
         </p>
       </div>
 
+      {scheduleManaged ? (
+        <div className="rounded-xl border border-fairway/30 bg-fairway-soft/40 px-4 py-3 text-sm text-foreground dark:bg-fairway/10">
+          <p className="font-semibold">Groups are managed from Schedule</p>
+          <p className="mt-1 text-muted-foreground">
+            Golfer assignments, tee times, partnerships and substitutes come
+            from the league Schedule. Publish here for Live Scoring — change
+            assignments on the Schedule page.
+          </p>
+          <Link
+            href={`/dashboard/leagues/${league.id}?tab=schedule`}
+            className="mt-2 inline-flex h-9 items-center rounded-xl bg-fairway px-3 text-sm font-semibold text-white"
+          >
+            Edit Schedule
+          </Link>
+        </div>
+      ) : null}
+
       {message ? (
         <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
           {message}
         </div>
       ) : null}
 
-      <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-        <h2 className="text-lg font-bold text-foreground">
-          Night tee time controls
-        </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Changes here apply only to this league night.
-        </p>
-        <div className="mt-4 grid gap-4 sm:grid-cols-3">
-          <label className="text-sm font-medium text-muted-foreground">
-            First tee time
-            <input
-              type="time"
-              className="mt-1.5 h-11 w-full rounded-xl border border-border px-3"
-              value={firstTeeTime}
-              onChange={(e) => setFirstTeeTime(e.target.value)}
-            />
-          </label>
-          <label className="text-sm font-medium text-muted-foreground">
-            Interval (minutes)
-            <input
-              type="number"
-              min={1}
-              max={60}
-              className="mt-1.5 h-11 w-full rounded-xl border border-border px-3"
-              value={intervalMinutes}
-              onChange={(e) => setIntervalMinutes(Number(e.target.value))}
-            />
-          </label>
-          <label className="text-sm font-medium text-muted-foreground">
-            Number of groups
-            <input
-              type="number"
-              min={1}
-              max={200}
-              className="mt-1.5 h-11 w-full rounded-xl border border-border px-3"
-              value={groupCount}
-              onChange={(e) => setGroupCount(Number(e.target.value))}
-            />
-          </label>
-        </div>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <button
-            type="button"
-            disabled={pending}
-            className="inline-flex h-10 items-center rounded-xl bg-fairway px-4 text-sm font-semibold text-white disabled:opacity-50"
-            onClick={() =>
-              run(() =>
-                generatePairingsAction(league.id, event.id, {
-                  firstTeeTime,
-                  intervalMinutes,
-                  groupCount,
-                  overwrite: false,
-                })
-              )
-            }
-          >
-            Automatic pairings
-          </button>
-          <button
-            type="button"
-            disabled={pending}
-            className="inline-flex h-10 items-center rounded-xl border border-amber-300 bg-amber-50 px-4 text-sm font-semibold text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200 disabled:opacity-50"
-            onClick={() => {
-              const ok = window.confirm(
-                "Regenerate tee times and overwrite existing group assignments for this night?"
-              );
-              if (!ok) return;
-              run(() =>
-                generatePairingsAction(league.id, event.id, {
-                  firstTeeTime,
-                  intervalMinutes,
-                  groupCount,
-                  overwrite: true,
-                })
-              );
-            }}
-          >
-            Regenerate tee times
-          </button>
-          <button
-            type="button"
-            disabled={pending}
-            className="inline-flex h-10 items-center rounded-xl border border-border bg-card px-4 text-sm font-semibold text-muted-foreground disabled:opacity-50"
-            onClick={() =>
-              run(() => addPairingGroupAction(league.id, event.id))
-            }
-          >
-            Add group
-          </button>
-        </div>
-      </section>
+      {!scheduleManaged ? (
+        <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+          <h2 className="text-lg font-bold text-foreground">
+            Night tee time controls
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Legacy Pairings-only week. Prefer building the Schedule first for
+            new leagues so groups stay in sync with Scoring.
+          </p>
+          <div className="mt-4 grid gap-4 sm:grid-cols-3">
+            <label className="text-sm font-medium text-muted-foreground">
+              First tee time
+              <input
+                type="time"
+                className="mt-1.5 h-11 w-full rounded-xl border border-border px-3"
+                value={firstTeeTime}
+                onChange={(e) => setFirstTeeTime(e.target.value)}
+              />
+            </label>
+            <label className="text-sm font-medium text-muted-foreground">
+              Interval (minutes)
+              <input
+                type="number"
+                min={1}
+                max={60}
+                className="mt-1.5 h-11 w-full rounded-xl border border-border px-3"
+                value={intervalMinutes}
+                onChange={(e) => setIntervalMinutes(Number(e.target.value))}
+              />
+            </label>
+            <label className="text-sm font-medium text-muted-foreground">
+              Number of groups
+              <input
+                type="number"
+                min={1}
+                max={200}
+                className="mt-1.5 h-11 w-full rounded-xl border border-border px-3"
+                value={groupCount}
+                onChange={(e) => setGroupCount(Number(e.target.value))}
+              />
+            </label>
+          </div>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={pending}
+              className="inline-flex h-10 items-center rounded-xl bg-fairway px-4 text-sm font-semibold text-white disabled:opacity-50"
+              onClick={() =>
+                run(() =>
+                  generatePairingsAction(league.id, event.id, {
+                    firstTeeTime,
+                    intervalMinutes,
+                    groupCount,
+                    overwrite: false,
+                  })
+                )
+              }
+            >
+              Automatic pairings
+            </button>
+            <button
+              type="button"
+              disabled={pending}
+              className="inline-flex h-10 items-center rounded-xl border border-amber-300 bg-amber-50 px-4 text-sm font-semibold text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200 disabled:opacity-50"
+              onClick={() => {
+                const ok = window.confirm(
+                  "Regenerate tee times and overwrite existing group assignments for this night?"
+                );
+                if (!ok) return;
+                run(() =>
+                  generatePairingsAction(league.id, event.id, {
+                    firstTeeTime,
+                    intervalMinutes,
+                    groupCount,
+                    overwrite: true,
+                  })
+                );
+              }}
+            >
+              Regenerate tee times
+            </button>
+            <button
+              type="button"
+              disabled={pending}
+              className="inline-flex h-10 items-center rounded-xl border border-border bg-card px-4 text-sm font-semibold text-muted-foreground disabled:opacity-50"
+              onClick={() =>
+                run(() => addPairingGroupAction(league.id, event.id))
+              }
+            >
+              Add group
+            </button>
+          </div>
+        </section>
+      ) : null}
 
-      <PartnersPairingsPanel
-        leagueId={league.id}
-        eventId={event.id}
-        firstTeeTime={firstTeeTime}
-        intervalMinutes={intervalMinutes}
-        partnerships={partnerships}
-        initialSelectedIds={selectedPartnershipIds}
-        hasExistingPairings={initialPairings.length > 0}
-      />
+      {!scheduleManaged ? (
+        <PartnersPairingsPanel
+          leagueId={league.id}
+          eventId={event.id}
+          firstTeeTime={firstTeeTime}
+          intervalMinutes={intervalMinutes}
+          partnerships={partnerships}
+          initialSelectedIds={selectedPartnershipIds}
+          hasExistingPairings={initialPairings.length > 0}
+        />
+      ) : null}
 
       <section className="space-y-3">
         {initialPairings.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-border bg-card p-8 text-center text-sm text-muted-foreground">
-            No pairings yet. Generate automatic pairings or add a group
-            manually.
+            {scheduleManaged
+              ? "No groups yet. Save a Schedule with tee times to populate Pairings automatically."
+              : "No pairings yet. Generate automatic pairings or add a group manually."}
           </div>
         ) : (
           initialPairings.map((group) => (
@@ -210,9 +236,11 @@ export function PairingsEditor({
                     <input
                       type="number"
                       min={1}
-                      className="mt-1 h-10 w-full rounded-lg border border-border px-2 text-sm font-semibold text-foreground"
+                      disabled={scheduleManaged}
+                      className="mt-1 h-10 w-full rounded-lg border border-border px-2 text-sm font-semibold text-foreground disabled:opacity-70"
                       defaultValue={group.group_number}
                       onBlur={(e) => {
+                        if (scheduleManaged) return;
                         const value = Number(e.target.value);
                         if (value !== group.group_number) {
                           run(() =>
@@ -231,9 +259,11 @@ export function PairingsEditor({
                     Tee time
                     <input
                       type="time"
-                      className="mt-1 h-10 w-full rounded-lg border border-border px-2 text-sm text-foreground"
+                      disabled={scheduleManaged}
+                      className="mt-1 h-10 w-full rounded-lg border border-border px-2 text-sm text-foreground disabled:opacity-70"
                       defaultValue={group.tee_time ?? ""}
                       onBlur={(e) => {
+                        if (scheduleManaged) return;
                         if (e.target.value !== (group.tee_time ?? "")) {
                           run(() =>
                             updatePairingGroupAction(
@@ -251,9 +281,11 @@ export function PairingsEditor({
                     Label
                     <input
                       type="text"
-                      className="mt-1 h-10 w-full rounded-lg border border-border px-2 text-sm text-foreground"
+                      disabled={scheduleManaged}
+                      className="mt-1 h-10 w-full rounded-lg border border-border px-2 text-sm text-foreground disabled:opacity-70"
                       defaultValue={group.label ?? ""}
                       onBlur={(e) => {
+                        if (scheduleManaged) return;
                         if (e.target.value !== (group.label ?? "")) {
                           run(() =>
                             updatePairingGroupAction(
@@ -268,26 +300,29 @@ export function PairingsEditor({
                     />
                   </label>
                 </div>
-                <button
-                  type="button"
-                  disabled={pending}
-                  className="text-sm font-semibold text-rose-700 hover:underline disabled:opacity-50"
-                  onClick={() => {
-                    if (!window.confirm("Remove this group?")) return;
-                    run(() =>
-                      removePairingGroupAction(league.id, event.id, group.id)
-                    );
-                  }}
-                >
-                  Remove
-                </button>
+                {!scheduleManaged ? (
+                  <button
+                    type="button"
+                    disabled={pending}
+                    className="text-sm font-semibold text-rose-700 hover:underline disabled:opacity-50"
+                    onClick={() => {
+                      if (!window.confirm("Remove this group?")) return;
+                      run(() =>
+                        removePairingGroupAction(league.id, event.id, group.id)
+                      );
+                    }}
+                  >
+                    Remove
+                  </button>
+                ) : null}
               </div>
 
               <ul className="mt-3 space-y-1 border-t border-border pt-3 text-sm">
                 {group.players.length === 0 ? (
                   <li className="text-muted-foreground">
-                    No golfers assigned yet. Permanent FairCard golfer accounts
-                    will appear here after clubhouse enrollment.
+                    {scheduleManaged
+                      ? "No golfers on this tee time yet. Assign them on the Schedule page."
+                      : "No golfers assigned yet. Permanent FairCard golfer accounts will appear here after clubhouse enrollment."}
                   </li>
                 ) : (
                   group.players.map((player) => (
@@ -303,55 +338,61 @@ export function PairingsEditor({
                           ? ` · Team slot ${player.team_slot}`
                           : ""}
                       </span>
-                      <button
-                        type="button"
-                        className="text-xs font-semibold text-muted-foreground hover:text-rose-700"
-                        onClick={() =>
-                          run(() =>
-                            removePairingPlayerAction(
-                              league.id,
-                              event.id,
-                              player.id
+                      {!scheduleManaged ? (
+                        <button
+                          type="button"
+                          className="text-xs font-semibold text-muted-foreground hover:text-rose-700"
+                          onClick={() =>
+                            run(() =>
+                              removePairingPlayerAction(
+                                league.id,
+                                event.id,
+                                player.id
+                              )
                             )
-                          )
-                        }
-                      >
-                        Remove
-                      </button>
+                          }
+                        >
+                          Remove
+                        </button>
+                      ) : null}
                     </li>
                   ))
                 )}
               </ul>
 
-              <form
-                className="mt-3 flex flex-col gap-2 sm:flex-row"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const data = new FormData(e.currentTarget);
-                  const display_name = String(data.get("display_name") ?? "").trim();
-                  if (!display_name) return;
-                  run(() =>
-                    assignPairingPlayerAction(league.id, event.id, group.id, {
-                      display_name,
-                      player_id: null,
-                    })
-                  );
-                  e.currentTarget.reset();
-                }}
-              >
-                <input
-                  name="display_name"
-                  placeholder="Add temporary name / placeholder"
-                  className="h-10 flex-1 rounded-lg border border-border px-3 text-sm"
-                />
-                <button
-                  type="submit"
-                  disabled={pending}
-                  className="h-10 rounded-lg border border-border px-3 text-sm font-semibold text-muted-foreground disabled:opacity-50"
+              {!scheduleManaged ? (
+                <form
+                  className="mt-3 flex flex-col gap-2 sm:flex-row"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const data = new FormData(e.currentTarget);
+                    const display_name = String(
+                      data.get("display_name") ?? ""
+                    ).trim();
+                    if (!display_name) return;
+                    run(() =>
+                      assignPairingPlayerAction(league.id, event.id, group.id, {
+                        display_name,
+                        player_id: null,
+                      })
+                    );
+                    e.currentTarget.reset();
+                  }}
                 >
-                  Add to group
-                </button>
-              </form>
+                  <input
+                    name="display_name"
+                    placeholder="Add temporary name / placeholder"
+                    className="h-10 flex-1 rounded-lg border border-border px-3 text-sm"
+                  />
+                  <button
+                    type="submit"
+                    disabled={pending}
+                    className="h-10 rounded-lg border border-border px-3 text-sm font-semibold text-muted-foreground disabled:opacity-50"
+                  >
+                    Add to group
+                  </button>
+                </form>
+              ) : null}
             </div>
           ))
         )}

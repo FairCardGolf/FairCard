@@ -6,6 +6,7 @@ import {
   listActivePartnershipsForClubhouse,
   listLeaguePartnershipSelections,
 } from "@/lib/partners/store";
+import { getSupabaseAdmin } from "@/lib/supabase";
 
 export const instant = false;
 
@@ -38,6 +39,17 @@ export default async function LeagueEventPairingsPage({
     } catch (error) {
       console.error("pairings partners load:", error);
     }
+
+    let scheduleManaged = false;
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const { count } = await supabase
+        .from("league_event_matchups")
+        .select("id", { count: "exact", head: true })
+        .eq("league_event_id", eventId);
+      scheduleManaged = (count ?? 0) > 0;
+    }
+
     return (
       <PairingsEditor
         league={league}
@@ -45,6 +57,7 @@ export default async function LeagueEventPairingsPage({
         pairings={pairings}
         partnerships={partnerships}
         selectedPartnershipIds={selectedPartnershipIds}
+        scheduleManaged={scheduleManaged}
       />
     );
   } catch {

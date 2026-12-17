@@ -113,6 +113,7 @@ export async function addEmptyTeeTimeSlot(options: {
   /** Insert after this slot_index (1-based). Omit to append. */
   afterSlotIndex?: number | null;
   teeTime?: string | null;
+  confirmPublishedResync?: boolean;
 }): Promise<{ ok: true; matchupId: string } | { ok: false; message: string }> {
   const league = await getLeagueForManager(options.session, options.leagueId);
   if (!league) return { ok: false, message: "League not found." };
@@ -191,6 +192,22 @@ export async function addEmptyTeeTimeSlot(options: {
           : "Could not add tee time.",
     };
   }
+
+  const { syncPairingsAfterScheduleChange } = await import(
+    "@/lib/schedule/sync-pairings-hook"
+  );
+  const sync = await syncPairingsAfterScheduleChange({
+    session: options.session,
+    leagueId: options.leagueId,
+    eventId: options.eventId,
+    confirmPublishedResync: options.confirmPublishedResync,
+  });
+  if (!sync.ok) {
+    return {
+      ok: false,
+      message: sync.message,
+    };
+  }
   return { ok: true, matchupId };
 }
 
@@ -201,6 +218,7 @@ export async function removeTeeTimeSlot(options: {
   matchupId: string;
   mode: "keep" | "shift";
   intervalMinutes?: number;
+  confirmPublishedResync?: boolean;
 }): Promise<{ ok: true } | { ok: false; message: string }> {
   const league = await getLeagueForManager(options.session, options.leagueId);
   if (!league) return { ok: false, message: "League not found." };
@@ -303,6 +321,16 @@ export async function removeTeeTimeSlot(options: {
     }
   }
 
+  const { syncPairingsAfterScheduleChange } = await import(
+    "@/lib/schedule/sync-pairings-hook"
+  );
+  const sync = await syncPairingsAfterScheduleChange({
+    session: options.session,
+    leagueId: options.leagueId,
+    eventId: options.eventId,
+    confirmPublishedResync: options.confirmPublishedResync,
+  });
+  if (!sync.ok) return { ok: false, message: sync.message };
   return { ok: true };
 }
 
@@ -313,6 +341,7 @@ export async function assignPartnershipToMatchupSide(options: {
   matchupId: string;
   side: "a" | "b";
   partnershipId: string | null;
+  confirmPublishedResync?: boolean;
 }): Promise<{ ok: true } | { ok: false; message: string }> {
   const league = await getLeagueForManager(options.session, options.leagueId);
   if (!league) return { ok: false, message: "League not found." };
@@ -487,6 +516,16 @@ export async function assignPartnershipToMatchupSide(options: {
     }
   }
 
+  const { syncPairingsAfterScheduleChange } = await import(
+    "@/lib/schedule/sync-pairings-hook"
+  );
+  const sync = await syncPairingsAfterScheduleChange({
+    session: options.session,
+    leagueId: options.leagueId,
+    eventId: options.eventId,
+    confirmPublishedResync: options.confirmPublishedResync,
+  });
+  if (!sync.ok) return { ok: false, message: sync.message };
   return { ok: true };
 }
 
@@ -495,6 +534,7 @@ export async function generateAndSaveWeekSchedule(options: {
   leagueId: string;
   eventId: string;
   confirmAffectsScores?: boolean;
+  confirmPublishedResync?: boolean;
 }): Promise<{ ok: true; matchupsWritten: number } | { ok: false; message: string }> {
   const league = await getLeagueForManager(options.session, options.leagueId);
   if (!league) return { ok: false, message: "League not found." };
@@ -627,6 +667,17 @@ export async function generateAndSaveWeekSchedule(options: {
     }
   }
 
+  const { syncPairingsAfterScheduleChange } = await import(
+    "@/lib/schedule/sync-pairings-hook"
+  );
+  const sync = await syncPairingsAfterScheduleChange({
+    session: options.session,
+    leagueId: options.leagueId,
+    eventId: event.id,
+    confirmPublishedResync: options.confirmPublishedResync,
+  });
+  if (!sync.ok) return { ok: false, message: sync.message };
+
   return { ok: true, matchupsWritten: rows.length };
 }
 
@@ -651,6 +702,7 @@ export async function assignIndividualGolferToMatchupSide(options: {
   golferId: string;
   firstName: string;
   lastName: string;
+  confirmPublishedResync?: boolean;
 }): Promise<{ ok: true } | { ok: false; message: string }> {
   const league = await getLeagueForManager(options.session, options.leagueId);
   if (!league) return { ok: false, message: "League not found." };
@@ -725,6 +777,17 @@ export async function assignIndividualGolferToMatchupSide(options: {
           : "Could not assign golfer.",
     };
   }
+
+  const { syncPairingsAfterScheduleChange } = await import(
+    "@/lib/schedule/sync-pairings-hook"
+  );
+  const sync = await syncPairingsAfterScheduleChange({
+    session: options.session,
+    leagueId: options.leagueId,
+    eventId: options.eventId,
+    confirmPublishedResync: options.confirmPublishedResync,
+  });
+  if (!sync.ok) return { ok: false, message: sync.message };
   return { ok: true };
 }
 
@@ -735,6 +798,7 @@ export async function clearMatchupSide(options: {
   eventId: string;
   matchupId: string;
   side: "a" | "b";
+  confirmPublishedResync?: boolean;
 }): Promise<{ ok: true } | { ok: false; message: string }> {
   const league = await getLeagueForManager(options.session, options.leagueId);
   if (!league) return { ok: false, message: "League not found." };
@@ -763,5 +827,16 @@ export async function clearMatchupSide(options: {
     console.error("clearMatchupSide:", error);
     return { ok: false, message: "Could not clear assignment." };
   }
+
+  const { syncPairingsAfterScheduleChange } = await import(
+    "@/lib/schedule/sync-pairings-hook"
+  );
+  const sync = await syncPairingsAfterScheduleChange({
+    session: options.session,
+    leagueId: options.leagueId,
+    eventId: options.eventId,
+    confirmPublishedResync: options.confirmPublishedResync,
+  });
+  if (!sync.ok) return { ok: false, message: sync.message };
   return { ok: true };
 }
