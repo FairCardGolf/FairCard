@@ -399,6 +399,49 @@ export async function assignPartnershipToDivision(
     if (!div) throw new Error("Division not found.");
   }
 
+  // Never assign a partnership whose golfers already sit in different divisions.
+  const { data: partnerGolfers } = await supabase
+    .from("clubhouse_partnership_members")
+    .select("golfer_id")
+    .eq("partnership_id", partnershipId);
+  const memberIds = (partnerGolfers ?? [])
+    .map((r) => (r.golfer_id ? String(r.golfer_id) : ""))
+    .filter(Boolean);
+  if (memberIds.length > 0) {
+    const { data: memberships } = await supabase
+      .from("league_memberships")
+      .select("golfer_id, division_id")
+      .eq("league_id", leagueId)
+      .in("golfer_id", memberIds);
+    const { findCrossDivisionPartnershipConflicts, partnershipEligibleForDivision } =
+      await import("@/lib/leagues/cross-division-partnerships");
+    const mapped = (memberships ?? []).map((m) => ({
+      golferId: String(m.golfer_id),
+      divisionId: m.division_id ? String(m.division_id) : null,
+    }));
+    const conflicts = findCrossDivisionPartnershipConflicts({
+      partnerships: [
+        {
+          partnershipId,
+          partnershipName: "This partnership",
+          memberGolferIds: memberIds,
+        },
+      ],
+      memberships: mapped,
+    });
+    if (conflicts.length > 0) {
+      throw new Error(conflicts[0].message);
+    }
+    if (divisionId) {
+      const eligible = partnershipEligibleForDivision({
+        memberGolferIds: memberIds,
+        memberships: mapped,
+        divisionId,
+      });
+      if (!eligible.ok) throw new Error(eligible.message);
+    }
+  }
+
   await supabase.from("league_partnership_selections").upsert(
     {
       league_id: leagueId,

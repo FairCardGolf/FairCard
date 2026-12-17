@@ -160,29 +160,72 @@ export function LeaguePointsPanel({
             Settings.
           </p>
         </div>
-        <div className="inline-flex rounded-xl border border-border p-0.5">
-          <button
-            type="button"
-            onClick={() => setMode("weekly")}
-            className={
-              mode === "weekly"
-                ? "rounded-[10px] bg-fairway px-3 py-2 text-sm font-semibold text-white"
-                : "rounded-[10px] px-3 py-2 text-sm font-semibold text-muted-foreground"
-            }
-          >
-            Weekly Points
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode("season")}
-            className={
-              mode === "season"
-                ? "rounded-[10px] bg-fairway px-3 py-2 text-sm font-semibold text-white"
-                : "rounded-[10px] px-3 py-2 text-sm font-semibold text-muted-foreground"
-            }
-          >
-            Full Season Points
-          </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-xl border border-border p-0.5">
+            <button
+              type="button"
+              onClick={() => setMode("weekly")}
+              className={
+                mode === "weekly"
+                  ? "rounded-[10px] bg-fairway px-3 py-2 text-sm font-semibold text-white"
+                  : "rounded-[10px] px-3 py-2 text-sm font-semibold text-muted-foreground"
+              }
+            >
+              Weekly Points
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode("season")}
+              className={
+                mode === "season"
+                  ? "rounded-[10px] bg-fairway px-3 py-2 text-sm font-semibold text-white"
+                  : "rounded-[10px] px-3 py-2 text-sm font-semibold text-muted-foreground"
+              }
+            >
+              Full Season Points
+            </button>
+          </div>
+          <details className="relative">
+            <summary className="list-none cursor-pointer rounded-xl border border-border bg-card px-3 py-2 text-sm font-semibold text-foreground">
+              Print / Export
+            </summary>
+            <div className="absolute right-0 z-20 mt-1 min-w-[12rem] rounded-xl border border-border bg-card p-2 shadow-lg">
+              {mode === "weekly" ? (
+                <a
+                  className="block rounded-lg px-3 py-2 text-sm hover:bg-muted"
+                  href={
+                    eventId
+                      ? `/api/leagues/${league.id}/points/weekly-pdf?eventId=${encodeURIComponent(eventId)}${
+                          divisionId
+                            ? `&divisionId=${encodeURIComponent(divisionId)}`
+                            : ""
+                        }`
+                      : undefined
+                  }
+                >
+                  Weekly Points PDF
+                </a>
+              ) : (
+                <a
+                  className="block rounded-lg px-3 py-2 text-sm hover:bg-muted"
+                  href={`/api/leagues/${league.id}/points/season-pdf${
+                    divisionId
+                      ? `?divisionId=${encodeURIComponent(divisionId)}`
+                      : ""
+                  }`}
+                >
+                  Full Season Points PDF
+                </a>
+              )}
+              <button
+                type="button"
+                className="block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-muted"
+                onClick={() => window.print()}
+              >
+                Print page
+              </button>
+            </div>
+          </details>
         </div>
       </div>
 

@@ -436,6 +436,12 @@ export function LeagueDivisionsPanel({
                       <select
                         className="h-9 rounded-lg border border-border px-2"
                         value={t.division_id ?? ""}
+                        disabled={crossDivision}
+                        title={
+                          crossDivision
+                            ? "Resolve member division conflict before assigning this partnership"
+                            : undefined
+                        }
                         onChange={(e) => {
                           const value = e.target.value || null;
                           startTransition(async () => {

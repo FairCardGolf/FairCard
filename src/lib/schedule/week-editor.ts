@@ -340,6 +340,44 @@ export async function assignPartnershipToMatchupSide(options: {
     return { ok: false, message: "Partnership is not available for this league." };
   }
 
+  if (options.partnershipId && team && matchup.division_id) {
+    const { getSupabaseAdmin } = await import("@/lib/supabase");
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const memberIds = team.members.map((m) => m.id);
+      const { data: memberships } = await supabase
+        .from("league_memberships")
+        .select("golfer_id, division_id")
+        .eq("league_id", options.leagueId)
+        .in("golfer_id", memberIds);
+      const { findCrossDivisionPartnershipConflicts, partnershipEligibleForDivision } =
+        await import("@/lib/leagues/cross-division-partnerships");
+      const mapped = (memberships ?? []).map((m) => ({
+        golferId: String(m.golfer_id),
+        divisionId: m.division_id ? String(m.division_id) : null,
+      }));
+      const conflicts = findCrossDivisionPartnershipConflicts({
+        partnerships: [
+          {
+            partnershipId: team.partnership_id,
+            partnershipName: team.partnership_name || `#${team.team_number}`,
+            memberGolferIds: memberIds,
+          },
+        ],
+        memberships: mapped,
+      });
+      if (conflicts.length > 0) {
+        return { ok: false, message: conflicts[0].message };
+      }
+      const eligible = partnershipEligibleForDivision({
+        memberGolferIds: memberIds,
+        memberships: mapped,
+        divisionId: matchup.division_id,
+      });
+      if (!eligible.ok) return { ok: false, message: eligible.message };
+    }
+  }
+
   // Build draft for validation
   const nextMatchups = week.matchups.map((m) => {
     if (m.id !== options.matchupId) return m;
