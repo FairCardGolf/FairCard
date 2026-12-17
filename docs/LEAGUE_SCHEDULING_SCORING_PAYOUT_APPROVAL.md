@@ -10,7 +10,7 @@
 | Item | Value |
 |------|-------|
 | Branch | `cursor/scheduling-scoring-payout-02a8` |
-| Tip SHA (at package time) | `23ebb5e` (Phase C/D; confirm with `git rev-parse HEAD` after any follow-up) |
+| Tip SHA (at package time) | `f9e99e2a` — full: `f9e99e2` on `cursor/scheduling-scoring-payout-02a8` |
 | Base / latest production `main` | `07e93891190c4f166246036081e9e222da43db12` |
 | Usability feature commit preserved | `4a393615873e5f7172f05834c8508fc0f5a0bd43` |
 
