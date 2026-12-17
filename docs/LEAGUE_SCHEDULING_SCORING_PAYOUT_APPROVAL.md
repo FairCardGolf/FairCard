@@ -21,7 +21,7 @@ This package does **not** claim production readiness: production backup / PITR s
 | Item | Value |
 |------|-------|
 | Branch | `cursor/scheduling-scoring-payout-02a8` |
-| Tip SHA | e16e9da54dce420460bd98a4f4700521357ef940 |
+| Tip SHA | a7f3629a11c26da3e6e52a37e266f4b0bfc95b22 (verification package e16e9da54dce420460bd98a4f4700521357ef940) |
 | Production `main` | `07e93891190c4f166246036081e9e222da43db12` |
 | Usability feature preserved | `4a393615873e5f7172f05834c8508fc0f5a0bd43` |
 
