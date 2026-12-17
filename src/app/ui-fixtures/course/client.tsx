@@ -14,6 +14,75 @@ const HOLES = [
   { n: 9, name: "Home", par: 4, si: 9 },
 ];
 
+const TEES = [
+  {
+    name: "White",
+    color: "#e2e8f0",
+    cr: "71.2",
+    slope: "128",
+    frontCr: "35.1",
+    frontSlope: "125",
+    backCr: "36.1",
+    backSlope: "131",
+  },
+  {
+    name: "Blue",
+    color: "#3b82f6",
+    cr: "72.4",
+    slope: "135",
+    frontCr: "35.8",
+    frontSlope: "132",
+    backCr: "36.6",
+    backSlope: "138",
+  },
+];
+
+function EditControls({
+  editing,
+  placement,
+}: {
+  editing: boolean;
+  placement: "top" | "bottom";
+}) {
+  if (editing) {
+    return (
+      <div
+        className={
+          placement === "top"
+            ? "flex flex-wrap items-center justify-end gap-2"
+            : "flex flex-wrap gap-2"
+        }
+      >
+        <button
+          type="button"
+          className="inline-flex h-11 items-center rounded-xl bg-fairway px-4 text-sm font-semibold text-white"
+        >
+          Save Changes
+        </button>
+        <button
+          type="button"
+          className="inline-flex h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold"
+        >
+          Cancel
+        </button>
+      </div>
+    );
+  }
+  if (placement === "top") {
+    return (
+      <div className="flex justify-end">
+        <button
+          type="button"
+          className="inline-flex h-11 items-center rounded-xl bg-fairway px-4 text-sm font-semibold text-white"
+        >
+          Edit Course
+        </button>
+      </div>
+    );
+  }
+  return null;
+}
+
 export function CourseFixtureClient() {
   const params = useSearchParams();
   const editing = params.get("view") === "edit";
@@ -29,19 +98,31 @@ export function CourseFixtureClient() {
       </div>
 
       <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-        <h2 className="text-lg font-bold text-foreground">
-          Golf course configuration
-        </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Hole names, pars, and stroke indexes for this clubhouse. Tee yardages
-          stay stored for competitions and are edited outside this table.
-        </p>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <h2 className="text-lg font-bold text-foreground">
+              Golf course configuration
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Hole names, pars, and stroke indexes for this clubhouse. Tee
+              yardages stay stored for competitions and are edited outside this
+              table.
+            </p>
+          </div>
+          <div className="shrink-0">
+            <EditControls editing={editing} placement="top" />
+          </div>
+        </div>
 
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
           <label className="text-sm font-semibold text-foreground">
             Layout name
             <input
-              className="mt-1.5 h-11 w-full rounded-xl border border-border bg-background px-3 disabled:opacity-70"
+              className={`mt-1.5 h-11 w-full rounded-xl border px-3 disabled:opacity-70 ${
+                editing
+                  ? "border-fairway/40 bg-background ring-1 ring-fairway/20"
+                  : "border-border bg-muted/40"
+              }`}
               defaultValue="Main Course"
               disabled={!editing}
               readOnly={!editing}
@@ -50,7 +131,11 @@ export function CourseFixtureClient() {
           <label className="text-sm font-semibold text-foreground">
             Holes
             <select
-              className="mt-1.5 h-11 w-full rounded-xl border border-border bg-background px-3 disabled:opacity-70"
+              className={`mt-1.5 h-11 w-full rounded-xl border px-3 disabled:opacity-70 ${
+                editing
+                  ? "border-fairway/40 bg-background ring-1 ring-fairway/20"
+                  : "border-border bg-muted/40"
+              }`}
               defaultValue={9}
               disabled={!editing}
             >
@@ -86,7 +171,7 @@ export function CourseFixtureClient() {
                   <td className="px-2 py-2">
                     {editing ? (
                       <input
-                        className="h-9 w-full min-w-[7rem] rounded-lg border border-border bg-background px-2"
+                        className="h-9 w-full min-w-[7rem] rounded-lg border border-fairway/40 bg-background px-2 ring-1 ring-fairway/20"
                         defaultValue={h.name}
                       />
                     ) : (
@@ -97,7 +182,7 @@ export function CourseFixtureClient() {
                     {editing ? (
                       <input
                         type="number"
-                        className="h-9 w-16 rounded-lg border border-border bg-background px-2"
+                        className="h-9 w-16 rounded-lg border border-fairway/40 bg-background px-2 ring-1 ring-fairway/20"
                         defaultValue={h.par}
                       />
                     ) : (
@@ -108,7 +193,7 @@ export function CourseFixtureClient() {
                     {editing ? (
                       <input
                         type="number"
-                        className="h-9 w-16 rounded-lg border border-border bg-background px-2"
+                        className="h-9 w-16 rounded-lg border border-fairway/40 bg-background px-2 ring-1 ring-fairway/20"
                         defaultValue={h.si}
                       />
                     ) : (
@@ -118,52 +203,31 @@ export function CourseFixtureClient() {
                 </tr>
               ))}
               <tr className="bg-muted font-semibold">
-                <td className="px-2 py-2 text-foreground" colSpan={2}>
+                <td className="px-2 py-2" colSpan={2}>
                   Totals
                 </td>
-                <td className="px-2 py-2 text-foreground">{totalPar}</td>
-                <td className="px-2 py-2 text-muted-foreground">—</td>
+                <td className="px-2 py-2">{totalPar}</td>
+                <td className="px-2 py-2">—</td>
               </tr>
             </tbody>
           </table>
         </div>
-
       </section>
 
       <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
         <h2 className="text-lg font-bold text-foreground">
-          Tee boxes and course ratings
+          Tee Boxes and Course Ratings
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Provide Course Rating and Slope together — FairCard never invents
-          missing values. Net scoring stays blocked until ratings exist.
+          Course Rating, Slope, and front/back nine ratings per tee.
         </p>
         <div className="mt-4 space-y-4">
-          {[
-            {
-              name: "Blue",
-              color: "#1d4ed8",
-              cr: "71.2",
-              slope: "128",
-            },
-            {
-              name: "White",
-              color: "#e2e8f0",
-              cr: "69.4",
-              slope: "121",
-            },
-            {
-              name: "Red",
-              color: "#dc2626",
-              cr: "70.1",
-              slope: "119",
-            },
-          ].map((tee) => (
+          {TEES.map((tee) => (
             <div
               key={tee.name}
-              className="rounded-xl border border-border p-4"
+              className="rounded-xl border border-border bg-background p-4"
             >
-              <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <label className="text-xs font-semibold uppercase text-muted-foreground">
                   Tee name
                   <input
@@ -201,6 +265,42 @@ export function CourseFixtureClient() {
                     readOnly={!editing}
                   />
                 </label>
+                <label className="text-xs font-semibold uppercase text-muted-foreground">
+                  Front CR
+                  <input
+                    className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-2 text-sm disabled:opacity-70"
+                    defaultValue={tee.frontCr}
+                    disabled={!editing}
+                    readOnly={!editing}
+                  />
+                </label>
+                <label className="text-xs font-semibold uppercase text-muted-foreground">
+                  Front Slope
+                  <input
+                    className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-2 text-sm disabled:opacity-70"
+                    defaultValue={tee.frontSlope}
+                    disabled={!editing}
+                    readOnly={!editing}
+                  />
+                </label>
+                <label className="text-xs font-semibold uppercase text-muted-foreground">
+                  Back CR
+                  <input
+                    className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-2 text-sm disabled:opacity-70"
+                    defaultValue={tee.backCr}
+                    disabled={!editing}
+                    readOnly={!editing}
+                  />
+                </label>
+                <label className="text-xs font-semibold uppercase text-muted-foreground">
+                  Back Slope
+                  <input
+                    className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-2 text-sm disabled:opacity-70"
+                    defaultValue={tee.backSlope}
+                    disabled={!editing}
+                    readOnly={!editing}
+                  />
+                </label>
               </div>
               <p className="mt-2 text-xs text-muted-foreground">
                 Stored yardage total preserved · Yardages are not edited in the
@@ -219,31 +319,7 @@ export function CourseFixtureClient() {
         </div>
       </section>
 
-      <div className="flex flex-wrap gap-2">
-        {editing ? (
-          <>
-            <button
-              type="button"
-              className="inline-flex h-11 items-center rounded-xl bg-fairway px-4 text-sm font-semibold text-white"
-            >
-              Save Changes
-            </button>
-            <button
-              type="button"
-              className="inline-flex h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold"
-            >
-              Cancel Changes
-            </button>
-          </>
-        ) : (
-          <button
-            type="button"
-            className="inline-flex h-11 items-center rounded-xl bg-fairway px-4 text-sm font-semibold text-white"
-          >
-            Edit Course
-          </button>
-        )}
-      </div>
+      <EditControls editing={editing} placement="bottom" />
     </div>
   );
 }

@@ -306,16 +306,25 @@ export function ClubhouseSettings({
 function Card({
   title,
   body,
+  action,
   children,
 }: {
   title: string;
   body?: string;
+  action?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
     <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-      <h2 className="text-lg font-bold text-foreground">{title}</h2>
-      {body ? <p className="mt-1 text-sm text-muted-foreground">{body}</p> : null}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <h2 className="text-lg font-bold text-foreground">{title}</h2>
+          {body ? (
+            <p className="mt-1 text-sm text-muted-foreground">{body}</p>
+          ) : null}
+        </div>
+        {action ? <div className="shrink-0">{action}</div> : null}
+      </div>
       <div className="mt-4">{children}</div>
     </section>
   );
@@ -766,17 +775,68 @@ function CourseConfigSection({
     });
   }
 
+  function EditControls({ placement }: { placement: "top" | "bottom" }) {
+    if (editing) {
+      return (
+        <div
+          className={
+            placement === "top"
+              ? "flex flex-wrap items-center justify-end gap-2"
+              : "flex flex-wrap gap-2"
+          }
+        >
+          <button
+            type="button"
+            disabled={pending}
+            onClick={handleSave}
+            className="inline-flex h-11 items-center rounded-xl bg-fairway px-4 text-sm font-semibold text-white disabled:opacity-50"
+          >
+            Save Changes
+          </button>
+          <button
+            type="button"
+            disabled={pending}
+            onClick={cancelEdit}
+            className="inline-flex h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-50"
+          >
+            Cancel
+          </button>
+        </div>
+      );
+    }
+    if (placement === "top") {
+      return (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            disabled={pending}
+            onClick={beginEdit}
+            className="inline-flex h-11 items-center rounded-xl bg-fairway px-4 text-sm font-semibold text-white disabled:opacity-50"
+          >
+            Edit Course
+          </button>
+        </div>
+      );
+    }
+    return null;
+  }
+
   return (
     <div className="space-y-5">
       <Card
         title="Golf course configuration"
         body="Hole names, pars, and stroke indexes for this clubhouse. Tee yardages stay stored for competitions and are edited outside this table."
+        action={<EditControls placement="top" />}
       >
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="text-sm font-semibold text-foreground">
             Layout name
             <input
-              className="mt-1.5 h-11 w-full rounded-xl border border-border bg-background px-3 disabled:opacity-70"
+              className={`mt-1.5 h-11 w-full rounded-xl border px-3 disabled:opacity-70 ${
+                editing
+                  ? "border-fairway/40 bg-background ring-1 ring-fairway/20"
+                  : "border-border bg-muted/40"
+              }`}
               value={displayLayoutName}
               disabled={!editing || pending}
               onChange={(e) => setDraftLayoutName(e.target.value)}
@@ -785,7 +845,11 @@ function CourseConfigSection({
           <label className="text-sm font-semibold text-foreground">
             Holes
             <select
-              className="mt-1.5 h-11 w-full rounded-xl border border-border bg-background px-3 disabled:opacity-70"
+              className={`mt-1.5 h-11 w-full rounded-xl border px-3 disabled:opacity-70 ${
+                editing
+                  ? "border-fairway/40 bg-background ring-1 ring-fairway/20"
+                  : "border-border bg-muted/40"
+              }`}
               value={displayHolesCount}
               disabled={!editing || pending}
               onChange={(e) =>
@@ -824,7 +888,7 @@ function CourseConfigSection({
                   <td className="px-2 py-2">
                     {editing ? (
                       <input
-                        className="h-9 w-full min-w-[7rem] rounded-lg border border-border bg-background px-2"
+                        className="h-9 w-full min-w-[7rem] rounded-lg border border-fairway/40 bg-background px-2 ring-1 ring-fairway/20"
                         value={hole.name}
                         disabled={pending}
                         onChange={(e) =>
@@ -847,7 +911,7 @@ function CourseConfigSection({
                         type="number"
                         min={3}
                         max={6}
-                        className="h-9 w-16 rounded-lg border border-border bg-background px-2"
+                        className="h-9 w-16 rounded-lg border border-fairway/40 bg-background px-2 ring-1 ring-fairway/20"
                         value={hole.par}
                         disabled={pending}
                         onChange={(e) =>
@@ -870,7 +934,7 @@ function CourseConfigSection({
                         type="number"
                         min={1}
                         max={displayHolesCount}
-                        className="h-9 w-16 rounded-lg border border-border bg-background px-2"
+                        className="h-9 w-16 rounded-lg border border-fairway/40 bg-background px-2 ring-1 ring-fairway/20"
                         value={hole.stroke_index}
                         disabled={pending}
                         onChange={(e) =>
@@ -1027,37 +1091,7 @@ function CourseConfigSection({
         </p>
       ) : null}
 
-      <div className="flex flex-wrap gap-2">
-        {editing ? (
-          <>
-            <button
-              type="button"
-              disabled={pending}
-              onClick={handleSave}
-              className="inline-flex h-11 items-center rounded-xl bg-fairway px-4 text-sm font-semibold text-white disabled:opacity-50"
-            >
-              Save Changes
-            </button>
-            <button
-              type="button"
-              disabled={pending}
-              onClick={cancelEdit}
-              className="inline-flex h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-50"
-            >
-              Cancel Changes
-            </button>
-          </>
-        ) : (
-          <button
-            type="button"
-            disabled={pending}
-            onClick={beginEdit}
-            className="inline-flex h-11 items-center rounded-xl bg-fairway px-4 text-sm font-semibold text-white disabled:opacity-50"
-          >
-            Edit Course
-          </button>
-        )}
-      </div>
+      <EditControls placement="bottom" />
     </div>
   );
 }

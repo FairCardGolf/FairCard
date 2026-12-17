@@ -18,6 +18,7 @@ import { listTournamentDivisions } from "@/lib/tournaments/divisions";
 import { listTournamentMatches } from "@/lib/tournaments/matches";
 import { getFinalizationPreview } from "@/lib/tournaments/lifecycle";
 import { getTournamentHandicapProcessSummary } from "@/lib/tournaments/handicap-processing";
+import { getPrimaryCourseLayout } from "@/lib/settings/store";
 
 export const instant = false;
 
@@ -60,6 +61,7 @@ export default async function TournamentDetailPage({
     matches,
     finalizationPreview,
     handicapSummary,
+    courseLayout,
   ] = await Promise.all([
     listTournamentPlayers(session, id).catch(() => []),
     listTournamentTeams(session, id).catch(() => []),
@@ -72,6 +74,7 @@ export default async function TournamentDetailPage({
     tournament.finalized_at
       ? getTournamentHandicapProcessSummary(session, id).catch(() => null)
       : Promise.resolve(null),
+    getPrimaryCourseLayout(session).catch(() => null),
   ]);
 
   const pairingsByRound: Record<
@@ -117,6 +120,7 @@ export default async function TournamentDetailPage({
         pairingsByRound={pairingsByRound}
         leaderboard={leaderboard}
         courseSetup={courseForUi}
+        courseLayout={courseLayout}
         divisions={divisions}
         matches={matches}
         scorecard={scorecard}

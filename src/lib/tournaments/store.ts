@@ -8,7 +8,16 @@ import {
   buildTournamentJoinCodeCandidate,
 } from "@/lib/join-codes";
 import { defaultHoleSetup } from "@/lib/scoring/hole-setup";
+import { getPrimaryCourseLayout } from "@/lib/settings/store";
+import {
+  applyCourseSide,
+  holeSetupFromLayout,
+  inferRoundCourseSide,
+  resolveRatingsFromLayout,
+} from "@/lib/tournaments/clubhouse-course";
 import type {
+  CourseSide,
+  TeeSelection,
   Tournament,
   TournamentInput,
   TournamentListFilters,
@@ -355,24 +364,41 @@ export async function createTournamentForManager(
     throw new Error("Could not create the tournament.");
   }
 
-  const roundRows = input.rounds.map((r) => ({
-    id: randomUUID(),
-    tournament_id: tournamentRow!.id,
-    round_number: r.round_number,
-    round_date: r.round_date,
-    start_time: r.start_time,
-    first_tee_time: r.first_tee_time ?? r.start_time,
-    tee_selection: r.tee_selection,
-    start_style: r.start_style,
-    tee_interval_minutes: r.tee_interval_minutes,
-    starting_hole: r.starting_hole,
-    holes: r.holes,
-    course_rating: r.course_rating ?? null,
-    slope_rating: r.slope_rating ?? null,
-    tee_par: r.tee_par ?? null,
-    status: "scheduled",
-    notes: "",
-  }));
+  const layout = await getPrimaryCourseLayout(session).catch(() => null);
+
+  const roundRows = input.rounds.map((r) => {
+    const side = inferRoundCourseSide({
+      holes: r.holes ?? input.holes,
+      starting_hole: r.starting_hole ?? input.starting_hole,
+      tournamentSide: input.course_side,
+    });
+    const auto = resolveRatingsFromLayout(
+      layout,
+      r.tee_selection ?? input.tee_selection,
+      side
+    );
+    // Prefer explicit round overrides when the manager supplied a complete set.
+    const hasOverride =
+      r.course_rating != null && r.slope_rating != null && r.tee_par != null;
+    return {
+      id: randomUUID(),
+      tournament_id: tournamentRow!.id,
+      round_number: r.round_number,
+      round_date: r.round_date,
+      start_time: r.start_time,
+      first_tee_time: r.first_tee_time ?? r.start_time,
+      tee_selection: r.tee_selection,
+      start_style: r.start_style,
+      tee_interval_minutes: r.tee_interval_minutes,
+      starting_hole: r.starting_hole,
+      holes: r.holes,
+      course_rating: hasOverride ? r.course_rating! : auto.course_rating,
+      slope_rating: hasOverride ? r.slope_rating! : auto.slope_rating,
+      tee_par: hasOverride ? r.tee_par! : auto.tee_par,
+      status: "scheduled",
+      notes: "",
+    };
+  });
 
   const { error: roundsError } = await supabase
     .from("tournament_rounds")
@@ -388,7 +414,40 @@ export async function createTournamentForManager(
     throw new Error("Could not create tournament rounds.");
   }
 
-  const holeRows = defaultHoleSetup(input.holes).map((h) => ({
+  // Seed tournament hole snapshot from clubhouse Settings → Course when available.
+  // Do not overwrite later; this is a one-time snapshot for scoring.
+  const clubhouseHoles =
+    layout && layout.holes.length > 0
+      ? holeSetupFromLayout(layout.holes, input.course_side)
+      : [];
+  const seedHoles =
+    clubhouseHoles.length === input.holes
+      ? clubhouseHoles
+      : defaultHoleSetup(input.holes);
+
+  // Also seed tournament-level ratings from the default tee when unset.
+  const tournamentAuto = resolveRatingsFromLayout(
+    layout,
+    input.tee_selection,
+    input.course_side
+  );
+  if (
+    tournamentAuto.course_rating != null &&
+    tournamentAuto.slope_rating != null &&
+    tournamentAuto.tee_par != null
+  ) {
+    await supabase
+      .from("tournaments")
+      .update({
+        course_rating: tournamentAuto.course_rating,
+        slope_rating: tournamentAuto.slope_rating,
+        tee_par: tournamentAuto.tee_par,
+      })
+      .eq("id", tournamentRow.id)
+      .eq("clubhouse_id", clubhouse.id);
+  }
+
+  const holeRows = seedHoles.map((h) => ({
     id: randomUUID(),
     tournament_id: tournamentRow!.id,
     hole_number: h.hole_number,
@@ -484,29 +543,133 @@ export async function updateTournamentForManager(
     .delete()
     .eq("tournament_id", tournamentId);
 
+  const layout = await getPrimaryCourseLayout(session).catch(() => null);
   const { error: roundsError } = await supabase.from("tournament_rounds").insert(
-    input.rounds.map((r) => ({
-      tournament_id: tournamentId,
-      round_number: r.round_number,
-      round_date: r.round_date,
-      start_time: r.start_time,
-      first_tee_time: r.first_tee_time ?? r.start_time,
-      tee_selection: r.tee_selection,
-      start_style: r.start_style,
-      tee_interval_minutes: r.tee_interval_minutes,
-      starting_hole: r.starting_hole,
-      holes: r.holes,
-      course_rating: r.course_rating ?? null,
-      slope_rating: r.slope_rating ?? null,
-      tee_par: r.tee_par ?? null,
-      status: "scheduled",
-      notes: "",
-    }))
+    input.rounds.map((r) => {
+      const side = inferRoundCourseSide({
+        holes: r.holes ?? input.holes,
+        starting_hole: r.starting_hole ?? input.starting_hole,
+        tournamentSide: input.course_side,
+      });
+      const auto = resolveRatingsFromLayout(
+        layout,
+        r.tee_selection ?? input.tee_selection,
+        side
+      );
+      const hasOverride =
+        r.course_rating != null && r.slope_rating != null && r.tee_par != null;
+      return {
+        tournament_id: tournamentId,
+        round_number: r.round_number,
+        round_date: r.round_date,
+        start_time: r.start_time,
+        first_tee_time: r.first_tee_time ?? r.start_time,
+        tee_selection: r.tee_selection,
+        start_style: r.start_style,
+        tee_interval_minutes: r.tee_interval_minutes,
+        starting_hole: r.starting_hole,
+        holes: r.holes,
+        course_rating: hasOverride ? r.course_rating! : auto.course_rating,
+        slope_rating: hasOverride ? r.slope_rating! : auto.slope_rating,
+        tee_par: hasOverride ? r.tee_par! : auto.tee_par,
+        status: "scheduled",
+        notes: "",
+      };
+    })
   );
 
   if (roundsError) {
     console.error("updateTournament rounds:", roundsError);
     throw new Error("Could not update tournament rounds.");
+  }
+}
+
+export type TournamentRoundConfigInput = {
+  round_date: string;
+  start_time: string;
+  tee_selection: TeeSelection;
+  holes: 9 | 18;
+  course_side: CourseSide;
+  start_style?: TournamentRound["start_style"];
+  /** Authorized override — when all three set, keep instead of clubhouse auto. */
+  course_rating?: number | null;
+  slope_rating?: number | null;
+  tee_par?: number | null;
+};
+
+/**
+ * Update a single round's schedule/tee/side. Auto-fills CR/Slope/par from
+ * Settings → Course unless a complete authorized override is provided.
+ * Does not rewrite tournament_holes snapshots once the tournament has started.
+ */
+export async function updateTournamentRoundConfig(
+  session: ManagerSession,
+  tournamentId: string,
+  roundId: string,
+  input: TournamentRoundConfigInput
+): Promise<void> {
+  const tournament = await getTournamentForManager(session, tournamentId);
+  if (!tournament) throw new Error("Tournament not found.");
+  if (tournament.finalized_at) {
+    throw new Error("Finalized tournaments cannot change round course settings.");
+  }
+
+  const round = tournament.rounds?.find((r) => r.id === roundId);
+  if (!round) throw new Error("Tournament round not found.");
+
+  await requireManagerClubhouseId(session);
+  const sideConfig = applyCourseSide(input.course_side);
+  const layout = await getPrimaryCourseLayout(session).catch(() => null);
+  const auto = resolveRatingsFromLayout(
+    layout,
+    input.tee_selection,
+    input.course_side
+  );
+
+  const hasOverride =
+    input.course_rating != null &&
+    input.slope_rating != null &&
+    input.tee_par != null;
+
+  const course_rating = hasOverride
+    ? input.course_rating!
+    : auto.course_rating;
+  const slope_rating = hasOverride ? input.slope_rating! : auto.slope_rating;
+  const tee_par = hasOverride ? input.tee_par! : auto.tee_par;
+
+  if (
+    slope_rating != null &&
+    (slope_rating < 55 || slope_rating > 155)
+  ) {
+    throw new Error("Slope rating must be between 55 and 155.");
+  }
+
+  // Preserve tournament_holes and historical rating snapshots. Per-round tee /
+  // side / ratings live on tournament_rounds only — clubhouse edits later must
+  // not rewrite active or completed tournament hole cards.
+
+  const supabase = requireSupabase();
+  const { error } = await supabase
+    .from("tournament_rounds")
+    .update({
+      round_date: input.round_date,
+      start_time: input.start_time,
+      first_tee_time: input.start_time,
+      tee_selection: input.tee_selection,
+      holes: sideConfig.holes,
+      starting_hole: sideConfig.starting_hole,
+      start_style: input.start_style ?? round.start_style,
+      course_rating,
+      slope_rating,
+      tee_par,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", roundId)
+    .eq("tournament_id", tournamentId);
+
+  if (error) {
+    console.error("updateTournamentRoundConfig:", error);
+    throw new Error("Could not update tournament round.");
   }
 }
 
