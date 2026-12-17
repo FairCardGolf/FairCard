@@ -120,15 +120,23 @@ export async function calculateWeeklyTeamPayouts(options: {
 
   const { data: cards } = await supabase
     .from("league_scorecards")
-    .select("golfer_id, guest_golfer_id, gross_total")
+    .select("golfer_id, gross_total")
     .eq("league_event_id", options.eventId);
   const grossByGolfer = new Map<string, number>();
   const grossByGuest = new Map<string, number>();
   for (const c of cards ?? []) {
     if (c.gross_total == null) continue;
     if (c.golfer_id) grossByGolfer.set(String(c.golfer_id), Number(c.gross_total));
-    if (c.guest_golfer_id)
-      grossByGuest.set(String(c.guest_golfer_id), Number(c.gross_total));
+  }
+  // Guest scores live on guest_golf_rounds (league_scorecards is registered-only).
+  const { data: guestRounds } = await supabase
+    .from("guest_golf_rounds")
+    .select("guest_golfer_id, gross_total")
+    .eq("league_event_id", options.eventId);
+  for (const g of guestRounds ?? []) {
+    if (g.guest_golfer_id && g.gross_total != null) {
+      grossByGuest.set(String(g.guest_golfer_id), Number(g.gross_total));
+    }
   }
 
   const teamIds = new Set<string>();
