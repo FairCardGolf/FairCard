@@ -67,6 +67,15 @@ export function LeaguePayoutsPanel({ league }: { league: League }) {
       leagueTeamId: string;
       amountDollars: number;
       position: number;
+      partnershipLabel?: string;
+      hadSubstitute?: boolean;
+      attribution?: {
+        memberShares: Array<{
+          displayName: string;
+          amountDollars: number;
+        }>;
+        substituteNotes: string[];
+      };
     }>;
   } | null>(null);
   const [distributions, setDistributions] = useState<DistributionRow[]>([]);
@@ -120,26 +129,12 @@ export function LeaguePayoutsPanel({ league }: { league: League }) {
         setLiveResult(null);
         return;
       }
-      const data = result.data as {
-        awardedDollars: number;
-        unallocatedDollars: number;
-        remainingPotDollars: number;
-        lines: Array<{
-          golferId: string;
-          amountDollars: number;
-          flightIndex: number;
-        }>;
-      };
-      setLiveResult({
-        awardedDollars: data.awardedDollars,
-        unallocatedDollars: data.unallocatedDollars,
-        remainingPotDollars: data.remainingPotDollars,
-        lines: data.lines,
-      });
+      const data = result.data as NonNullable<typeof liveResult>;
+      setLiveResult(data);
       setMessage(
         finalize
-          ? `Finalized individual payouts: $${data.awardedDollars} awarded, $${data.unallocatedDollars} retained.`
-          : `Provisional individual payouts: $${data.awardedDollars} calculated.`
+          ? `Finalized individual allocations: $${data.awardedDollars} calculated, $${data.unallocatedDollars} unallocated.`
+          : `Provisional individual allocations: $${data.awardedDollars}.`
       );
       const potResult = await loadPrizePotAction(league.id);
       if (potResult.ok) setPot((potResult.data as PotSummary | null) ?? null);
@@ -166,8 +161,8 @@ export function LeaguePayoutsPanel({ league }: { league: League }) {
       setTeamResult(data);
       setMessage(
         finalize
-          ? `Finalized team payouts: $${data.awardedDollars} awarded, $${data.unallocatedDollars} retained.`
-          : `Provisional team payouts: $${data.awardedDollars} calculated across ${data.teams.length} teams.`
+          ? `Finalized team allocations: $${data.awardedDollars} to original partnerships (substitutes do not share team prizes).`
+          : `Provisional team allocations: $${data.awardedDollars} across ${data.teams.length} teams.`
       );
       const potResult = await loadPrizePotAction(league.id);
       if (potResult.ok) setPot((potResult.data as PotSummary | null) ?? null);
@@ -180,17 +175,13 @@ export function LeaguePayoutsPanel({ league }: { league: League }) {
       setMessage("Enter a positive whole-dollar amount.");
       return;
     }
-    if (!eosReason.trim()) {
-      setMessage("A reason is required.");
-      return;
-    }
-    if (!eosGolferId.trim()) {
-      setMessage("Select a recipient golfer ID.");
+    if (!eosReason.trim() || !eosGolferId.trim()) {
+      setMessage("Recipient and reason are required.");
       return;
     }
     if (
       !window.confirm(
-        `Distribute $${amount} from the remaining prize fund to golfer ${eosGolferId}? This is audited and cannot silently overwrite paid records.`
+        `Record a $${amount} end-of-season allocation calculation for golfer ${eosGolferId}? FairCard does not transfer money — the clubhouse distributes funds.`
       )
     ) {
       return;
@@ -201,7 +192,7 @@ export function LeaguePayoutsPanel({ league }: { league: League }) {
         reason: eosReason,
         recipientGolferId: eosGolferId.trim(),
       });
-      setMessage(result.message ?? (result.ok ? "Distributed." : "Failed."));
+      setMessage(result.message ?? (result.ok ? "Recorded." : "Failed."));
       if (result.ok) {
         setEosAmount("");
         setEosReason("");
@@ -212,47 +203,52 @@ export function LeaguePayoutsPanel({ league }: { league: League }) {
 
   const retained = pot?.retained_dollars ?? 0;
   const selectedWeek = events.find((e) => e.id === eventId);
+  const resultsPdfHref = eventId
+    ? `/api/leagues/${league.id}/payouts/weekly-results-pdf?eventId=${encodeURIComponent(eventId)}`
+    : null;
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold text-foreground">Payouts</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Competition results and prize fund tracking. Configure prize fund,
-            flights, and allocations in{" "}
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+            Competition results and calculated prize allocations. FairCard does
+            not collect fees or pay golfers — the clubhouse holds and distributes
+            prize money. Configure the prize fund in{" "}
             <Link
               href={`/dashboard/leagues/${league.id}/edit`}
               className="font-medium text-fairway-dark underline"
             >
-              Edit League Settings
+              League Settings
             </Link>
             .
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          {resultsPdfHref ? (
+            <>
+              <a
+                href={resultsPdfHref}
+                className="rounded-xl bg-fairway px-3 py-2 text-sm font-semibold text-white"
+              >
+                Download weekly results PDF
+              </a>
+              <button
+                type="button"
+                className="rounded-xl border border-border px-3 py-2 text-sm font-semibold hover:bg-muted"
+                onClick={() => window.open(resultsPdfHref, "_blank")}
+              >
+                Print
+              </button>
+            </>
+          ) : null}
           <a
             href={`/api/leagues/${league.id}/payouts/prize-fund-pdf`}
             className="rounded-xl border border-border px-3 py-2 text-sm font-semibold hover:bg-muted"
           >
-            Prize fund PDF
+            Season fund PDF
           </a>
-          {eventId ? (
-            <>
-              <a
-                href={`/api/leagues/${league.id}/payouts/weekly-individual-pdf?eventId=${encodeURIComponent(eventId)}`}
-                className="rounded-xl border border-border px-3 py-2 text-sm font-semibold hover:bg-muted"
-              >
-                Weekly individual PDF
-              </a>
-              <a
-                href={`/api/leagues/${league.id}/payouts/weekly-team-pdf?eventId=${encodeURIComponent(eventId)}`}
-                className="rounded-xl border border-border px-3 py-2 text-sm font-semibold hover:bg-muted"
-              >
-                Weekly team PDF
-              </a>
-            </>
-          ) : null}
         </div>
       </div>
 
@@ -270,28 +266,28 @@ export function LeaguePayoutsPanel({ league }: { league: League }) {
           value={pot ? `$${pot.awarded_dollars}` : "—"}
         />
         <SummaryCard
-          label="Remaining fund"
+          label="Remaining (calculated)"
           value={pot ? `$${pot.remaining_dollars}` : "—"}
         />
         <SummaryCard
-          label="Retained / unallocated"
-          value={pot ? `$${Math.max(retained, 0)}` : "—"}
+          label="Unallocated / retained"
+          value={pot ? `$${retained}` : "—"}
         />
       </div>
 
       {!pot?.confirmed_at ? (
         <p className="rounded-xl border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
-          Confirm the season prize fund in Edit League Settings before finalizing
-          weekly payouts.
+          Confirm the season prize fund in League Settings before finalizing
+          weekly allocation calculations.
         </p>
       ) : null}
 
       <div className="flex flex-wrap gap-2">
         {(
           [
-            ["individual", "Individual Payouts"],
-            ["team", "Team Payouts"],
-            ["history", "Payout History"],
+            ["individual", "Individual Flights"],
+            ["team", "Team Results"],
+            ["history", "History"],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -344,7 +340,7 @@ export function LeaguePayoutsPanel({ league }: { league: League }) {
               onClick={() => calculate(true)}
               className="h-10 rounded-xl bg-fairway px-4 text-sm font-semibold text-white disabled:opacity-50"
             >
-              Finalize week payouts
+              Finalize allocations
             </button>
           </>
         ) : null}
@@ -364,7 +360,7 @@ export function LeaguePayoutsPanel({ league }: { league: League }) {
               onClick={() => calculateTeam(true)}
               className="h-10 rounded-xl bg-fairway px-4 text-sm font-semibold text-white disabled:opacity-50"
             >
-              Finalize team payouts
+              Finalize team allocations
             </button>
           </>
         ) : null}
@@ -393,12 +389,13 @@ export function LeaguePayoutsPanel({ league }: { league: League }) {
                     colSpan={3}
                     className="px-3 py-8 text-center text-muted-foreground"
                   >
-                    No individual payout lines for this week yet. Calculate after
-                    scorecards are submitted and the week is finalized
+                    No individual flight results yet
                     {selectedWeek
-                      ? ` (Week ${selectedWeek.week_number})`
+                      ? ` for Week ${selectedWeek.week_number}`
                       : ""}
-                    .
+                    . Calculate after scorecards are in and the week is
+                    finalized. Download the weekly results PDF for the printable
+                    report.
                   </td>
                 </tr>
               ) : (
@@ -419,13 +416,6 @@ export function LeaguePayoutsPanel({ league }: { league: League }) {
               )}
             </tbody>
           </table>
-          {liveResult ? (
-            <p className="border-t border-border px-3 py-2 text-xs text-muted-foreground">
-              Awarded ${liveResult.awardedDollars} · Retained $
-              {liveResult.unallocatedDollars} · Remaining fund $
-              {liveResult.remainingPotDollars}
-            </p>
-          ) : null}
         </div>
       ) : null}
 
@@ -435,26 +425,24 @@ export function LeaguePayoutsPanel({ league }: { league: League }) {
             <thead className="border-b border-border text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
                 <th className="px-3 py-2">Pos</th>
-                <th className="px-3 py-2">Team</th>
+                <th className="px-3 py-2">Partnership</th>
                 <th className="px-3 py-2">Gross</th>
                 <th className="px-3 py-2">HCP</th>
                 <th className="px-3 py-2">Net</th>
-                <th className="px-3 py-2">Prize</th>
+                <th className="px-3 py-2">Team prize</th>
+                <th className="px-3 py-2">Attribution</th>
               </tr>
             </thead>
             <tbody>
               {!teamResult || teamResult.teams.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={6}
+                    colSpan={7}
                     className="px-3 py-8 text-center text-muted-foreground"
                   >
-                    No team payout lines yet. Rankings use combined net (gross −
-                    decimal payout handicaps), not match-play points. Scope:{" "}
-                    {pot?.team_payout_scope === "league"
-                      ? "league-wide"
-                      : "per division"}
-                    .
+                    Team results rank by combined net using actual scores and
+                    decimal payout handicaps. Prizes always belong to the
+                    original partnership (Team ID) — substitutes do not share.
                   </td>
                 </tr>
               ) : (
@@ -465,13 +453,22 @@ export function LeaguePayoutsPanel({ league }: { league: League }) {
                     const line = teamResult.lines.find(
                       (l) => l.leagueTeamId === team.leagueTeamId
                     );
+                    const shares = line?.attribution?.memberShares ?? [];
+                    const subs = line?.attribution?.substituteNotes ?? [];
                     return (
                       <tr
                         key={team.leagueTeamId}
                         className="border-b border-border last:border-0"
                       >
                         <td className="px-3 py-2">{line?.position ?? "—"}</td>
-                        <td className="px-3 py-2 font-medium">{team.label}</td>
+                        <td className="px-3 py-2 font-medium">
+                          {line?.partnershipLabel ?? team.label}
+                          {line?.hadSubstitute ? (
+                            <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
+                              {subs[0] ?? "Substitute played"}
+                            </span>
+                          ) : null}
+                        </td>
                         <td className="px-3 py-2">{team.combinedGross}</td>
                         <td className="px-3 py-2">
                           {team.combinedHandicap.toFixed(2)}
@@ -482,19 +479,19 @@ export function LeaguePayoutsPanel({ league }: { league: League }) {
                         <td className="px-3 py-2 font-semibold">
                           ${line?.amountDollars ?? 0}
                         </td>
+                        <td className="px-3 py-2 text-xs text-muted-foreground">
+                          {shares.length
+                            ? shares
+                                .map((s) => `${s.displayName} $${s.amountDollars}`)
+                                .join(" · ")
+                            : "—"}
+                        </td>
                       </tr>
                     );
                   })
               )}
             </tbody>
           </table>
-          {teamResult ? (
-            <p className="border-t border-border px-3 py-2 text-xs text-muted-foreground">
-              Awarded ${teamResult.awardedDollars} · Retained $
-              {teamResult.unallocatedDollars} · Remaining fund $
-              {teamResult.remainingPotDollars}
-            </p>
-          ) : null}
         </div>
       ) : null}
 
@@ -517,9 +514,8 @@ export function LeaguePayoutsPanel({ league }: { league: League }) {
                       colSpan={4}
                       className="px-3 py-8 text-center text-muted-foreground"
                     >
-                      No end-of-season distributions yet. Weekly finalized
-                      payouts remain in individual records; leftovers stay in
-                      the remaining fund until manually distributed.
+                      No end-of-season allocation records yet. These are
+                      calculation records only — the clubhouse pays recipients.
                     </td>
                   </tr>
                 ) : (
@@ -549,11 +545,12 @@ export function LeaguePayoutsPanel({ league }: { league: League }) {
 
           <div className="rounded-2xl border border-border p-4">
             <h3 className="text-sm font-bold text-foreground">
-              End-of-season remaining fund
+              End-of-season allocation record
             </h3>
             <p className="mt-1 text-xs text-muted-foreground">
-              Manual audited distribution only. Whole dollars, floor rounding.
-              Available: ${pot?.remaining_dollars ?? 0}.
+              Optional calculated allocation of remaining unallocated funds.
+              Does not transfer money. Available: $
+              {pot?.remaining_dollars ?? 0}.
             </p>
             <div className="mt-3 grid gap-3 sm:grid-cols-3">
               <label className="text-sm">
@@ -573,7 +570,6 @@ export function LeaguePayoutsPanel({ league }: { league: League }) {
                   className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 font-mono text-xs"
                   value={eosGolferId}
                   onChange={(e) => setEosGolferId(e.target.value)}
-                  placeholder="Permanent golfer UUID"
                 />
               </label>
               <label className="text-sm sm:col-span-3">
@@ -582,7 +578,6 @@ export function LeaguePayoutsPanel({ league }: { league: League }) {
                   className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2"
                   value={eosReason}
                   onChange={(e) => setEosReason(e.target.value)}
-                  placeholder="End-of-season leftover distribution"
                 />
               </label>
             </div>
@@ -590,9 +585,9 @@ export function LeaguePayoutsPanel({ league }: { league: League }) {
               type="button"
               disabled={pending || !pot?.confirmed_at}
               onClick={distributeEos}
-              className="mt-3 h-10 rounded-xl bg-fairway px-4 text-sm font-semibold text-white disabled:opacity-50"
+              className="mt-3 h-10 rounded-xl border border-border px-4 text-sm font-semibold hover:bg-muted disabled:opacity-50"
             >
-              Confirm distribution
+              Record allocation
             </button>
           </div>
         </div>

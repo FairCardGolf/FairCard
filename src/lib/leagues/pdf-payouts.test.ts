@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   buildPrizeFundSummaryPdf,
+  buildWeeklyCombinedResultsPdf,
   buildWeeklyIndividualPayoutsPdf,
   buildWeeklyTeamPayoutsPdf,
 } from "@/lib/leagues/pdf-payouts";
@@ -54,6 +55,49 @@ describe("payout PDF exports", () => {
       ],
     });
     assert.equal(String.fromCharCode(...bytes.slice(0, 4)), "%PDF");
+  });
+
+  it("builds a combined weekly results PDF with flights, teams, and fund summary", async () => {
+    const bytes = await buildWeeklyCombinedResultsPdf({
+      clubhouseName: "FCG Test",
+      leagueName: "Wednesday Men",
+      seasonYear: 2026,
+      weekNumber: 1,
+      eventDate: "2026-04-01",
+      startingFund: 4000,
+      weeklyBudget: 400,
+      individualAwarded: 200,
+      teamAwarded: 192,
+      weeklyUnallocated: 8,
+      remainingSeasonFund: 3608,
+      individualRows: [
+        {
+          flightNumber: 1,
+          handicapRange: "0.0–7.8",
+          position: 1,
+          golferName: "Nick Kellen",
+          gross: 41,
+          handicap: 7.84,
+          net: 33.16,
+          prizeDollars: 40,
+        },
+      ],
+      teamRows: [
+        {
+          divisionName: "1:00 PM",
+          position: 1,
+          partnershipLabel: "Nick / Tony",
+          substituteNote: "Frank substituted for Tony",
+          combinedGross: 80,
+          combinedHandicap: 13.09,
+          combinedNet: 66.91,
+          teamPrizeDollars: 40,
+          memberShareLabels: ["Nick $20", "Tony $20"],
+        },
+      ],
+    });
+    assert.equal(String.fromCharCode(...bytes.slice(0, 4)), "%PDF");
+    assert.ok(bytes.length > 800);
   });
 
   it("builds a prize fund summary PDF", async () => {

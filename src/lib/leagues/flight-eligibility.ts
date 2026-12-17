@@ -9,8 +9,11 @@
  * - Guest substitutes: excluded by default (configurable)
  *
  * Team matchup attribution always uses the scheduled team — substitutes still
- * contribute to the original team's match points. Individual payouts never
- * attribute to the absent golfer.
+ * contribute to the original team's match points. Team prize dollars always
+ * belong to the original permanent partnership / Team ID (substitutes get $0
+ * of team prizes). Individual flight payouts remain separate and use actual
+ * participating golfer eligibility — never attribute individual prizes to the
+ * absent roster golfer.
  */
 export type FlightEligibilitySettings = {
   include_unenrolled_registered_subs: boolean;
