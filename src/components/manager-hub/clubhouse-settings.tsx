@@ -556,9 +556,7 @@ function CourseConfigSection({
   const [layoutName, setLayoutName] = useState(
     initial?.layout.name ?? "Main Course"
   );
-  // Tee boxes / ratings remain in state and are persisted on save so
-  // removing the Tee Boxes UI does not delete underlying rating data.
-  const [tees] = useState<CourseTeeInput[]>(
+  const [tees, setTees] = useState<CourseTeeInput[]>(
     initial?.tees?.length ? initial.tees : DEFAULT_TEES
   );
   const [holes, setHoles] = useState<CourseHoleRow[]>(() => {
@@ -576,21 +574,32 @@ function CourseConfigSection({
   });
   const [editing, setEditing] = useState(false);
   const [draftHoles, setDraftHoles] = useState<CourseHoleRow[]>(holes);
+  const [draftTees, setDraftTees] = useState<CourseTeeInput[]>(tees);
   const [draftLayoutName, setDraftLayoutName] = useState(layoutName);
   const [draftHolesCount, setDraftHolesCount] = useState<9 | 18>(holesCount);
   const [validationError, setValidationError] = useState<string | null>(null);
 
   const displayHoles = editing ? draftHoles : holes;
+  const displayTees = editing ? draftTees : tees;
   const displayHolesCount = editing ? draftHolesCount : holesCount;
   const displayLayoutName = editing ? draftLayoutName : layoutName;
 
   const totals = useMemo(
-    () => computeCourseTotals(displayHoles, tees),
-    [displayHoles, tees]
+    () => computeCourseTotals(displayHoles, displayTees),
+    [displayHoles, displayTees]
   );
 
+  function cloneHoles(rows: CourseHoleRow[]) {
+    return rows.map((h) => ({ ...h, yardages: { ...h.yardages } }));
+  }
+
+  function cloneTees(rows: CourseTeeInput[]) {
+    return rows.map((t) => ({ ...t }));
+  }
+
   function beginEdit() {
-    setDraftHoles(holes.map((h) => ({ ...h, yardages: { ...h.yardages } })));
+    setDraftHoles(cloneHoles(holes));
+    setDraftTees(cloneTees(tees));
     setDraftLayoutName(layoutName);
     setDraftHolesCount(holesCount);
     setValidationError(null);
@@ -598,7 +607,8 @@ function CourseConfigSection({
   }
 
   function cancelEdit() {
-    setDraftHoles(holes.map((h) => ({ ...h, yardages: { ...h.yardages } })));
+    setDraftHoles(cloneHoles(holes));
+    setDraftTees(cloneTees(tees));
     setDraftLayoutName(layoutName);
     setDraftHolesCount(holesCount);
     setValidationError(null);
@@ -609,7 +619,7 @@ function CourseConfigSection({
     setDraftHolesCount(next);
     setDraftHoles((prev) => {
       const base = defaultHoles(next);
-      const teeKeys = tees.map((t) => t.id ?? t.name);
+      const teeKeys = draftTees.map((t) => t.id ?? t.name);
       return base.map((h) => {
         const existing = prev.find((p) => p.hole_number === h.hole_number);
         return {
@@ -632,9 +642,36 @@ function CourseConfigSection({
     });
   }
 
+  function addTee() {
+    const name = `Custom ${draftTees.length + 1}`;
+    setDraftTees((prev) => [
+      ...prev,
+      {
+        name,
+        color: "#64748b",
+        sort_order: prev.length,
+        gender_category: "all",
+        course_rating: null,
+        slope_rating: null,
+        front_course_rating: null,
+        front_slope_rating: null,
+        back_course_rating: null,
+        back_slope_rating: null,
+      },
+    ]);
+    // Preserve underlying yardage slots for validation/save without showing
+    // tee yardage columns in the hole table.
+    setDraftHoles((prev) =>
+      prev.map((h) => ({
+        ...h,
+        yardages: { ...h.yardages, [name]: h.yardages[name] ?? 350 },
+      }))
+    );
+  }
+
   function handleSave() {
-    // Validate holes/SI on save only — temporary duplicates while editing are allowed.
-    // Existing tee ratings & yardages are preserved and re-saved with the layout.
+    // Hole SI duplicates are validated on save only so managers can rearrange
+    // indexes within one editing session.
     if (draftHoles.length !== draftHolesCount) {
       setValidationError(`Exactly ${draftHolesCount} holes are required.`);
       return;
@@ -663,16 +700,69 @@ function CourseConfigSection({
         return;
       }
     }
+    if (draftTees.length === 0) {
+      setValidationError("Add at least one tee box.");
+      return;
+    }
+    for (const tee of draftTees) {
+      if (!tee.name.trim()) {
+        setValidationError("Each tee box needs a name.");
+        return;
+      }
+      if (
+        tee.slope_rating != null &&
+        (tee.slope_rating < 55 || tee.slope_rating > 155)
+      ) {
+        setValidationError(
+          `Slope rating for ${tee.name} must be between 55 and 155.`
+        );
+        return;
+      }
+      const hasAnyRating =
+        tee.course_rating != null ||
+        tee.slope_rating != null ||
+        tee.front_course_rating != null ||
+        tee.front_slope_rating != null ||
+        tee.back_course_rating != null ||
+        tee.back_slope_rating != null;
+      const hasFull18 =
+        tee.course_rating != null && tee.slope_rating != null;
+      if (hasAnyRating && !hasFull18) {
+        const hasFrontPair =
+          tee.front_course_rating != null && tee.front_slope_rating != null;
+        const hasBackPair =
+          tee.back_course_rating != null && tee.back_slope_rating != null;
+        if (!hasFrontPair && !hasBackPair && !hasFull18) {
+          setValidationError(
+            `Provide Course Rating and Slope together for ${tee.name}, or leave ratings blank. FairCard never invents zeros.`
+          );
+          return;
+        }
+      }
+    }
+
+    // Ensure every tee still has yardage slots so saveCourseConfiguration
+    // validation succeeds without showing yardage columns in the UI.
+    const holesWithYardages = draftHoles.map((h) => {
+      const yardages = { ...h.yardages };
+      for (const tee of draftTees) {
+        const key = tee.id ?? tee.name;
+        if (yardages[key] == null) yardages[key] = 350;
+      }
+      return { ...h, yardages };
+    });
+
     setValidationError(null);
-    setHoles(draftHoles);
+    setHoles(holesWithYardages);
+    setTees(cloneTees(draftTees));
     setLayoutName(draftLayoutName);
     setHolesCount(draftHolesCount);
     setEditing(false);
     onSave({
       layoutName: draftLayoutName,
       holesCount: draftHolesCount,
-      tees,
-      holes: draftHoles,
+      tees: draftTees,
+      holes: holesWithYardages,
     });
   }
 
@@ -680,7 +770,7 @@ function CourseConfigSection({
     <div className="space-y-5">
       <Card
         title="Golf course configuration"
-        body="Hole names, pars, and stroke indexes for this clubhouse. Existing tee boxes, yardages, and course/slope ratings stay stored for the handicap engine and are not shown here."
+        body="Hole names, pars, and stroke indexes for this clubhouse. Tee yardages stay stored for competitions and are edited outside this table."
       >
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="text-sm font-semibold text-foreground">
@@ -814,45 +904,160 @@ function CourseConfigSection({
             </tbody>
           </table>
         </div>
+      </Card>
 
-        {validationError ? (
-          <p className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800 dark:border-rose-800/50 dark:bg-rose-950/40 dark:text-rose-300">
-            {validationError}
-          </p>
-        ) : null}
-
-        <div className="mt-4 flex flex-wrap gap-2">
+      <Card
+        title="Tee boxes and course ratings"
+        body="Provide Course Rating and Slope together — FairCard never invents missing values. Net scoring stays blocked until ratings exist."
+      >
+        <div className="space-y-4">
+          {displayTees.map((tee, idx) => {
+            const key = tee.id ?? tee.name;
+            return (
+              <div key={key} className="rounded-xl border border-border p-4">
+                <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                  <label className="text-xs font-semibold uppercase text-muted-foreground">
+                    Tee name
+                    <input
+                      className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-2 text-sm disabled:opacity-70"
+                      value={tee.name}
+                      disabled={!editing || pending}
+                      onChange={(e) => {
+                        const nextName = e.target.value;
+                        const prevKey = tee.id ?? tee.name;
+                        setDraftTees((prev) =>
+                          prev.map((t, i) =>
+                            i === idx ? { ...t, name: nextName } : t
+                          )
+                        );
+                        if (!tee.id && prevKey !== nextName) {
+                          setDraftHoles((prev) =>
+                            prev.map((h) => {
+                              const yardages = { ...h.yardages };
+                              if (yardages[prevKey] != null) {
+                                yardages[nextName] = yardages[prevKey];
+                                delete yardages[prevKey];
+                              }
+                              return { ...h, yardages };
+                            })
+                          );
+                        }
+                      }}
+                    />
+                  </label>
+                  <label className="text-xs font-semibold uppercase text-muted-foreground">
+                    Color
+                    <input
+                      type="color"
+                      className="mt-1 h-10 w-full rounded-lg border border-border bg-background disabled:opacity-70"
+                      value={tee.color}
+                      disabled={!editing || pending}
+                      onChange={(e) =>
+                        setDraftTees((prev) =>
+                          prev.map((t, i) =>
+                            i === idx ? { ...t, color: e.target.value } : t
+                          )
+                        )
+                      }
+                    />
+                  </label>
+                  {(
+                    [
+                      ["course_rating", "Course Rating"],
+                      ["slope_rating", "Slope"],
+                      ["front_course_rating", "Front CR"],
+                      ["front_slope_rating", "Front Slope"],
+                      ["back_course_rating", "Back CR"],
+                      ["back_slope_rating", "Back Slope"],
+                    ] as const
+                  ).map(([field, label]) => (
+                    <label
+                      key={field}
+                      className="text-xs font-semibold uppercase text-muted-foreground"
+                    >
+                      {label}
+                      <input
+                        type="number"
+                        step={field.includes("slope") ? 1 : 0.1}
+                        className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-2 text-sm disabled:opacity-70"
+                        value={tee[field] ?? ""}
+                        disabled={!editing || pending}
+                        onChange={(e) =>
+                          setDraftTees((prev) =>
+                            prev.map((t, i) =>
+                              i === idx
+                                ? {
+                                    ...t,
+                                    [field]: e.target.value
+                                      ? Number(e.target.value)
+                                      : null,
+                                  }
+                                : t
+                            )
+                          )
+                        }
+                      />
+                    </label>
+                  ))}
+                </div>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Stored yardage total: {totals.teeYardages[key]?.total ?? 0}
+                  {" · "}
+                  Yardages are preserved and not edited in the hole table.
+                </p>
+              </div>
+            );
+          })}
           {editing ? (
-            <>
-              <button
-                type="button"
-                disabled={pending}
-                onClick={handleSave}
-                className="inline-flex h-11 items-center rounded-xl bg-fairway px-4 text-sm font-semibold text-white disabled:opacity-50"
-              >
-                Save Changes
-              </button>
-              <button
-                type="button"
-                disabled={pending}
-                onClick={cancelEdit}
-                className="inline-flex h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-50"
-              >
-                Cancel Changes
-              </button>
-            </>
-          ) : (
             <button
               type="button"
               disabled={pending}
-              onClick={beginEdit}
-              className="inline-flex h-11 items-center rounded-xl bg-fairway px-4 text-sm font-semibold text-white disabled:opacity-50"
+              onClick={addTee}
+              className="inline-flex h-10 items-center rounded-xl border border-border px-3 text-sm font-semibold disabled:opacity-50"
             >
-              Edit Course
+              Add tee box
             </button>
-          )}
+          ) : null}
         </div>
       </Card>
+
+      {validationError ? (
+        <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800 dark:border-rose-800/50 dark:bg-rose-950/40 dark:text-rose-300">
+          {validationError}
+        </p>
+      ) : null}
+
+      <div className="flex flex-wrap gap-2">
+        {editing ? (
+          <>
+            <button
+              type="button"
+              disabled={pending}
+              onClick={handleSave}
+              className="inline-flex h-11 items-center rounded-xl bg-fairway px-4 text-sm font-semibold text-white disabled:opacity-50"
+            >
+              Save Changes
+            </button>
+            <button
+              type="button"
+              disabled={pending}
+              onClick={cancelEdit}
+              className="inline-flex h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-50"
+            >
+              Cancel Changes
+            </button>
+          </>
+        ) : (
+          <button
+            type="button"
+            disabled={pending}
+            onClick={beginEdit}
+            className="inline-flex h-11 items-center rounded-xl bg-fairway px-4 text-sm font-semibold text-white disabled:opacity-50"
+          >
+            Edit Course
+          </button>
+        )}
+      </div>
     </div>
   );
 }

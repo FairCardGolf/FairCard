@@ -33,9 +33,8 @@ export function CourseFixtureClient() {
           Golf course configuration
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Hole names, pars, and stroke indexes for this clubhouse. Existing tee
-          boxes, yardages, and course/slope ratings stay stored for the handicap
-          engine and are not shown here.
+          Hole names, pars, and stroke indexes for this clubhouse. Tee yardages
+          stay stored for competitions and are edited outside this table.
         </p>
 
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
@@ -129,32 +128,122 @@ export function CourseFixtureClient() {
           </table>
         </div>
 
-        <div className="mt-4 flex flex-wrap gap-2">
+      </section>
+
+      <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+        <h2 className="text-lg font-bold text-foreground">
+          Tee boxes and course ratings
+        </h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Provide Course Rating and Slope together — FairCard never invents
+          missing values. Net scoring stays blocked until ratings exist.
+        </p>
+        <div className="mt-4 space-y-4">
+          {[
+            {
+              name: "Blue",
+              color: "#1d4ed8",
+              cr: "71.2",
+              slope: "128",
+            },
+            {
+              name: "White",
+              color: "#e2e8f0",
+              cr: "69.4",
+              slope: "121",
+            },
+            {
+              name: "Red",
+              color: "#dc2626",
+              cr: "70.1",
+              slope: "119",
+            },
+          ].map((tee) => (
+            <div
+              key={tee.name}
+              className="rounded-xl border border-border p-4"
+            >
+              <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                <label className="text-xs font-semibold uppercase text-muted-foreground">
+                  Tee name
+                  <input
+                    className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-2 text-sm disabled:opacity-70"
+                    defaultValue={tee.name}
+                    disabled={!editing}
+                    readOnly={!editing}
+                  />
+                </label>
+                <label className="text-xs font-semibold uppercase text-muted-foreground">
+                  Color
+                  <input
+                    type="color"
+                    className="mt-1 h-10 w-full rounded-lg border border-border bg-background disabled:opacity-70"
+                    defaultValue={tee.color}
+                    disabled={!editing}
+                    readOnly={!editing}
+                  />
+                </label>
+                <label className="text-xs font-semibold uppercase text-muted-foreground">
+                  Course Rating
+                  <input
+                    className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-2 text-sm disabled:opacity-70"
+                    defaultValue={tee.cr}
+                    disabled={!editing}
+                    readOnly={!editing}
+                  />
+                </label>
+                <label className="text-xs font-semibold uppercase text-muted-foreground">
+                  Slope
+                  <input
+                    className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-2 text-sm disabled:opacity-70"
+                    defaultValue={tee.slope}
+                    disabled={!editing}
+                    readOnly={!editing}
+                  />
+                </label>
+              </div>
+              <p className="mt-2 text-xs text-muted-foreground">
+                Stored yardage total preserved · Yardages are not edited in the
+                hole table.
+              </p>
+            </div>
+          ))}
           {editing ? (
-            <>
-              <button
-                type="button"
-                className="inline-flex h-11 items-center rounded-xl bg-fairway px-4 text-sm font-semibold text-white"
-              >
-                Save Changes
-              </button>
-              <button
-                type="button"
-                className="inline-flex h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold"
-              >
-                Cancel Changes
-              </button>
-            </>
-          ) : (
+            <button
+              type="button"
+              className="inline-flex h-10 items-center rounded-xl border border-border px-3 text-sm font-semibold"
+            >
+              Add tee box
+            </button>
+          ) : null}
+        </div>
+      </section>
+
+      <div className="flex flex-wrap gap-2">
+        {editing ? (
+          <>
             <button
               type="button"
               className="inline-flex h-11 items-center rounded-xl bg-fairway px-4 text-sm font-semibold text-white"
             >
-              Edit Course
+              Save Changes
             </button>
-          )}
-        </div>
-      </section>
+            <button
+              type="button"
+              className="inline-flex h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold"
+            >
+              Cancel Changes
+            </button>
+          </>
+        ) : (
+          <button
+            type="button"
+            className="inline-flex h-11 items-center rounded-xl bg-fairway px-4 text-sm font-semibold text-white"
+          >
+            Edit Course
+          </button>
+        )}
+      </div>
     </div>
   );
 }

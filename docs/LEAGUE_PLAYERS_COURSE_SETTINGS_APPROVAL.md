@@ -16,11 +16,11 @@
 - Guests are temporary weekly substitutes via existing `assignSubstitute` + guest store; they never appear as permanent league members.
 
 ### Course Settings (Settings → Course)
-- Removed the **Tee Boxes and Course Ratings** UI section and all tee yardage columns (including `[TEST-SEED] White`).
-- Table columns are exactly: Hole, Name, Par, Stroke Index.
-- **Edit Course** → edit name/par/SI → **Save Changes** / **Cancel Changes**.
-- Validation on save (par 3–6, unique SI 1…N); temporary SI duplicates allowed while editing.
-- Save still persists existing tee/rating/yardage rows from hidden state so underlying data is not deleted.
+- Hole table columns are exactly: Hole, Name, Par, Stroke Index (no tee yardage columns, including `[TEST-SEED] White`).
+- **Tee Boxes and Course Ratings** section retained: tee name, color, Course Rating / Slope (full + front/back), Add tee box.
+- **Edit Course** enables hole + tee edits; **Save Changes** / **Cancel Changes** apply atomically.
+- Validation on save (par 3–6, unique SI 1…N, tee rating pairs); temporary SI duplicates allowed while editing.
+- Underlying yardages remain stored and are re-saved with the layout (not shown as hole-table columns).
 
 ## 2. Changed files
 
@@ -49,10 +49,10 @@
 | 6 | `league-players-add-multi-light.png` | Multiple selection |
 | 7 | `league-players-guest-light.png` | Add Guest window |
 | 8 | `league-players-guest-assign-light.png` | Week + replaced golfer + partnership/tee |
-| 9 | `course-settings-light.png` | Four-column Course table (no tee section) |
-| 10 | `course-settings-edit-light.png` | Edit Course controls |
+| 9 | `course-settings-light.png` | Four-column hole table + Tee Boxes and Course Ratings |
+| 10 | `course-settings-edit-light.png` | Edit Course (holes + tees editable) |
 | 11a | `league-players-table-dark.png` | Dark Mode Players |
-| 11b | `course-settings-dark.png` | Dark Mode Course |
+| 11b | `course-settings-dark.png` | Dark Mode Course (tees restored) |
 
 Artifacts under `/opt/cursor/artifacts/`.
 
@@ -78,22 +78,20 @@ npm run build → success (Next.js 16.5 cacheComponents architecture)
 
 ## 15. Course rating data remains intact
 
-- UI-only removal of Tee Boxes / yardage columns.
-- `saveCourseConfiguration` still receives existing `tees` (including ratings + hole yardages) when holes are saved.
+- Tee Boxes and Course Ratings UI restored for name/color/CR/slope editing.
+- Hole-table yardage columns remain omitted; stored yardages are preserved and re-saved with the layout.
 - No migration deletes `course_tees`, ratings, or yardages.
 
 ## 16. How to configure course / slope ratings after this update
 
 | Path | What it configures |
 | --- | --- |
-| **Tournaments → round / course setup** | Per-round Course Rating and Slope (still editable in tournament create/edit and tournament course setup panels). |
-| **Existing DB tee ratings** | Clubhouse primary layout tee ratings remain in the database and continue to feed the handicap engine / defaults that reference tee names. |
-
-**Known limitation (pre-deploy):** Removing Settings → Course “Tee Boxes and Course Ratings” eliminates the **only clubhouse-level Hub UI** for creating/editing tee boxes and clubhouse course/slope ratings. Tournament-level ratings remain. A separate Tee / Ratings settings surface should be approved before managers need to change clubhouse ratings again. **Not reintroduced in this branch.**
+| **Settings → Course → Tee boxes and course ratings** | Clubhouse tee names, Course Rating, Slope (and front/back pairs). Restored in this revision. |
+| **Tournaments → round / course setup** | Per-round Course Rating and Slope overrides for competitions. |
 
 ## 17. Known limitations
 
-1. Clubhouse-level tee/rating editor removed from Course UI (see §16).
+1. Hole-table tee yardage columns remain intentionally omitted; yardages are preserved in the DB and re-saved, but managers cannot edit per-hole yardages from this page UI.
 2. Fixture screenshots are not authenticated production walks.
 3. Guest assignment requires an existing scheduled week participant; dialog explains when none exist.
 4. Soft-leave relies on `league_memberships.status`; if a very old DB lacked the column, remove falls back to delete of the membership row only (not clubhouse/history).
