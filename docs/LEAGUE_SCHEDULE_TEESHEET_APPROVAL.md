@@ -1,8 +1,8 @@
 # League Schedule Tee Sheet Redesign — Approval Package
 
 **Branch:** `cursor/league-schedule-teesheet-02a8`  
-**Status:** Awaiting explicit production approval — do not merge or deploy until approved.  
-**Base:** `main` @ `b17d1e8`
+**Status:** **DEPLOY BLOCKED** — Schedule ↔ Pairings ↔ Scoring integration gap.  
+**Base:** `main` @ `b17d1e8` (branch includes latest main; 2 commits ahead, 0 behind)
 
 ## 1. Implementation summary
 
