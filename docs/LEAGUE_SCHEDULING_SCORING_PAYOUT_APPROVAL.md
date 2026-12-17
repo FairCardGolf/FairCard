@@ -22,7 +22,7 @@ This package does **not** claim production readiness: production backup / PITR s
 |------|-------|
 | Branch | `cursor/scheduling-scoring-payout-02a8` |
 | Final verification package | `e16e9da54dce420460bd98a4f4700521357ef940` |
-| Branch HEAD | `4fc016a1ed5290ee5ef63fedae2161fb33ed2884` |
+| Branch HEAD | `bf08d49d2fb66590345d56196bacc28dca040ea5` |
 | Production `main` | `07e93891190c4f166246036081e9e222da43db12` |
 | Usability feature preserved | `4a393615873e5f7172f05834c8508fc0f5a0bd43` |
 
