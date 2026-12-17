@@ -1,40 +1,54 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useTransition,
+} from "react";
 import { useRouter } from "next/navigation";
 import {
+  ChevronDown,
   Download,
   GripVertical,
   Printer,
   RefreshCw,
+  Trash2,
   UsersRound,
 } from "lucide-react";
 import {
+  addTeeTimeSlotAction,
   applyWeekSettingsAction,
+  assignIndividualGolferAction,
+  assignPartnershipSideAction,
   assignSubstituteAction,
+  clearMatchupSideAction,
   generateSeasonScheduleAction,
+  generateWeekScheduleAction,
+  listAssignableTeamsAction,
   loadFullSeasonAction,
   loadWeekScheduleAction,
   previewSeasonScheduleAction,
   previewWeekSettingsAction,
   removeSubstituteAction,
+  removeTeeTimeSlotAction,
   saveScheduleNotesAction,
   saveWeekTeeTimesAction,
 } from "@/app/dashboard/(hub)/leagues/schedule-actions";
 import {
-  finalizeLeagueWeekAction,
-  previewFinalizeWeekAction,
-  startLeagueWeekAction,
-} from "@/app/dashboard/(hub)/handicaps/actions";
-import {
   formatDisplayDate,
   formatDisplayTime,
 } from "@/lib/leagues/schedule";
+import { addMinutesToTime } from "@/lib/leagues/tee-times";
+import type { LeaguePlayerRow } from "@/lib/leagues/players";
 import type { League } from "@/lib/leagues/types";
 import { formatGolferInitialLastName } from "@/lib/schedule/display-names";
+import { computeUnassignedGolferIds } from "@/lib/schedule/unassigned";
 import { cascadeTeeTimesAfterChange } from "@/lib/schedule/tee-time-adjust";
 import type {
   FullSeasonScheduleView,
+  LeagueTeamNumber,
   ScheduleMatchup,
   WeekScheduleView,
   WeekSettingsApplyScope,
@@ -47,10 +61,24 @@ function formatClock(hhmm: string | null): string {
   return formatDisplayTime(hhmm);
 }
 
+function sideLabel(m: ScheduleMatchup, side: "a" | "b"): string {
+  const parts = m.participants.filter((p) => p.side === side);
+  if (parts.length === 0) {
+    if (side === "b" && (m.is_bye || !m.partnership_b_id)) return "BYE";
+    return "Unassigned";
+  }
+  return parts
+    .map((p) =>
+      formatGolferInitialLastName(p, { isSubstitute: p.is_substitute })
+    )
+    .join(" / ");
+}
+
 export function LeagueSchedulePanel({
   league,
   clubhouseGolfers,
   guestGolfers,
+  leaguePlayers = [],
 }: {
   league: League;
   clubhouseGolfers: Array<{
@@ -64,6 +92,7 @@ export function LeagueSchedulePanel({
     last_name: string;
     handicap: number | null;
   }>;
+  leaguePlayers?: LeaguePlayerRow[];
 }) {
   const router = useRouter();
   const events = useMemo(
@@ -72,16 +101,40 @@ export function LeagueSchedulePanel({
     [league.events]
   );
   const [mode, setMode] = useState<Mode>("weekly");
-  const [selectedEventId, setSelectedEventId] = useState(
-    events[0]?.id ?? ""
-  );
+  const [selectedEventId, setSelectedEventId] = useState(events[0]?.id ?? "");
   const [week, setWeek] = useState<WeekScheduleView | null>(null);
   const [season, setSeason] = useState<FullSeasonScheduleView | null>(null);
+  const [teams, setTeams] = useState<LeagueTeamNumber[]>([]);
   const [message, setMessage] = useState<string | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [notes, setNotes] = useState(league.schedule_notes ?? "");
   const [pending, startTransition] = useTransition();
+  const [editing, setEditing] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [baselineWeek, setBaselineWeek] = useState<WeekScheduleView | null>(
+    null
+  );
+  const [removedStack, setRemovedStack] = useState<
+    Array<{ matchup: ScheduleMatchup; mode: "keep" | "shift" }>
+  >([]);
+  const [pendingRemovals, setPendingRemovals] = useState<
+    Array<{ matchupId: string; mode: "keep" | "shift" }>
+  >([]);
   const [dragMatchupId, setDragMatchupId] = useState<string | null>(null);
+  const [assignTab, setAssignTab] = useState<"partnerships" | "golfers">(
+    "partnerships"
+  );
+  const [exportOpen, setExportOpen] = useState(false);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [unassignedOpen, setUnassignedOpen] = useState(true);
+  const [assignTarget, setAssignTarget] = useState<{
+    matchupId: string;
+    side: "a" | "b";
+  } | null>(null);
+  const [assignQuery, setAssignQuery] = useState("");
+  const [removeTarget, setRemoveTarget] = useState<ScheduleMatchup | null>(
+    null
+  );
   const [subTarget, setSubTarget] = useState<{
     participantId: string;
     label: string;
@@ -98,18 +151,48 @@ export function LeagueSchedulePanel({
     useState<WeekSettingsApplyScope>("this");
   const [settingsPreview, setSettingsPreview] = useState<string | null>(null);
 
-  function refreshWeek(eventId: string) {
-    startTransition(async () => {
-      const result = await loadWeekScheduleAction(league.id, eventId);
-      if (!result.ok) {
-        setMessage(result.message);
-        setWeek(null);
-        return;
-      }
-      setWeek(result.week);
-      setMessage(null);
-    });
-  }
+  const enrolledIds = useMemo(
+    () => leaguePlayers.map((p) => p.golferId),
+    [leaguePlayers]
+  );
+
+  const unassignedIds = useMemo(() => {
+    if (!week) return enrolledIds;
+    return computeUnassignedGolferIds(week, enrolledIds);
+  }, [week, enrolledIds]);
+
+  const unassignedPlayers = useMemo(
+    () => leaguePlayers.filter((p) => unassignedIds.includes(p.golferId)),
+    [leaguePlayers, unassignedIds]
+  );
+
+  const assignedPartnershipIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const m of week?.matchups ?? []) {
+      if (m.partnership_a_id) ids.add(m.partnership_a_id);
+      if (m.partnership_b_id) ids.add(m.partnership_b_id);
+    }
+    return ids;
+  }, [week]);
+
+  const refreshWeek = useCallback(
+    (eventId: string) => {
+      startTransition(async () => {
+        const result = await loadWeekScheduleAction(league.id, eventId);
+        if (!result.ok) {
+          setMessage(result.message);
+          setWeek(null);
+          return;
+        }
+        setWeek(result.week);
+        setBaselineWeek(result.week);
+        setDirty(false);
+        setRemovedStack([]);
+        setMessage(null);
+      });
+    },
+    [league.id]
+  );
 
   function refreshSeason() {
     startTransition(async () => {
@@ -128,8 +211,12 @@ export function LeagueSchedulePanel({
     const ev = events.find((e) => e.id === selectedEventId);
     if (ev) {
       setWeekDate(ev.event_date);
-      setWeekStart(ev.start_time?.slice(0, 5) ?? "");
-      setWeekInterval(ev.tee_interval_minutes ?? league.tee_interval_minutes ?? 7);
+      setWeekStart(
+        (ev.first_tee_time || ev.start_time || "").slice(0, 5)
+      );
+      setWeekInterval(
+        ev.tee_interval_minutes ?? league.tee_interval_minutes ?? 7
+      );
       setWeekHoles((ev.holes === 9 ? 9 : 18) as 9 | 18);
       setSettingsPreview(null);
     }
@@ -141,39 +228,67 @@ export function LeagueSchedulePanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, league.id]);
 
-  function onGenerate() {
-    setMessage(null);
-    setPreview(null);
+  useEffect(() => {
     startTransition(async () => {
-      const pre = await previewSeasonScheduleAction(league.id);
-      if (!pre.ok) {
-        setMessage(pre.message);
-        if (pre.conflicts?.length) {
-          setPreview(pre.conflicts.join("\n"));
-        }
-        return;
-      }
-      setPreview(
-        `Will write ${pre.weeks} weeks (${pre.matchupCount} matchups).\nSample: ${pre.sampleLabels.join(", ")}${
-          pre.warnings.length ? `\nWarnings: ${pre.warnings.join("; ")}` : ""
-        }`
-      );
-      const confirmed = window.confirm(
-        "Generate or regenerate the full-season partnership schedule? Existing future matchups will be replaced. Weeks with scores stay protected unless you confirm separately."
-      );
-      if (!confirmed) return;
-      const result = await generateSeasonScheduleAction(league.id, {
-        regenerateFutureOnly: true,
-      });
-      if (!result.ok) {
-        setMessage(result.message);
-        return;
-      }
-      setMessage(`Generated schedule for ${result.weeksWritten} week(s).`);
-      refreshWeek(selectedEventId);
-      if (mode === "season") refreshSeason();
-      router.refresh();
+      const result = await listAssignableTeamsAction(league.id);
+      if (result.ok) setTeams(result.teams);
     });
+  }, [league.id]);
+
+  useEffect(() => {
+    if (!editing || !dirty) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [editing, dirty]);
+
+  function confirmLeaveEdit(): boolean {
+    if (!editing || !dirty) return true;
+    return window.confirm(
+      "You have unsaved schedule changes. Leave and discard them?"
+    );
+  }
+
+  function selectWeek(eventId: string) {
+    if (eventId === selectedEventId) return;
+    if (!confirmLeaveEdit()) return;
+    setEditing(false);
+    setSelectedEventId(eventId);
+  }
+
+  function setModeSafe(next: Mode) {
+    if (next === mode) return;
+    if (!confirmLeaveEdit()) return;
+    setEditing(false);
+    setMode(next);
+  }
+
+  function beginEdit() {
+    if (!week) return;
+    setBaselineWeek(week);
+    setRemovedStack([]);
+    setPendingRemovals([]);
+    setEditing(true);
+    setDirty(false);
+  }
+
+  function cancelEdit() {
+    if (dirty && !window.confirm("Discard unsaved schedule changes?")) return;
+    if (baselineWeek) setWeek(baselineWeek);
+    setEditing(false);
+    setDirty(false);
+    setRemovedStack([]);
+    setPendingRemovals([]);
+    setAssignTarget(null);
+    setRemoveTarget(null);
+  }
+
+  function markDirty(next: WeekScheduleView) {
+    setWeek(next);
+    setDirty(true);
   }
 
   function onCascadeTeeTime(matchupId: string, newTime: string) {
@@ -183,23 +298,28 @@ export function LeagueSchedulePanel({
       teeTime: m.tee_time ?? "00:00",
       sessionIndex: m.session_index,
     }));
-    const { slots: next } = cascadeTeeTimesAfterChange({
-      slots,
-      changedSlotId: matchupId,
-      newTeeTime: newTime,
-      intervalMinutes:
-        events.find((e) => e.id === week.event_id)?.tee_interval_minutes ??
-        league.tee_interval_minutes ??
-        7,
-    });
-    const byId = new Map(next.map((s) => [s.id, s.teeTime]));
-    setWeek({
-      ...week,
-      matchups: week.matchups.map((m) => ({
+    const cascade = window.confirm(
+      "Adjust subsequent tee times in this session by the week interval?\n\nOK = shift following times\nCancel = change only this tee time"
+    );
+    let nextMatchups = week.matchups;
+    if (cascade) {
+      const { slots: next } = cascadeTeeTimesAfterChange({
+        slots,
+        changedSlotId: matchupId,
+        newTeeTime: newTime,
+        intervalMinutes: weekInterval,
+      });
+      const byId = new Map(next.map((s) => [s.id, s.teeTime]));
+      nextMatchups = week.matchups.map((m) => ({
         ...m,
         tee_time: byId.get(m.id) ?? m.tee_time,
-      })),
-    });
+      }));
+    } else {
+      nextMatchups = week.matchups.map((m) =>
+        m.id === matchupId ? { ...m, tee_time: newTime } : m
+      );
+    }
+    markDirty({ ...week, matchups: nextMatchups });
   }
 
   function swapMatchups(aId: string, bId: string) {
@@ -223,246 +343,565 @@ export function LeagueSchedulePanel({
       slot_index: aSlot,
       session_index: aSession,
     };
-    const next = {
+    markDirty({
       ...week,
       matchups: copy.sort((a, b) => a.slot_index - b.slot_index),
-    };
-    setWeek(next);
-    startTransition(async () => {
-      const result = await saveWeekTeeTimesAction({
-        leagueId: league.id,
-        eventId: week.event_id,
-        matchups: next.matchups.map((m) => ({
-          id: m.id,
-          tee_time: m.tee_time ?? "",
-          slot_index: m.slot_index,
-          session_index: m.session_index,
-        })),
-      });
-      if (!result.ok) setMessage(result.message);
-      else setMessage("Matchup order saved.");
     });
   }
 
-  function saveCurrentWeekTeeTimes() {
+  function saveEdit() {
     if (!week) return;
     startTransition(async () => {
+      for (const removal of pendingRemovals) {
+        const result = await removeTeeTimeSlotAction({
+          leagueId: league.id,
+          eventId: week.event_id,
+          matchupId: removal.matchupId,
+          mode: removal.mode,
+          intervalMinutes: weekInterval,
+        });
+        if (!result.ok) {
+          setMessage(result.message);
+          return;
+        }
+      }
+      const remaining = week.matchups.filter(
+        (m) => !pendingRemovals.some((r) => r.matchupId === m.id)
+      );
       const result = await saveWeekTeeTimesAction({
         leagueId: league.id,
         eventId: week.event_id,
-        matchups: week.matchups.map((m) => ({
+        matchups: remaining.map((m) => ({
           id: m.id,
           tee_time: m.tee_time ?? "",
           slot_index: m.slot_index,
           session_index: m.session_index,
         })),
       });
-      if (!result.ok) setMessage(result.message);
-      else setMessage("Tee times saved.");
+      if (!result.ok) {
+        setMessage(result.message);
+        return;
+      }
+      setMessage("Schedule saved.");
+      setEditing(false);
+      setDirty(false);
+      setRemovedStack([]);
+      setPendingRemovals([]);
+      refreshWeek(week.event_id);
+      router.refresh();
     });
   }
 
-  function renderMatchupLine(m: ScheduleMatchup) {
-    const sideA = m.participants.filter((p) => p.side === "a");
-    const sideB = m.participants.filter((p) => p.side === "b");
-    const left =
-      sideA.length === 0
-        ? "BYE"
-        : sideA
-            .map((p) =>
-              formatGolferInitialLastName(p, { isSubstitute: p.is_substitute })
-            )
-            .join(" / ");
-    const right =
-      m.is_bye || sideB.length === 0
-        ? "BYE"
-        : sideB
-            .map((p) =>
-              formatGolferInitialLastName(p, { isSubstitute: p.is_substitute })
-            )
-            .join(" / ");
-    return (
-      <span>
-        <span className="font-medium text-foreground">{left}</span>
-        <span className="mx-2 font-semibold text-muted-foreground">VS.</span>
-        <span className="font-medium text-foreground">{right}</span>
-      </span>
-    );
+  function applyWeekSettings() {
+    if (!week) return;
+    if (
+      week.status === "completed" &&
+      !window.confirm(
+        "This week is completed. Editing may affect historical results. Continue?"
+      )
+    ) {
+      return;
+    }
+    startTransition(async () => {
+      const patch = {
+        event_date: weekDate,
+        start_time: weekStart,
+        tee_interval_minutes: weekInterval,
+        holes: weekHoles,
+        first_tee_time: weekStart || null,
+      };
+      let result = await applyWeekSettingsAction({
+        leagueId: league.id,
+        eventId: week.event_id,
+        scope: applyScope,
+        patch,
+      });
+      if (
+        !result.ok &&
+        "requiresScoreConfirm" in result &&
+        result.requiresScoreConfirm
+      ) {
+        const ok = window.confirm(
+          `${result.message}\n\nScores will not be deleted. Apply anyway?`
+        );
+        if (!ok) return;
+        result = await applyWeekSettingsAction({
+          leagueId: league.id,
+          eventId: week.event_id,
+          scope: applyScope,
+          patch,
+          confirmAffectsScores: true,
+        });
+      }
+      if (!result.ok) {
+        setMessage(result.message);
+        return;
+      }
+      setMessage(`Updated ${result.updated} week(s).`);
+      setSettingsPreview(null);
+      refreshWeek(week.event_id);
+      router.refresh();
+    });
   }
+
+  function onGenerate(scope: "week" | "season") {
+    if (!confirmLeaveEdit()) return;
+    setMessage(null);
+    setPreview(null);
+    startTransition(async () => {
+      if (scope === "week") {
+        if (!selectedEventId) return;
+        if (
+          !window.confirm(
+            "Generate the schedule for this week only? Existing matchups for the week will be replaced. Weeks with scores stay protected unless you confirm separately."
+          )
+        ) {
+          return;
+        }
+        let result = await generateWeekScheduleAction(
+          league.id,
+          selectedEventId
+        );
+        if (
+          !result.ok &&
+          /already has scores/i.test(result.message) &&
+          window.confirm(`${result.message}\n\nRegenerate anyway?`)
+        ) {
+          result = await generateWeekScheduleAction(league.id, selectedEventId, {
+            confirmAffectsScores: true,
+          });
+        }
+        if (!result.ok) {
+          setMessage(result.message);
+          return;
+        }
+        setMessage(`Generated ${result.matchupsWritten} tee time(s) for this week.`);
+        refreshWeek(selectedEventId);
+        router.refresh();
+        return;
+      }
+
+      const pre = await previewSeasonScheduleAction(league.id);
+      if (!pre.ok) {
+        setMessage(pre.message);
+        if (pre.conflicts?.length) setPreview(pre.conflicts.join("\n"));
+        return;
+      }
+      setPreview(
+        `Will write ${pre.weeks} weeks (${pre.matchupCount} matchups).\nSample: ${pre.sampleLabels.join(", ")}${
+          pre.warnings.length ? `\nWarnings: ${pre.warnings.join("; ")}` : ""
+        }`
+      );
+      if (
+        !window.confirm(
+          "Generate or regenerate the full-season partnership schedule? Existing future matchups will be replaced. Weeks with scores stay protected."
+        )
+      ) {
+        return;
+      }
+      const result = await generateSeasonScheduleAction(league.id, {
+        regenerateFutureOnly: true,
+      });
+      if (!result.ok) {
+        setMessage(result.message);
+        return;
+      }
+      setMessage(`Generated schedule for ${result.weeksWritten} week(s).`);
+      refreshWeek(selectedEventId);
+      if (mode === "season") refreshSeason();
+      router.refresh();
+    });
+  }
+
+  function addTeeTime(afterSlotIndex?: number) {
+    if (!selectedEventId) return;
+    startTransition(async () => {
+      if (dirty) {
+        setMessage("Save or cancel your current edits before adding a tee time.");
+        return;
+      }
+      const result = await addTeeTimeSlotAction({
+        leagueId: league.id,
+        eventId: selectedEventId,
+        afterSlotIndex: afterSlotIndex ?? null,
+        teeTime: null,
+      });
+      if (!result.ok) {
+        setMessage(result.message);
+        return;
+      }
+      setMessage("Tee time added.");
+      refreshWeek(selectedEventId);
+    });
+  }
+
+  function confirmRemove(mode: "keep" | "shift") {
+    if (!removeTarget || !week) return;
+    // While editing, queue removal locally so Cancel/Undo can restore it.
+    if (editing) {
+      const target = removeTarget;
+      let nextMatchups = week.matchups.filter((m) => m.id !== target.id);
+      if (mode === "shift") {
+        const sameSession = nextMatchups
+          .filter((m) => m.session_index === target.session_index)
+          .sort((a, b) => a.slot_index - b.slot_index);
+        const others = nextMatchups.filter(
+          (m) => m.session_index !== target.session_index
+        );
+        const anchor = (
+          sameSession[0]?.tee_time ||
+          weekStart ||
+          "17:00"
+        ).slice(0, 5);
+        const shifted = sameSession.map((m, i) => ({
+          ...m,
+          tee_time: addMinutesToTime(anchor, i * weekInterval),
+          slot_index: i + 1,
+        }));
+        nextMatchups = [...others, ...shifted].sort(
+          (a, b) => a.slot_index - b.slot_index
+        );
+      } else {
+        nextMatchups = nextMatchups
+          .sort((a, b) => a.slot_index - b.slot_index)
+          .map((m, i) => ({ ...m, slot_index: i + 1 }));
+      }
+      setRemovedStack((prev) => [...prev, { matchup: target, mode }]);
+      setPendingRemovals((prev) => [
+        ...prev,
+        { matchupId: target.id, mode },
+      ]);
+      markDirty({ ...week, matchups: nextMatchups });
+      setRemoveTarget(null);
+      setMessage(
+        mode === "shift"
+          ? "Tee time queued for removal (times shifted). Save to confirm, or Undo."
+          : "Tee time queued for removal. Save to confirm, or Undo."
+      );
+      return;
+    }
+
+    startTransition(async () => {
+      const eventId = week?.event_id || selectedEventId;
+      const result = await removeTeeTimeSlotAction({
+        leagueId: league.id,
+        eventId,
+        matchupId: removeTarget.id,
+        mode,
+        intervalMinutes: weekInterval,
+      });
+      if (!result.ok) {
+        setMessage(result.message);
+        return;
+      }
+      setRemoveTarget(null);
+      setMessage(
+        mode === "shift"
+          ? "Tee time removed. Remaining times shifted earlier."
+          : "Tee time removed. Remaining times kept."
+      );
+      refreshWeek(eventId);
+    });
+  }
+
+  function undoLastRemove() {
+    if (!week || removedStack.length === 0) return;
+    const last = removedStack[removedStack.length - 1];
+    setRemovedStack((prev) => prev.slice(0, -1));
+    setPendingRemovals((prev) =>
+      prev.filter((r) => r.matchupId !== last.matchup.id)
+    );
+    const restored = [...week.matchups, last.matchup].sort(
+      (a, b) => a.slot_index - b.slot_index
+    );
+    markDirty({ ...week, matchups: restored });
+    setMessage("Removal undone. Tee time restored locally — Save to keep.");
+  }
+
+  function assignPartnership(partnershipId: string | null) {
+    if (!assignTarget || !selectedEventId) return;
+    startTransition(async () => {
+      const result =
+        partnershipId === null
+          ? await clearMatchupSideAction({
+              leagueId: league.id,
+              eventId: selectedEventId,
+              matchupId: assignTarget.matchupId,
+              side: assignTarget.side,
+            })
+          : await assignPartnershipSideAction({
+              leagueId: league.id,
+              eventId: selectedEventId,
+              matchupId: assignTarget.matchupId,
+              side: assignTarget.side,
+              partnershipId,
+            });
+      if (!result.ok) {
+        setMessage(result.message);
+        return;
+      }
+      setAssignTarget(null);
+      setAssignQuery("");
+      refreshWeek(selectedEventId);
+    });
+  }
+
+  function assignGolfer(player: LeaguePlayerRow) {
+    if (!assignTarget || !selectedEventId) return;
+    startTransition(async () => {
+      const result = await assignIndividualGolferAction({
+        leagueId: league.id,
+        eventId: selectedEventId,
+        matchupId: assignTarget.matchupId,
+        side: assignTarget.side,
+        golferId: player.golferId,
+        firstName: player.firstName,
+        lastName: player.lastName,
+      });
+      if (!result.ok) {
+        setMessage(result.message);
+        return;
+      }
+      setAssignTarget(null);
+      setAssignQuery("");
+      refreshWeek(selectedEventId);
+    });
+  }
+
+  function guardExport(): boolean {
+    if (editing && dirty) {
+      setMessage("Save schedule changes before exporting or printing.");
+      return false;
+    }
+    return true;
+  }
+
+  const filteredTeams = useMemo(() => {
+    const q = assignQuery.trim().toLowerCase();
+    return teams.filter((t) => {
+      if (assignedPartnershipIds.has(t.partnership_id)) {
+        // Allow keeping current assignment visible when editing same side
+        const current = week?.matchups.find(
+          (m) => m.id === assignTarget?.matchupId
+        );
+        const currentId =
+          assignTarget?.side === "a"
+            ? current?.partnership_a_id
+            : current?.partnership_b_id;
+        if (currentId !== t.partnership_id) return false;
+      }
+      if (!q) return true;
+      const names = t.members
+        .map((m) => `${m.first_name} ${m.last_name}`)
+        .join(" ")
+        .toLowerCase();
+      const playerCodes = leaguePlayers
+        .filter((p) => t.members.some((m) => m.id === p.golferId))
+        .map((p) => p.playerCode.toLowerCase())
+        .join(" ");
+      return (
+        t.partnership_name.toLowerCase().includes(q) ||
+        names.includes(q) ||
+        playerCodes.includes(q) ||
+        String(t.team_number).includes(q)
+      );
+    });
+  }, [
+    teams,
+    assignedPartnershipIds,
+    assignQuery,
+    week,
+    assignTarget,
+    leaguePlayers,
+  ]);
+
+  const filteredGolfers = useMemo(() => {
+    const q = assignQuery.trim().toLowerCase();
+    return unassignedPlayers.filter((p) => {
+      if (!q) return true;
+      const name = `${p.firstName} ${p.lastName}`.toLowerCase();
+      return (
+        name.includes(q) ||
+        p.playerCode.toLowerCase().includes(q) ||
+        p.lastName.toLowerCase().includes(q)
+      );
+    });
+  }, [unassignedPlayers, assignQuery]);
+
+  const isTeamLeague = league.competition_type === "team";
+  const selectedEvent = events.find((e) => e.id === selectedEventId);
 
   return (
     <section className="space-y-4">
-      <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <h2 className="text-lg font-bold text-foreground">League schedule</h2>
-          <p className="text-sm text-muted-foreground">
-            Weekly tee sheet, full-season grid, PDF download, and substitutes.
-          </p>
+      {/* Top controls */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="text-sm">
+            <span className="mb-1 block font-medium text-muted-foreground">
+              Week
+            </span>
+            <select
+              className="h-10 min-w-[10rem] rounded-xl border border-border bg-background px-3"
+              value={selectedEventId}
+              onChange={(e) => selectWeek(e.target.value)}
+              disabled={mode !== "weekly"}
+            >
+              {events.map((e) => (
+                <option key={e.id} value={e.id}>
+                  Week {e.week_number}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-sm">
+            <span className="mb-1 block font-medium text-muted-foreground">
+              Date
+            </span>
+            <input
+              type="date"
+              className="h-10 rounded-xl border border-border bg-background px-3"
+              value={weekDate}
+              onChange={(e) => setWeekDate(e.target.value)}
+              disabled={mode !== "weekly"}
+            />
+          </label>
+          <label className="text-sm">
+            <span className="mb-1 block font-medium text-muted-foreground">
+              First tee time
+            </span>
+            <input
+              type="time"
+              className="h-10 rounded-xl border border-border bg-background px-3"
+              value={weekStart}
+              onChange={(e) => setWeekStart(e.target.value)}
+              disabled={mode !== "weekly"}
+            />
+          </label>
+          <label className="text-sm">
+            <span className="mb-1 block font-medium text-muted-foreground">
+              Interval (min)
+            </span>
+            <input
+              type="number"
+              min={1}
+              max={60}
+              className="h-10 w-24 rounded-xl border border-border bg-background px-3"
+              value={weekInterval}
+              onChange={(e) => setWeekInterval(Number(e.target.value) || 7)}
+              disabled={mode !== "weekly"}
+            />
+          </label>
+          {mode === "weekly" ? (
+            <button
+              type="button"
+              disabled={pending}
+              onClick={applyWeekSettings}
+              className="h-10 rounded-xl border border-border px-3 text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-50"
+            >
+              Apply week settings
+            </button>
+          ) : null}
         </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => setMode("weekly")}
-            className={
-              mode === "weekly"
-                ? "rounded-xl bg-fairway px-3 py-2 text-sm font-semibold text-white"
-                : "rounded-xl border border-border px-3 py-2 text-sm font-semibold text-muted-foreground"
-            }
-          >
-            Weekly Schedule
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode("season")}
-            className={
-              mode === "season"
-                ? "rounded-xl bg-fairway px-3 py-2 text-sm font-semibold text-white"
-                : "rounded-xl border border-border px-3 py-2 text-sm font-semibold text-muted-foreground"
-            }
-          >
-            Full Season Schedule
-          </button>
-          <button
-            type="button"
-            disabled={pending}
-            onClick={onGenerate}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-border px-3 py-2 text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-50"
-          >
-            <RefreshCw className="h-4 w-4" />
-            Generate Schedule
-          </button>
-          {mode === "weekly" && selectedEventId ? (
-            <>
-              <button
-                type="button"
-                disabled={pending}
-                className="rounded-xl border border-border px-3 py-2 text-sm font-semibold text-foreground disabled:opacity-50"
-                onClick={() => {
-                  startTransition(async () => {
-                    const result = await startLeagueWeekAction(
-                      league.id,
-                      selectedEventId
-                    );
-                    if (!result.ok) setMessage(result.message);
-                    else {
-                      setMessage(
-                        result.alreadyStarted
-                          ? "Week already started — handicaps locked."
-                          : `Week started. Locked ${result.lockedCount} handicap snapshot(s).`
-                      );
-                      router.refresh();
-                    }
-                  });
-                }}
-              >
-                Start Week
-              </button>
-              <button
-                type="button"
-                disabled={pending}
-                className="rounded-xl bg-fairway px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
-                onClick={() => {
-                  startTransition(async () => {
-                    const pre = await previewFinalizeWeekAction(
-                      league.id,
-                      selectedEventId
-                    );
-                    if (!pre.ok) {
-                      setMessage(pre.message);
-                      return;
-                    }
-                    const p = pre.preview;
-                    const summary = [
-                      `Expected scorecards: ${p.expectedScorecards}`,
-                      `Submitted: ${p.submittedScorecards}`,
-                      `Incomplete: ${p.incompleteScorecards}`,
-                      `Missing: ${p.missingScorecards}`,
-                      `Eligible HCP rounds: ${p.eligibleHandicapRounds}`,
-                      `Substitutes: ${p.substituteRounds}`,
-                      `Guests: ${p.guestRounds}`,
-                      p.outstandingIssues.length
-                        ? `Issues: ${p.outstandingIssues.join("; ")}`
-                        : "No outstanding blockers",
-                    ].join("\n");
-                    setPreview(summary);
-                    if (!p.canFinalize) {
-                      setMessage("Week is not ready to finalize. Review the preview.");
-                      return;
-                    }
-                    if (
-                      !window.confirm(
-                        `${summary}\n\nFinalize this league week and process eligible handicap rounds?`
-                      )
-                    ) {
-                      return;
-                    }
-                    const result = await finalizeLeagueWeekAction(
-                      league.id,
-                      selectedEventId,
-                      true
-                    );
-                    if (!result.ok) setMessage(result.message);
-                    else {
-                      setMessage(
-                        `Week finalized. Processed ${result.processed} round(s); updated ${result.updatedGolfers} golfer handicap(s).`
-                      );
-                      router.refresh();
-                    }
-                  });
-                }}
-              >
-                Finalize Week
-              </button>
-            </>
-          ) : null}
-          {mode === "weekly" && selectedEventId ? (
-            <>
-              <a
-                href={`/api/leagues/${league.id}/schedule/weekly-pdf?eventId=${selectedEventId}`}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-border px-3 py-2 text-sm font-semibold text-foreground hover:bg-muted"
-              >
-                <Download className="h-4 w-4" />
-                Download PDF
-              </a>
-              <button
-                type="button"
-                onClick={() =>
-                  window.open(
-                    `/api/leagues/${league.id}/schedule/weekly-pdf?eventId=${selectedEventId}`,
-                    "_blank"
-                  )
-                }
-                className="inline-flex items-center gap-1.5 rounded-xl border border-border px-3 py-2 text-sm font-semibold text-foreground"
-              >
-                <Printer className="h-4 w-4" />
-                Print
-              </button>
-            </>
-          ) : null}
-          {mode === "season" ? (
-            <>
-              <a
-                href={`/api/leagues/${league.id}/schedule/season-pdf`}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-border px-3 py-2 text-sm font-semibold text-foreground"
-              >
-                <Download className="h-4 w-4" />
-                Download PDF
-              </a>
-              <button
-                type="button"
-                onClick={() =>
-                  window.open(
-                    `/api/leagues/${league.id}/schedule/season-pdf`,
-                    "_blank"
-                  )
-                }
-                className="inline-flex items-center gap-1.5 rounded-xl border border-border px-3 py-2 text-sm font-semibold text-foreground"
-              >
-                <Printer className="h-4 w-4" />
-                Print
-              </button>
-            </>
-          ) : null}
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-xl border border-border p-0.5">
+            <button
+              type="button"
+              onClick={() => setModeSafe("weekly")}
+              className={
+                mode === "weekly"
+                  ? "rounded-[10px] bg-fairway px-3 py-2 text-sm font-semibold text-white"
+                  : "rounded-[10px] px-3 py-2 text-sm font-semibold text-muted-foreground"
+              }
+            >
+              Weekly Schedule
+            </button>
+            <button
+              type="button"
+              onClick={() => setModeSafe("season")}
+              className={
+                mode === "season"
+                  ? "rounded-[10px] bg-fairway px-3 py-2 text-sm font-semibold text-white"
+                  : "rounded-[10px] px-3 py-2 text-sm font-semibold text-muted-foreground"
+              }
+            >
+              Full Season Schedule
+            </button>
+          </div>
+
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setExportOpen((o) => !o)}
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-border px-3 text-sm font-semibold text-foreground hover:bg-muted"
+            >
+              Print / Export
+              <ChevronDown className="h-4 w-4" />
+            </button>
+            {exportOpen ? (
+              <div className="absolute right-0 z-20 mt-1 w-52 rounded-xl border border-border bg-card p-1 shadow-lg">
+                {mode === "weekly" && selectedEventId ? (
+                  <>
+                    <a
+                      href={`/api/leagues/${league.id}/schedule/weekly-pdf?eventId=${selectedEventId}`}
+                      className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-muted"
+                      onClick={(e) => {
+                        if (!guardExport()) e.preventDefault();
+                        setExportOpen(false);
+                      }}
+                    >
+                      <Download className="h-4 w-4" />
+                      Download weekly PDF
+                    </a>
+                    <button
+                      type="button"
+                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-muted"
+                      onClick={() => {
+                        if (!guardExport()) return;
+                        window.open(
+                          `/api/leagues/${league.id}/schedule/weekly-pdf?eventId=${selectedEventId}`,
+                          "_blank"
+                        );
+                        setExportOpen(false);
+                      }}
+                    >
+                      <Printer className="h-4 w-4" />
+                      Print weekly
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <a
+                      href={`/api/leagues/${league.id}/schedule/season-pdf`}
+                      className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-muted"
+                      onClick={(e) => {
+                        if (!guardExport()) e.preventDefault();
+                        setExportOpen(false);
+                      }}
+                    >
+                      <Download className="h-4 w-4" />
+                      Download season PDF
+                    </a>
+                    <button
+                      type="button"
+                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-muted"
+                      onClick={() => {
+                        if (!guardExport()) return;
+                        window.open(
+                          `/api/leagues/${league.id}/schedule/season-pdf`,
+                          "_blank"
+                        );
+                        setExportOpen(false);
+                      }}
+                    >
+                      <Printer className="h-4 w-4" />
+                      Print season
+                    </button>
+                  </>
+                )}
+              </div>
+            ) : null}
+          </div>
         </div>
       </div>
 
@@ -472,326 +911,453 @@ export function LeagueSchedulePanel({
         </div>
       ) : null}
       {preview ? (
-        <pre className="overflow-x-auto rounded-xl border border-border bg-muted px-4 py-3 text-xs text-muted-foreground whitespace-pre-wrap">
+        <pre className="overflow-x-auto whitespace-pre-wrap rounded-xl border border-border bg-muted px-4 py-3 text-xs text-muted-foreground">
           {preview}
         </pre>
       ) : null}
 
       {mode === "weekly" ? (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-end gap-3">
-            <label className="text-sm">
-              <span className="mb-1 block font-medium text-muted-foreground">Week</span>
-              <select
-                className="h-10 rounded-xl border border-border px-3"
-                value={selectedEventId}
-                onChange={(e) => setSelectedEventId(e.target.value)}
-              >
-                {events.map((e) => (
-                  <option key={e.id} value={e.id}>
-                    Week {e.week_number} · {formatDisplayDate(e.event_date)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {week ? (
-              <p className="text-sm text-muted-foreground">
-                {formatDisplayDate(week.event_date)} · starting{" "}
-                {formatClock(week.start_time)} · {week.holes} holes ·{" "}
-                {week.status}
-              </p>
-            ) : null}
-            {week?.matchups?.length ? (
+          <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <h2 className="text-lg font-bold text-foreground">
+                  Week {week?.week_number ?? selectedEvent?.week_number ?? "—"}{" "}
+                  Schedule
+                </h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {weekDate
+                    ? formatDisplayDate(weekDate)
+                    : selectedEvent
+                      ? formatDisplayDate(selectedEvent.event_date)
+                      : "—"}
+                  {week ? ` · ${week.status}` : ""}
+                </p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Assigned{" "}
+                  <span className="font-semibold text-foreground">
+                    {enrolledIds.length - unassignedIds.length}
+                  </span>
+                  {" · "}
+                  Unassigned{" "}
+                  <span className="font-semibold text-foreground">
+                    {unassignedIds.length}
+                  </span>
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {editing ? (
+                  <>
+                    <button
+                      type="button"
+                      disabled={pending}
+                      onClick={saveEdit}
+                      className="h-10 rounded-xl bg-fairway px-4 text-sm font-semibold text-white disabled:opacity-50"
+                    >
+                      Save Schedule
+                    </button>
+                    <button
+                      type="button"
+                      disabled={pending}
+                      onClick={cancelEdit}
+                      className="h-10 rounded-xl border border-border px-4 text-sm font-semibold disabled:opacity-50"
+                    >
+                      Cancel
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={pending || !week}
+                    onClick={beginEdit}
+                    className="h-10 rounded-xl bg-fairway px-4 text-sm font-semibold text-white disabled:opacity-50"
+                  >
+                    Edit Schedule
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-4 overflow-x-auto">
+              <table className="min-w-full text-left text-sm">
+                <thead className="border-b border-border text-xs uppercase tracking-wide text-muted-foreground">
+                  <tr>
+                    {editing ? (
+                      <th className="px-2 py-2 w-8" aria-label="Drag" />
+                    ) : null}
+                    <th className="px-3 py-2">Tee Time</th>
+                    <th className="px-3 py-2">
+                      {isTeamLeague ? "Team 1" : "Side 1"}
+                    </th>
+                    <th className="px-3 py-2 text-center">VS.</th>
+                    <th className="px-3 py-2">
+                      {isTeamLeague ? "Team 2" : "Side 2"}
+                    </th>
+                    <th className="px-3 py-2">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(week?.matchups ?? []).length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={editing ? 6 : 5}
+                        className="px-3 py-12 text-center text-muted-foreground"
+                      >
+                        No tee times yet. Add a tee time to build this week
+                        manually, or generate a schedule below.
+                      </td>
+                    </tr>
+                  ) : (
+                    week!.matchups.map((m) => (
+                      <tr
+                        key={m.id}
+                        className="border-b border-border last:border-0"
+                        draggable={editing}
+                        onDragStart={() => editing && setDragMatchupId(m.id)}
+                        onDragOver={(e) => editing && e.preventDefault()}
+                        onDrop={() => {
+                          if (editing && dragMatchupId) {
+                            swapMatchups(dragMatchupId, m.id);
+                          }
+                          setDragMatchupId(null);
+                        }}
+                      >
+                        {editing ? (
+                          <td className="px-2 py-3 text-muted-foreground">
+                            <GripVertical className="h-4 w-4 cursor-grab" />
+                          </td>
+                        ) : null}
+                        <td className="px-3 py-3">
+                          {editing ? (
+                            <input
+                              type="time"
+                              className="h-9 rounded-lg border border-fairway/40 bg-background px-2 ring-1 ring-fairway/20"
+                              value={m.tee_time ?? ""}
+                              onChange={(e) =>
+                                onCascadeTeeTime(m.id, e.target.value)
+                              }
+                            />
+                          ) : (
+                            <span className="font-semibold text-foreground">
+                              {formatClock(m.tee_time)}
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-3 py-3 font-medium text-foreground">
+                          {sideLabel(m, "a")}
+                        </td>
+                        <td className="px-3 py-3 text-center font-semibold text-muted-foreground">
+                          VS.
+                        </td>
+                        <td className="px-3 py-3 font-medium text-foreground">
+                          {sideLabel(m, "b")}
+                        </td>
+                        <td className="px-3 py-3">
+                          <div className="flex flex-wrap gap-1.5">
+                            {editing ? (
+                              <>
+                                <button
+                                  type="button"
+                                  className="rounded-lg border border-border px-2 py-1 text-xs font-semibold hover:bg-muted"
+                                  onClick={() => {
+                                    setAssignTab(
+                                      isTeamLeague ? "partnerships" : "golfers"
+                                    );
+                                    setAssignTarget({
+                                      matchupId: m.id,
+                                      side: "a",
+                                    });
+                                  }}
+                                >
+                                  {m.participants.some((p) => p.side === "a")
+                                    ? isTeamLeague
+                                      ? "Change Team 1"
+                                      : "Change Golfers"
+                                    : isTeamLeague
+                                      ? "Select Partnership"
+                                      : "Add Golfer"}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="rounded-lg border border-border px-2 py-1 text-xs font-semibold hover:bg-muted"
+                                  onClick={() => {
+                                    setAssignTab(
+                                      isTeamLeague ? "partnerships" : "golfers"
+                                    );
+                                    setAssignTarget({
+                                      matchupId: m.id,
+                                      side: "b",
+                                    });
+                                  }}
+                                >
+                                  {m.participants.some((p) => p.side === "b") ||
+                                  m.is_bye
+                                    ? isTeamLeague
+                                      ? "Change Team 2"
+                                      : "Change Golfers"
+                                    : isTeamLeague
+                                      ? "Select Partnership"
+                                      : "Add Golfer"}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="rounded-lg border border-border px-2 py-1 text-xs font-semibold hover:bg-muted"
+                                  onClick={() => addTeeTime(m.slot_index)}
+                                  disabled={pending || dirty}
+                                  title={
+                                    dirty
+                                      ? "Save or cancel edits before inserting a tee time"
+                                      : "Insert tee time after this group"
+                                  }
+                                >
+                                  Insert after
+                                </button>
+                                <button
+                                  type="button"
+                                  className="inline-flex items-center rounded-lg border border-border px-2 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950/30"
+                                  onClick={() => setRemoveTarget(m)}
+                                  aria-label="Remove tee time"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </>
+                            ) : (
+                              m.participants.map((p) => (
+                                <button
+                                  key={p.id}
+                                  type="button"
+                                  className="rounded-lg border border-border px-2 py-1 text-xs font-semibold text-muted-foreground hover:bg-fairway-soft/40"
+                                  onClick={() =>
+                                    setSubTarget({
+                                      participantId: p.id,
+                                      label: formatGolferInitialLastName(p, {
+                                        isSubstitute: p.is_substitute,
+                                      }),
+                                    })
+                                  }
+                                >
+                                  {p.is_substitute ? "Change SUB" : "Add SUB"}
+                                </button>
+                              ))
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="mt-4 flex flex-wrap gap-2">
               <button
                 type="button"
                 disabled={pending}
-                onClick={saveCurrentWeekTeeTimes}
-                className="h-10 rounded-xl bg-fairway px-4 text-sm font-semibold text-white disabled:opacity-50"
+                onClick={() => addTeeTime()}
+                className="h-10 rounded-xl border border-border px-4 text-sm font-semibold hover:bg-muted disabled:opacity-50"
               >
-                Save Changes
+                Add Tee Time
               </button>
+              {removedStack.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={undoLastRemove}
+                  className="h-10 rounded-xl border border-border px-4 text-sm font-semibold hover:bg-muted"
+                >
+                  Undo remove
+                </button>
+              ) : null}
+            </div>
+          </div>
+
+          {/* Unassigned */}
+          <div className="rounded-2xl border border-border bg-card shadow-sm">
+            <button
+              type="button"
+              className="flex w-full items-center justify-between px-4 py-3 text-left"
+              onClick={() => setUnassignedOpen((o) => !o)}
+            >
+              <span className="text-sm font-semibold text-foreground">
+                Unassigned Golfers ({unassignedPlayers.length})
+              </span>
+              <ChevronDown
+                className={`h-4 w-4 text-muted-foreground transition ${
+                  unassignedOpen ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+            {unassignedOpen ? (
+              <div className="border-t border-border px-4 py-3">
+                {unassignedPlayers.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    All enrolled golfers are assigned this week.
+                  </p>
+                ) : (
+                  <ul className="flex flex-wrap gap-2">
+                    {unassignedPlayers.map((p) => (
+                      <li
+                        key={p.golferId}
+                        className="rounded-lg border border-border bg-background px-2.5 py-1 text-xs font-medium text-foreground"
+                      >
+                        {formatGolferInitialLastName({
+                          first_name: p.firstName,
+                          last_name: p.lastName,
+                        })}
+                        <span className="ml-1 text-muted-foreground">
+                          {p.playerCode}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Removing a golfer from a tee time returns them here. League
+                  enrollment is unchanged.
+                </p>
+              </div>
             ) : null}
           </div>
 
-          <div className="overflow-x-auto rounded-2xl border border-border bg-card shadow-sm">
-            <table className="min-w-full text-left text-sm">
-              <thead className="border-b border-border text-xs uppercase tracking-wide text-muted-foreground">
-                <tr>
-                  <th className="px-3 py-2 w-10" aria-label="Drag" />
-                  <th className="px-3 py-2">Tee time</th>
-                  <th className="px-3 py-2">Matchup</th>
-                  <th className="px-3 py-2">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(week?.matchups ?? []).length === 0 ? (
-                  <tr>
-                    <td
-                      colSpan={4}
-                      className="px-3 py-10 text-center text-muted-foreground"
-                    >
-                      No matchups yet. Select partnerships for this league, then
-                      use Generate Schedule.
-                    </td>
-                  </tr>
-                ) : (
-                  week!.matchups.map((m) => (
-                    <tr
-                      key={m.id}
-                      className="border-b border-border last:border-0"
-                      draggable
-                      onDragStart={() => setDragMatchupId(m.id)}
-                      onDragOver={(e) => e.preventDefault()}
-                      onDrop={() => {
-                        if (dragMatchupId) swapMatchups(dragMatchupId, m.id);
-                        setDragMatchupId(null);
-                      }}
-                    >
-                      <td className="px-3 py-3 text-muted-foreground">
-                        <button
-                          type="button"
-                          className="cursor-grab p-1"
-                          aria-label="Drag matchup"
-                          title="Drag to swap with another tee time"
-                        >
-                          <GripVertical className="h-4 w-4" />
-                        </button>
-                      </td>
-                      <td className="px-3 py-3">
-                        <input
-                          type="time"
-                          className="h-9 rounded-lg border border-border px-2"
-                          value={m.tee_time ?? ""}
-                          onChange={(e) =>
-                            onCascadeTeeTime(m.id, e.target.value)
-                          }
-                        />
-                      </td>
-                      <td className="px-3 py-3">{renderMatchupLine(m)}</td>
-                      <td className="px-3 py-3">
-                        <div className="flex flex-wrap gap-2">
-                          {m.participants.map((p) => (
-                            <button
-                              key={p.id}
-                              type="button"
-                              className="rounded-lg border border-border px-2 py-1 text-xs font-semibold text-muted-foreground hover:bg-fairway-soft/40"
-                              onClick={() =>
-                                setSubTarget({
-                                  participantId: p.id,
-                                  label: formatGolferInitialLastName(p, {
-                                    isSubstitute: p.is_substitute,
-                                  }),
-                                })
-                              }
-                            >
-                              {p.is_substitute ? "Change SUB" : "Add SUB"}
-                            </button>
-                          ))}
-                          <select
-                            className="h-8 rounded-lg border border-border px-2 text-xs"
-                            defaultValue=""
-                            aria-label="Move matchup to another tee time"
-                            onChange={(e) => {
-                              if (e.target.value) {
-                                swapMatchups(m.id, e.target.value);
-                                e.target.value = "";
-                              }
-                            }}
-                          >
-                            <option value="">Move / swap…</option>
-                            {week!.matchups
-                              .filter((x) => x.id !== m.id)
-                              .map((x) => (
-                                <option key={x.id} value={x.id}>
-                                  Swap with {formatClock(x.tee_time)}
-                                </option>
-                              ))}
-                          </select>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+          {/* Generate */}
+          <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+            <h3 className="text-sm font-semibold text-foreground">
+              Generate Schedule
+            </h3>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Uses the existing round-robin engine. Preview before replacing.
+              Manual edits remain available afterward.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => onGenerate("week")}
+                className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-border px-4 text-sm font-semibold hover:bg-muted disabled:opacity-50"
+              >
+                <RefreshCw className="h-4 w-4" />
+                Generate selected week
+              </button>
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => onGenerate("season")}
+                className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-border px-4 text-sm font-semibold hover:bg-muted disabled:opacity-50"
+              >
+                <RefreshCw className="h-4 w-4" />
+                Generate full season
+              </button>
+            </div>
           </div>
 
-          {/* Per-week settings (completed weeks remain editable with warning) */}
-          {week ? (
-            <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
-              <h3 className="text-sm font-semibold text-foreground">
-                Edit week settings
-              </h3>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Completed weeks stay editable. Date changes keep weekly spacing
-                when applied to multiple weeks. Substitutions are never copied
-                to other weeks.
-              </p>
-              <div className="mt-3 flex flex-wrap gap-3">
-                <label className="text-sm">
-                  Date
-                  <input
-                    type="date"
-                    className="mt-1 block h-9 rounded-lg border border-border px-2"
-                    value={weekDate}
-                    onChange={(e) => setWeekDate(e.target.value)}
-                  />
-                </label>
-                <label className="text-sm">
-                  Start time
-                  <input
-                    type="time"
-                    className="mt-1 block h-9 rounded-lg border border-border px-2"
-                    value={weekStart}
-                    onChange={(e) => setWeekStart(e.target.value)}
-                  />
-                </label>
-                <label className="text-sm">
-                  Tee interval (min)
-                  <input
-                    type="number"
-                    min={1}
-                    max={60}
-                    className="mt-1 block h-9 w-24 rounded-lg border border-border px-2"
-                    value={weekInterval}
-                    onChange={(e) =>
-                      setWeekInterval(Number(e.target.value) || 7)
-                    }
-                  />
-                </label>
-                <label className="text-sm">
-                  Holes
-                  <select
-                    className="mt-1 block h-9 rounded-lg border border-border px-2"
-                    value={weekHoles}
-                    onChange={(e) =>
-                      setWeekHoles(Number(e.target.value) as 9 | 18)
-                    }
-                  >
-                    <option value={9}>9</option>
-                    <option value={18}>18</option>
-                  </select>
-                </label>
-                <label className="text-sm">
-                  Apply scope
-                  <select
-                    className="mt-1 block h-9 rounded-lg border border-border px-2"
-                    value={applyScope}
-                    onChange={(e) =>
-                      setApplyScope(e.target.value as WeekSettingsApplyScope)
-                    }
-                  >
-                    <option value="this">This week only</option>
-                    <option value="following">
-                      This week and all following weeks
-                    </option>
-                    <option value="all">All weeks</option>
-                  </select>
-                </label>
-              </div>
-              {settingsPreview ? (
-                <pre className="mt-3 max-h-40 overflow-auto whitespace-pre-wrap rounded-xl bg-muted p-3 text-xs text-muted-foreground">
-                  {settingsPreview}
-                </pre>
-              ) : null}
-              <div className="mt-3 flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  disabled={pending}
-                  className="rounded-xl border border-border px-3 py-2 text-sm font-semibold text-foreground disabled:opacity-50"
-                  onClick={() => {
-                    startTransition(async () => {
-                      const result = await previewWeekSettingsAction({
-                        leagueId: league.id,
-                        eventId: week.event_id,
-                        scope: applyScope,
-                        patch: {
-                          event_date: weekDate,
-                          start_time: weekStart,
-                          tee_interval_minutes: weekInterval,
-                          holes: weekHoles,
-                          first_tee_time: weekStart || null,
-                        },
-                      });
-                      if (!result.ok) {
-                        setMessage(result.message);
-                        return;
+          {/* Advanced */}
+          <div className="rounded-2xl border border-border bg-card shadow-sm">
+            <button
+              type="button"
+              className="flex w-full items-center justify-between px-4 py-3 text-left"
+              onClick={() => setAdvancedOpen((o) => !o)}
+            >
+              <span className="text-sm font-semibold text-foreground">
+                Advanced Week Settings
+              </span>
+              <ChevronDown
+                className={`h-4 w-4 text-muted-foreground transition ${
+                  advancedOpen ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+            {advancedOpen ? (
+              <div className="space-y-3 border-t border-border px-4 py-4">
+                <p className="text-xs text-muted-foreground">
+                  Default apply scope is this week only. Substitutions are never
+                  copied to other weeks.
+                </p>
+                <div className="flex flex-wrap gap-3">
+                  <label className="text-sm">
+                    Holes
+                    <select
+                      className="mt-1 block h-9 rounded-lg border border-border px-2"
+                      value={weekHoles}
+                      onChange={(e) =>
+                        setWeekHoles(Number(e.target.value) as 9 | 18)
                       }
-                      setSettingsPreview(
-                        result.affected
-                          .map(
-                            (a) =>
-                              `Week ${a.weekNumber}: ${a.fromDate} → ${a.toDate}${
-                                a.hasScores ? " [has scores]" : ""
-                              } (${a.status})`
-                          )
-                          .join("\n")
-                      );
-                    });
-                  }}
-                >
-                  Preview affected weeks
-                </button>
-                <button
-                  type="button"
-                  disabled={pending}
-                  className="rounded-xl bg-fairway px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
-                  onClick={() => {
-                    if (
-                      week.status === "completed" &&
-                      !window.confirm(
-                        "This week is completed. Editing may affect historical results. Continue?"
-                      )
-                    ) {
-                      return;
-                    }
-                    startTransition(async () => {
-                      const patch = {
-                        event_date: weekDate,
-                        start_time: weekStart,
-                        tee_interval_minutes: weekInterval,
-                        holes: weekHoles,
-                        first_tee_time: weekStart || null,
-                      };
-                      let result = await applyWeekSettingsAction({
-                        leagueId: league.id,
-                        eventId: week.event_id,
-                        scope: applyScope,
-                        patch,
-                      });
-                      if (
-                        !result.ok &&
-                        "requiresScoreConfirm" in result &&
-                        result.requiresScoreConfirm
-                      ) {
-                        const ok = window.confirm(
-                          `${result.message}\n\nScores will not be deleted. Apply anyway?`
-                        );
-                        if (!ok) return;
-                        result = await applyWeekSettingsAction({
+                    >
+                      <option value={9}>9</option>
+                      <option value={18}>18</option>
+                    </select>
+                  </label>
+                  <label className="text-sm">
+                    Apply scope
+                    <select
+                      className="mt-1 block h-9 rounded-lg border border-border px-2"
+                      value={applyScope}
+                      onChange={(e) =>
+                        setApplyScope(e.target.value as WeekSettingsApplyScope)
+                      }
+                    >
+                      <option value="this">This week only</option>
+                      <option value="following">
+                        This week and following weeks
+                      </option>
+                      <option value="all">All weeks</option>
+                    </select>
+                  </label>
+                </div>
+                {settingsPreview ? (
+                  <pre className="max-h-40 overflow-auto whitespace-pre-wrap rounded-xl bg-muted p-3 text-xs text-muted-foreground">
+                    {settingsPreview}
+                  </pre>
+                ) : null}
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={pending || !week}
+                    className="rounded-xl border border-border px-3 py-2 text-sm font-semibold disabled:opacity-50"
+                    onClick={() => {
+                      if (!week) return;
+                      startTransition(async () => {
+                        const result = await previewWeekSettingsAction({
                           leagueId: league.id,
                           eventId: week.event_id,
                           scope: applyScope,
-                          patch,
-                          confirmAffectsScores: true,
+                          patch: {
+                            event_date: weekDate,
+                            start_time: weekStart,
+                            tee_interval_minutes: weekInterval,
+                            holes: weekHoles,
+                            first_tee_time: weekStart || null,
+                          },
                         });
-                      }
-                      if (!result.ok) {
-                        setMessage(result.message);
-                        return;
-                      }
-                      setMessage(`Updated ${result.updated} week(s).`);
-                      setSettingsPreview(null);
-                      refreshWeek(week.event_id);
-                      router.refresh();
-                    });
-                  }}
-                >
-                  Apply settings
-                </button>
+                        if (!result.ok) {
+                          setMessage(result.message);
+                          return;
+                        }
+                        setSettingsPreview(
+                          result.affected
+                            .map(
+                              (a) =>
+                                `Week ${a.weekNumber}: ${a.fromDate} → ${a.toDate}${
+                                  a.hasScores ? " [has scores]" : ""
+                                } (${a.status})`
+                            )
+                            .join("\n")
+                        );
+                      });
+                    }}
+                  >
+                    Preview affected weeks
+                  </button>
+                  <button
+                    type="button"
+                    disabled={pending || !week}
+                    onClick={applyWeekSettings}
+                    className="rounded-xl bg-fairway px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                  >
+                    Apply settings
+                  </button>
+                </div>
               </div>
-            </div>
-          ) : null}
+            ) : null}
+          </div>
         </div>
       ) : (
         <div className="space-y-4">
@@ -803,7 +1369,7 @@ export function LeagueSchedulePanel({
               {season?.season_year} {season?.league_name}
             </p>
             <p className="mb-3 text-center text-xs text-muted-foreground">
-              Season Schedule
+              Season Schedule — click a cell to open that week
             </p>
             {!season || season.weeks.every((w) => w.cells.length === 0) ? (
               <p className="py-8 text-center text-sm text-muted-foreground">
@@ -813,6 +1379,7 @@ export function LeagueSchedulePanel({
               <table className="min-w-full border-collapse text-center text-xs">
                 <thead>
                   <tr>
+                    <th className="border border-border px-2 py-1">Week</th>
                     <th className="border border-border px-2 py-1">Date</th>
                     {season.tee_times.map((t) => (
                       <th key={t} className="border border-border px-2 py-1">
@@ -823,13 +1390,25 @@ export function LeagueSchedulePanel({
                 </thead>
                 <tbody>
                   {season.weeks.map((w) => {
-                    const byTee = new Map(
-                      w.cells.map((c) => [c.tee_time, c])
-                    );
+                    const byTee = new Map(w.cells.map((c) => [c.tee_time, c]));
                     return (
                       <tr key={w.event_id}>
                         <td className="border border-border px-2 py-1 font-medium">
-                          {formatDisplayDate(w.event_date)}
+                          {w.week_number}
+                        </td>
+                        <td className="border border-border px-2 py-1 font-medium">
+                          <button
+                            type="button"
+                            className="text-fairway-dark hover:underline"
+                            onClick={() => {
+                              if (!confirmLeaveEdit()) return;
+                              setSelectedEventId(w.event_id);
+                              setMode("weekly");
+                              setEditing(false);
+                            }}
+                          >
+                            {formatDisplayDate(w.event_date)}
+                          </button>
                         </td>
                         {season.tee_times.map((t) => {
                           const cell = byTee.get(t);
@@ -843,8 +1422,10 @@ export function LeagueSchedulePanel({
                                   type="button"
                                   className="font-semibold text-fairway-dark hover:underline"
                                   onClick={() => {
+                                    if (!confirmLeaveEdit()) return;
                                     setSelectedEventId(w.event_id);
                                     setMode("weekly");
+                                    setEditing(false);
                                   }}
                                 >
                                   {cell.label}
@@ -861,11 +1442,13 @@ export function LeagueSchedulePanel({
                 </tbody>
               </table>
             )}
-
             {season?.teams?.length ? (
               <div className="mt-4 grid gap-1 sm:grid-cols-2">
                 {season.teams.map((t) => (
-                  <p key={t.partnership_id} className="text-xs text-muted-foreground">
+                  <p
+                    key={t.partnership_id}
+                    className="text-xs text-muted-foreground"
+                  >
                     <span className="font-semibold">{t.team_number}.</span>{" "}
                     {t.members
                       .map((m) => formatGolferInitialLastName(m))
@@ -907,6 +1490,179 @@ export function LeagueSchedulePanel({
         </div>
       )}
 
+      {/* Assign partnership / golfer dialog */}
+      {assignTarget ? (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center">
+          <div className="w-full max-w-lg rounded-2xl bg-card p-5 shadow-xl">
+            <h3 className="text-lg font-bold text-foreground">
+              Assign {assignTarget.side === "a" ? "Team 1" : "Team 2"}
+            </h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Eligible golfers and partnerships appear immediately. Search by
+              name or FairCard Player ID is optional. Individual selection does
+              not create permanent partnerships.
+            </p>
+            <div className="mt-3 inline-flex rounded-xl border border-border p-0.5">
+              <button
+                type="button"
+                onClick={() => setAssignTab("partnerships")}
+                className={
+                  assignTab === "partnerships"
+                    ? "rounded-[10px] bg-fairway px-3 py-1.5 text-xs font-semibold text-white"
+                    : "rounded-[10px] px-3 py-1.5 text-xs font-semibold text-muted-foreground"
+                }
+              >
+                Partnerships
+              </button>
+              <button
+                type="button"
+                onClick={() => setAssignTab("golfers")}
+                className={
+                  assignTab === "golfers"
+                    ? "rounded-[10px] bg-fairway px-3 py-1.5 text-xs font-semibold text-white"
+                    : "rounded-[10px] px-3 py-1.5 text-xs font-semibold text-muted-foreground"
+                }
+              >
+                Golfers
+              </button>
+            </div>
+            <input
+              className="mt-3 h-10 w-full rounded-xl border border-border px-3 text-sm"
+              placeholder="Search name or Player ID…"
+              value={assignQuery}
+              onChange={(e) => setAssignQuery(e.target.value)}
+              autoFocus
+            />
+            {assignTab === "partnerships" ? (
+              <ul className="mt-3 max-h-64 space-y-1 overflow-y-auto">
+                {filteredTeams.map((t) => (
+                  <li key={t.partnership_id}>
+                    <button
+                      type="button"
+                      className="flex w-full items-center justify-between rounded-xl border border-border px-3 py-2 text-left text-sm hover:bg-muted"
+                      onClick={() => assignPartnership(t.partnership_id)}
+                    >
+                      <span className="font-semibold text-foreground">
+                        #{t.team_number}{" "}
+                        {t.members
+                          .map((m) => formatGolferInitialLastName(m))
+                          .join(" / ")}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+                {filteredTeams.length === 0 ? (
+                  <li className="px-1 py-4 text-sm text-muted-foreground">
+                    No available partnerships match this search.
+                  </li>
+                ) : null}
+              </ul>
+            ) : (
+              <ul className="mt-3 max-h-64 space-y-1 overflow-y-auto">
+                {filteredGolfers.map((p) => (
+                  <li key={p.golferId}>
+                    <button
+                      type="button"
+                      className="flex w-full items-center justify-between rounded-xl border border-border px-3 py-2 text-left text-sm hover:bg-muted"
+                      onClick={() => assignGolfer(p)}
+                    >
+                      <span className="font-semibold text-foreground">
+                        {formatGolferInitialLastName({
+                          first_name: p.firstName,
+                          last_name: p.lastName,
+                        })}
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        {p.playerCode}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+                {filteredGolfers.length === 0 ? (
+                  <li className="px-1 py-4 text-sm text-muted-foreground">
+                    No unassigned golfers available for this week.
+                  </li>
+                ) : null}
+              </ul>
+            )}
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="rounded-xl border border-border px-4 py-2 text-sm font-semibold"
+                onClick={() => assignPartnership(null)}
+              >
+                Clear assignment
+              </button>
+              <button
+                type="button"
+                className="rounded-xl border border-border px-4 py-2 text-sm font-semibold"
+                onClick={() => {
+                  setAssignTarget(null);
+                  setAssignQuery("");
+                }}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Remove confirmation */}
+      {removeTarget ? (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center">
+          <div className="w-full max-w-lg rounded-2xl bg-card p-5 shadow-xl">
+            <h3 className="text-lg font-bold text-foreground">
+              Remove {formatClock(removeTarget.tee_time)}
+            </h3>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {removeTarget.participants.length > 0
+                ? "Assigned golfers will become unassigned for this week. They stay enrolled in the league."
+                : "This empty tee time will be removed."}
+            </p>
+            <p className="mt-3 text-sm font-semibold text-foreground">
+              How should remaining tee times be handled?
+            </p>
+            <div className="mt-3 space-y-2">
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => confirmRemove("keep")}
+                className="w-full rounded-xl border border-border px-4 py-3 text-left text-sm hover:bg-muted disabled:opacity-50"
+              >
+                <span className="font-semibold text-foreground">
+                  Keep remaining tee times
+                </span>
+                <span className="mt-1 block text-muted-foreground">
+                  Later times stay where they are (default).
+                </span>
+              </button>
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => confirmRemove("shift")}
+                className="w-full rounded-xl border border-border px-4 py-3 text-left text-sm hover:bg-muted disabled:opacity-50"
+              >
+                <span className="font-semibold text-foreground">
+                  Shift remaining tee times
+                </span>
+                <span className="mt-1 block text-muted-foreground">
+                  Later groups move earlier by the week interval.
+                </span>
+              </button>
+            </div>
+            <button
+              type="button"
+              className="mt-4 rounded-xl border border-border px-4 py-2 text-sm font-semibold"
+              onClick={() => setRemoveTarget(null)}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Substitute dialog (view mode) */}
       {subTarget ? (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center">
           <div className="w-full max-w-lg rounded-2xl bg-card p-5 shadow-xl">
@@ -973,7 +1729,6 @@ export function LeagueSchedulePanel({
                   rows={2}
                   value={correctionReason}
                   onChange={(e) => setCorrectionReason(e.target.value)}
-                  placeholder="Why is this score being reattributed?"
                 />
               </label>
             ) : null}

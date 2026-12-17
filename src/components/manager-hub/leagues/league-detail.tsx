@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -10,6 +10,11 @@ import {
   Shuffle,
   Users,
 } from "lucide-react";
+import {
+  finalizeLeagueWeekAction,
+  previewFinalizeWeekAction,
+  startLeagueWeekAction,
+} from "@/app/dashboard/(hub)/handicaps/actions";
 import { JoinCodeBadge } from "@/components/manager-hub/leagues/join-code-badge";
 import { LeaguePlayersPanel } from "@/components/manager-hub/leagues/league-players-panel";
 import { LeagueSchedulePanel } from "@/components/manager-hub/leagues/league-schedule-panel";
@@ -94,6 +99,8 @@ export function LeagueDetail({
     TABS.some((t) => t.id === initialTab) ? initialTab : "overview"
   );
   const [message, setMessage] = useState<string | null>(null);
+  const [scoringPreview, setScoringPreview] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
   const joinCode = league.join_code;
 
   const events = useMemo(
@@ -101,10 +108,17 @@ export function LeagueDetail({
       [...(league.events ?? [])].sort((a, b) => a.week_number - b.week_number),
     [league.events]
   );
-  const currentWeek = currentWeekFromEvents(events);
+  const currentWeekNumber = currentWeekFromEvents(events);
+  const currentWeekEvent =
+    events.find((e) => e.week_number === currentWeekNumber) ?? events[0];
   const nextEvent = events.find(
     (e) => e.status === "scheduled" || e.status === "postponed"
   );
+  const [scoringEventId, setScoringEventId] = useState(
+    currentWeekEvent?.id ?? ""
+  );
+  const scoringEvent =
+    events.find((e) => e.id === scoringEventId) ?? currentWeekEvent;
 
   function selectTab(next: TabId) {
     setTab(next);
@@ -134,8 +148,8 @@ export function LeagueDetail({
           </div>
           <p className="mt-2 text-muted-foreground">
             {league.season_year} · {WEEKDAY_LABELS[league.recurring_day]}s ·{" "}
-            {league.registered_players} players · Week {currentWeek || 0} of{" "}
-            {league.scheduled_weeks}
+            {league.registered_players} players · Week{" "}
+            {currentWeekNumber || 0} of {league.scheduled_weeks}
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <JoinCodeBadge code={joinCode} size="lg" />
@@ -205,7 +219,7 @@ export function LeagueDetail({
               },
               {
                 label: "Current week",
-                value: currentWeek || "—",
+                value: currentWeekNumber || "—",
                 icon: Flag,
               },
               {
@@ -341,6 +355,7 @@ export function LeagueDetail({
           league={league}
           clubhouseGolfers={clubhouseGolfers}
           guestGolfers={guestGolfers}
+          leaguePlayers={leaguePlayers}
         />
       ) : null}
 
@@ -390,28 +405,157 @@ export function LeagueDetail({
       ) : null}
 
       {tab === "scoring" ? (
-        <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-          <h2 className="text-lg font-bold text-foreground">League scoring</h2>
-          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-            Live score entry, review, and corrections for this league use the
-            centralized Live Scoring system — the same backend as tournaments.
-            Pairings stay on this page; open Live Scoring to monitor groups and
-            edit authorized scorecards.
-          </p>
-          <div className="mt-5 flex flex-wrap gap-3">
-            <Link
-              href={`/dashboard/scoring?kind=league&id=${league.id}`}
-              className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800"
-            >
-              Open Live Scoring
-            </Link>
-            <button
-              type="button"
-              onClick={() => selectTab("pairings")}
-              className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground hover:bg-muted"
-            >
-              Manage pairings
-            </button>
+        <section className="space-y-4">
+          <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+            <h2 className="text-lg font-bold text-foreground">League scoring</h2>
+            <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
+              Live score entry, review, and corrections use the centralized Live
+              Scoring system. Start Week freezes FairCard Handicaps for the
+              selected competition night. Finalize Week processes eligible
+              rounds after scoring is complete.
+            </p>
+            <div className="mt-4 flex flex-wrap items-end gap-3">
+              <label className="text-sm">
+                <span className="mb-1 block font-medium text-muted-foreground">
+                  Competition week
+                </span>
+                <select
+                  className="h-10 rounded-xl border border-border bg-background px-3"
+                  value={scoringEvent?.id ?? ""}
+                  onChange={(e) => setScoringEventId(e.target.value)}
+                >
+                  {events.map((e) => (
+                    <option key={e.id} value={e.id}>
+                      Week {e.week_number} · {formatDisplayDate(e.event_date)} ·{" "}
+                      {e.status}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {scoringEvent ? (
+                <p className="pb-2 text-sm text-muted-foreground">
+                  Status:{" "}
+                  <span className="font-semibold capitalize text-foreground">
+                    {scoringEvent.status}
+                  </span>
+                </p>
+              ) : null}
+            </div>
+            {message ? (
+              <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-800/50 dark:bg-amber-950/40 dark:text-amber-200">
+                {message}
+              </div>
+            ) : null}
+            {scoringPreview ? (
+              <pre className="mt-3 overflow-x-auto whitespace-pre-wrap rounded-xl border border-border bg-muted px-4 py-3 text-xs text-muted-foreground">
+                {scoringPreview}
+              </pre>
+            ) : null}
+            <div className="mt-5 flex flex-wrap gap-3">
+              <button
+                type="button"
+                disabled={pending || !scoringEvent}
+                className="rounded-xl border border-border px-4 py-2 text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-50"
+                onClick={() => {
+                  if (!scoringEvent) return;
+                  setMessage(null);
+                  startTransition(async () => {
+                    const result = await startLeagueWeekAction(
+                      league.id,
+                      scoringEvent.id
+                    );
+                    if (!result.ok) {
+                      setMessage(result.message);
+                      return;
+                    }
+                    setMessage(
+                      result.alreadyStarted
+                        ? "Week already started — handicaps locked."
+                        : `Week started. Locked ${result.lockedCount} handicap snapshot(s).`
+                    );
+                    router.refresh();
+                  });
+                }}
+              >
+                Start Week
+              </button>
+              <button
+                type="button"
+                disabled={pending || !scoringEvent}
+                className="rounded-xl bg-fairway px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                onClick={() => {
+                  if (!scoringEvent) return;
+                  setMessage(null);
+                  startTransition(async () => {
+                    const pre = await previewFinalizeWeekAction(
+                      league.id,
+                      scoringEvent.id
+                    );
+                    if (!pre.ok) {
+                      setMessage(pre.message);
+                      return;
+                    }
+                    const p = pre.preview;
+                    const summary = [
+                      `Expected scorecards: ${p.expectedScorecards}`,
+                      `Submitted: ${p.submittedScorecards}`,
+                      `Incomplete: ${p.incompleteScorecards}`,
+                      `Missing: ${p.missingScorecards}`,
+                      `Eligible HCP rounds: ${p.eligibleHandicapRounds}`,
+                      `Substitutes: ${p.substituteRounds}`,
+                      `Guests: ${p.guestRounds}`,
+                      p.outstandingIssues.length
+                        ? `Issues: ${p.outstandingIssues.join("; ")}`
+                        : "No outstanding blockers",
+                    ].join("\n");
+                    setScoringPreview(summary);
+                    if (!p.canFinalize) {
+                      setMessage(
+                        "Week is not ready to finalize. Review the preview."
+                      );
+                      return;
+                    }
+                    if (
+                      !window.confirm(
+                        `${summary}\n\nFinalize this league week and process eligible handicap rounds?`
+                      )
+                    ) {
+                      return;
+                    }
+                    const result = await finalizeLeagueWeekAction(
+                      league.id,
+                      scoringEvent.id,
+                      true
+                    );
+                    if (!result.ok) {
+                      setMessage(result.message);
+                      return;
+                    }
+                    setMessage(
+                      `Week finalized. Processed ${result.processed} round(s); updated ${result.updatedGolfers} golfer handicap(s).`
+                    );
+                    router.refresh();
+                  });
+                }}
+              >
+                Finalize Week
+              </button>
+              <Link
+                href={`/dashboard/scoring?kind=league&id=${league.id}${
+                  scoringEvent ? `&event=${scoringEvent.id}` : ""
+                }`}
+                className="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800"
+              >
+                Open Live Scoring
+              </Link>
+              <button
+                type="button"
+                onClick={() => selectTab("pairings")}
+                className="rounded-xl border border-border px-4 py-2 text-sm font-semibold text-foreground hover:bg-muted"
+              >
+                Manage pairings
+              </button>
+            </div>
           </div>
         </section>
       ) : null}

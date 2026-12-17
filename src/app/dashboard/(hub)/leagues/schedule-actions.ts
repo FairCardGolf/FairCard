@@ -15,6 +15,15 @@ import {
   saveWeekMatchupTeeTimes,
   updateLeagueScheduleNotes,
 } from "@/lib/schedule/store";
+import {
+  addEmptyTeeTimeSlot,
+  assignIndividualGolferToMatchupSide,
+  assignPartnershipToMatchupSide,
+  clearMatchupSide,
+  generateAndSaveWeekSchedule,
+  listWeekAssignableTeams,
+  removeTeeTimeSlot,
+} from "@/lib/schedule/week-editor";
 import type { WeekSettingsApplyScope } from "@/lib/schedule/types";
 
 async function requireManager() {
@@ -214,6 +223,139 @@ export async function applyWeekSettingsAction(input: {
     return {
       ok: false as const,
       message: err instanceof Error ? err.message : "Apply failed.",
+    };
+  }
+}
+
+export async function addTeeTimeSlotAction(input: {
+  leagueId: string;
+  eventId: string;
+  afterSlotIndex?: number | null;
+  teeTime?: string | null;
+}) {
+  try {
+    const session = await requireManager();
+    return await addEmptyTeeTimeSlot({ session, ...input });
+  } catch (err) {
+    return {
+      ok: false as const,
+      message: err instanceof Error ? err.message : "Could not add tee time.",
+    };
+  }
+}
+
+export async function removeTeeTimeSlotAction(input: {
+  leagueId: string;
+  eventId: string;
+  matchupId: string;
+  mode: "keep" | "shift";
+  intervalMinutes?: number;
+}) {
+  try {
+    const session = await requireManager();
+    return await removeTeeTimeSlot({ session, ...input });
+  } catch (err) {
+    return {
+      ok: false as const,
+      message:
+        err instanceof Error ? err.message : "Could not remove tee time.",
+    };
+  }
+}
+
+export async function assignPartnershipSideAction(input: {
+  leagueId: string;
+  eventId: string;
+  matchupId: string;
+  side: "a" | "b";
+  partnershipId: string | null;
+}) {
+  try {
+    const session = await requireManager();
+    return await assignPartnershipToMatchupSide({ session, ...input });
+  } catch (err) {
+    return {
+      ok: false as const,
+      message:
+        err instanceof Error ? err.message : "Could not assign partnership.",
+    };
+  }
+}
+
+export async function generateWeekScheduleAction(
+  leagueId: string,
+  eventId: string,
+  options?: { confirmAffectsScores?: boolean }
+) {
+  try {
+    const session = await requireManager();
+    return await generateAndSaveWeekSchedule({
+      session,
+      leagueId,
+      eventId,
+      confirmAffectsScores: options?.confirmAffectsScores,
+    });
+  } catch (err) {
+    return {
+      ok: false as const,
+      message:
+        err instanceof Error
+          ? err.message
+          : "Could not generate week schedule.",
+    };
+  }
+}
+
+export async function listAssignableTeamsAction(leagueId: string) {
+  try {
+    const session = await requireManager();
+    const teams = await listWeekAssignableTeams(session, leagueId);
+    return { ok: true as const, teams };
+  } catch (err) {
+    return {
+      ok: false as const,
+      message:
+        err instanceof Error ? err.message : "Could not load partnerships.",
+      teams: [] as Awaited<ReturnType<typeof listWeekAssignableTeams>>,
+    };
+  }
+}
+
+export async function assignIndividualGolferAction(input: {
+  leagueId: string;
+  eventId: string;
+  matchupId: string;
+  side: "a" | "b";
+  golferId: string;
+  firstName: string;
+  lastName: string;
+}) {
+  try {
+    const session = await requireManager();
+    return await assignIndividualGolferToMatchupSide({ session, ...input });
+  } catch (err) {
+    return {
+      ok: false as const,
+      message:
+        err instanceof Error ? err.message : "Could not assign golfer.",
+    };
+  }
+}
+
+export async function clearMatchupSideAction(input: {
+  leagueId: string;
+  eventId: string;
+  matchupId: string;
+  side: "a" | "b";
+}) {
+  try {
+    const session = await requireManager();
+    return await clearMatchupSide({ session, ...input });
+  } catch (err) {
+    return {
+      ok: false as const,
+      message:
+        err instanceof Error ? err.message : "Could not clear assignment.",
     };
   }
 }
