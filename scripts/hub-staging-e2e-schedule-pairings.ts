@@ -885,7 +885,13 @@ async function main() {
 
   // Migration objects present
   const mig = await migrationObjectsPresent();
-  if (mig.lockFn && mig.playerXor && mig.participantUidx) {
+  if (
+    mig.lockFn &&
+    mig.applyFn &&
+    mig.scheduleRevision &&
+    mig.playerXor &&
+    mig.participantUidx
+  ) {
     pass("migration_objects_present", JSON.stringify(mig));
   } else {
     fail("migration_objects_present", JSON.stringify(mig));
@@ -1076,6 +1082,16 @@ async function migrationObjectsPresent() {
   const lockFn = await client.query(
     `select exists(select 1 from pg_proc where proname='faircard_lock_league_event') as e`
   );
+  const applyFn = await client.query(
+    `select exists(select 1 from pg_proc where proname='faircard_apply_week_schedule_revision') as e`
+  );
+  const revCol = await client.query(
+    `select exists(
+       select 1 from information_schema.columns
+       where table_schema='public' and table_name='league_events'
+         and column_name='schedule_revision'
+     ) as e`
+  );
   const xor = await client.query(
     `select exists(select 1 from pg_constraint where conname='league_pairing_players_player_xor') as e`
   );
@@ -1092,6 +1108,8 @@ async function migrationObjectsPresent() {
   await client.end();
   return {
     lockFn: Boolean(lockFn.rows[0]?.e),
+    applyFn: Boolean(applyFn.rows[0]?.e),
+    scheduleRevision: Boolean(revCol.rows[0]?.e),
     playerXor: Boolean(xor.rows[0]?.e),
     participantUidx: Boolean(uidx.rows[0]?.e),
     playerIdNullable: nullable.rows[0]?.is_nullable === "YES",

@@ -546,25 +546,21 @@ export async function setPairingsPublishState(
   publish: boolean
 ): Promise<void> {
   await listPairingsForEvent(session, leagueId, eventId);
-  const supabase = requireSupabase();
-  const now = new Date().toISOString();
-  const { error } = await supabase
-    .from("league_pairings")
-    .update({
-      status: publish ? "published" : "draft",
-      published_at: publish ? now : null,
-      updated_at: now,
-    })
-    .eq("league_event_id", eventId);
-  if (error) {
-    console.error("setPairingsPublishState:", error);
-    throw new Error(
-      publish
-        ? "Could not publish pairings."
-        : "Could not save pairings as draft."
-    );
+  const { loadEventScheduleRevision, publishLeaguePairingsAtomic } =
+    await import("@/lib/schedule/atomic-week");
+  const expectedRevision = await loadEventScheduleRevision(eventId);
+  const published = await publishLeaguePairingsAtomic({
+    session,
+    leagueId,
+    eventId,
+    expectedRevision,
+    publish,
+  });
+  if (!published.ok) {
+    throw new Error(published.message);
   }
 
+  const supabase = requireSupabase();
   if (publish) {
     try {
       const { resolveClubhouseForManager } = await import(

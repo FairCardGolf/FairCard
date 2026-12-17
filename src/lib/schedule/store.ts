@@ -168,6 +168,12 @@ export async function loadWeekSchedule(
   if (!event) throw new Error("League week not found.");
 
   const supabase = requireSupabase();
+  const { data: eventMeta } = await supabase
+    .from("league_events")
+    .select("schedule_revision")
+    .eq("id", eventId)
+    .maybeSingle();
+
   const { data: matchupRows, error } = await supabase
     .from("league_event_matchups")
     .select("*")
@@ -201,6 +207,7 @@ export async function loadWeekSchedule(
     start_time: event.start_time,
     holes: event.holes,
     status: event.status,
+    schedule_revision: Number(eventMeta?.schedule_revision ?? 1),
     matchups: (matchupRows ?? []).map((row) =>
       mapMatchup(
         row as Record<string, unknown>,
@@ -364,8 +371,12 @@ export async function generateAndSaveSeasonSchedule(
     events[0]?.start_time ||
     league.default_start_time;
 
-  let weeksWritten = 0;
-  const writtenEventIds: string[] = [];
+  const seasonWeeks: Array<{
+    eventId: string;
+    expectedRevision: number;
+    matchups: ScheduleMatchup[];
+  }> = [];
+
   for (let wi = 0; wi < events.length; wi += 1) {
     const event = events[wi];
     if (
@@ -381,15 +392,8 @@ export async function generateAndSaveSeasonSchedule(
       continue;
     }
 
-    // Clear existing generated matchups for this week (not scorecards)
-    await supabase
-      .from("league_event_matchups")
-      .delete()
-      .eq("league_event_id", event.id);
-
     const weekMatchups = matchups.filter((m) => m.weekIndex === wi);
-    const rows: Array<Record<string, unknown>> = [];
-    const participantRows: Array<Record<string, unknown>> = [];
+    const draftMatchups: ScheduleMatchup[] = [];
 
     for (const m of weekMatchups) {
       const matchupId = randomUUID();
@@ -405,20 +409,7 @@ export async function generateAndSaveSeasonSchedule(
         m.isBye || !teamB
           ? `${teamA?.team_number ?? "?"}-BYE`
           : `${teamA?.team_number}-${teamB.team_number}`;
-
-      rows.push({
-        id: matchupId,
-        league_id: leagueId,
-        league_event_id: event.id,
-        session_index: 0,
-        slot_index: m.teeSlotIndex + 1,
-        tee_time: teeTime,
-        partnership_a_id: m.partnershipAId,
-        partnership_b_id: m.partnershipBId,
-        is_bye: m.isBye,
-        label,
-      });
-
+      const participants: ScheduleMatchup["participants"] = [];
       const pushMembers = (
         team: LeagueTeamNumber | undefined,
         side: "a" | "b",
@@ -426,7 +417,7 @@ export async function generateAndSaveSeasonSchedule(
       ) => {
         if (!team) return;
         for (const member of team.members) {
-          participantRows.push({
+          participants.push({
             id: randomUUID(),
             matchup_id: matchupId,
             league_event_id: event.id,
@@ -438,53 +429,31 @@ export async function generateAndSaveSeasonSchedule(
             is_substitute: false,
             replaced_golfer_id: null,
             handicap_snapshot: null,
-            display_first_name: member.first_name,
-            display_last_name: member.last_name,
-          } as Record<string, unknown>);
+            first_name: member.first_name,
+            last_name: member.last_name,
+          });
         }
       };
-
       pushMembers(teamA, "a", m.partnershipAId);
       if (teamB && m.partnershipBId) {
         pushMembers(teamB, "b", m.partnershipBId);
       }
+      draftMatchups.push({
+        id: matchupId,
+        league_id: leagueId,
+        league_event_id: event.id,
+        pairing_id: null,
+        session_index: 0,
+        slot_index: m.teeSlotIndex + 1,
+        tee_time: teeTime,
+        partnership_a_id: m.partnershipAId,
+        partnership_b_id: m.partnershipBId,
+        is_bye: m.isBye,
+        label,
+        participants,
+      });
     }
 
-    // Validate before insert
-    const draftMatchups: ScheduleMatchup[] = rows.map((r) => ({
-      id: String(r.id),
-      league_id: leagueId,
-      league_event_id: event.id,
-      pairing_id: null,
-      session_index: Number(r.session_index),
-      slot_index: Number(r.slot_index),
-      tee_time: String(r.tee_time),
-      partnership_a_id: r.partnership_a_id ? String(r.partnership_a_id) : null,
-      partnership_b_id: r.partnership_b_id ? String(r.partnership_b_id) : null,
-      is_bye: r.is_bye === true,
-      label: r.label ? String(r.label) : null,
-      participants: participantRows
-        .filter((p) => p.matchup_id === r.id)
-        .map((p) => ({
-          id: String(p.id),
-          matchup_id: String(p.matchup_id),
-          league_event_id: String(p.league_event_id),
-          side: p.side as "a" | "b",
-          partnership_id: p.partnership_id ? String(p.partnership_id) : null,
-          original_golfer_id: p.original_golfer_id
-            ? String(p.original_golfer_id)
-            : null,
-          actual_golfer_id: p.actual_golfer_id
-            ? String(p.actual_golfer_id)
-            : null,
-          guest_golfer_id: null,
-          is_substitute: false,
-          replaced_golfer_id: null,
-          handicap_snapshot: null,
-          first_name: String(p.display_first_name ?? ""),
-          last_name: String(p.display_last_name ?? ""),
-        })),
-    }));
     const conflicts = validateWeekSchedule(
       buildValidationInputs(draftMatchups, league.default_group_size)
     );
@@ -495,51 +464,34 @@ export async function generateAndSaveSeasonSchedule(
       };
     }
 
-    const { error: mErr } = await supabase
-      .from("league_event_matchups")
-      .insert(rows);
-    if (mErr) {
-      console.error("insert matchups:", mErr);
-      return { ok: false, message: "Could not save generated matchups." };
-    }
-    if (participantRows.length > 0) {
-      const { error: pErr } = await supabase
-        .from("league_event_matchup_participants")
-        .insert(participantRows);
-      if (pErr) {
-        console.error("insert participants:", pErr);
-        return {
-          ok: false,
-          message:
-            pErr.code === "23505"
-              ? "Duplicate golfer assignment blocked while saving the schedule."
-              : "Could not save schedule participants.",
-        };
-      }
-    }
-    weeksWritten += 1;
-    writtenEventIds.push(event.id);
-  }
-
-  const { syncPairingsAfterScheduleChange } = await import(
-    "@/lib/schedule/sync-pairings-hook"
-  );
-  for (const eventId of writtenEventIds) {
-    const sync = await syncPairingsAfterScheduleChange({
-      session,
-      leagueId,
-      eventId,
-      confirmPublishedResync: true,
+    const current = await loadWeekSchedule(session, leagueId, event.id);
+    seasonWeeks.push({
+      eventId: event.id,
+      expectedRevision: current.schedule_revision,
+      matchups: draftMatchups,
     });
-    if (!sync.ok) {
-      return {
-        ok: false,
-        message: `Schedule generated but Pairings sync failed for a week: ${sync.message}`,
-      };
-    }
   }
 
+  if (seasonWeeks.length === 0) {
+    return { ok: false, message: "No weeks were eligible for regeneration." };
+  }
+
+  const { applySeasonScheduleRevisions } = await import(
+    "@/lib/schedule/atomic-week"
+  );
+  const applied = await applySeasonScheduleRevisions({
+    session,
+    leagueId,
+    weeks: seasonWeeks,
+    confirmPublishedResync: true,
+  });
+  if (!applied.ok) {
+    return { ok: false, message: applied.message };
+  }
+
+  const weeksWritten = seasonWeeks.length;
   void clubhouse;
+  void supabase;
   return { ok: true, weeksWritten };
 }
 
@@ -753,31 +705,43 @@ export async function assignSubstitute(options: {
     }
   }
 
-  const { error } = await supabase
-    .from("league_event_matchup_participants")
-    .update({
-      actual_golfer_id: options.replacementGolferId ?? null,
-      guest_golfer_id: options.guestGolferId ?? null,
-      is_substitute: true,
-      replaced_golfer_id: part.original_golfer_id,
-      handicap_snapshot: handicapSnap,
-      display_first_name: displayFirst,
-      display_last_name: displayLast,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", options.matchupParticipantId)
-    .eq("league_event_id", options.eventId);
+  const week = await loadWeekSchedule(
+    session,
+    options.leagueId,
+    options.eventId
+  );
+  const nextMatchups = week.matchups.map((m) => ({
+    ...m,
+    participants: m.participants.map((p) => {
+      if (p.id !== options.matchupParticipantId) return p;
+      return {
+        ...p,
+        actual_golfer_id: options.replacementGolferId ?? null,
+        guest_golfer_id: options.guestGolferId ?? null,
+        is_substitute: true,
+        replaced_golfer_id: part.original_golfer_id
+          ? String(part.original_golfer_id)
+          : null,
+        handicap_snapshot: handicapSnap,
+        first_name: displayFirst,
+        last_name: displayLast,
+      };
+    }),
+  }));
 
-  if (error) {
-    console.error("assignSubstitute:", error);
-    return {
-      ok: false,
-      message:
-        error.code === "23505"
-          ? "That substitute is already scheduled at another tee time this week."
-          : "Could not assign substitute.",
-    };
-  }
+  const { applyWeekScheduleRevision } = await import(
+    "@/lib/schedule/atomic-week"
+  );
+  const applied = await applyWeekScheduleRevision({
+    session,
+    leagueId: options.leagueId,
+    eventId: options.eventId,
+    expectedRevision: week.schedule_revision,
+    matchups: nextMatchups,
+    confirmPublishedResync: true,
+    allowProtected: (count ?? 0) > 0 && options.confirmHistorical === true,
+  });
+  if (!applied.ok) return { ok: false, message: applied.message };
 
   const transfer =
     (count ?? 0) > 0 && options.confirmHistorical === true
@@ -818,35 +782,6 @@ export async function assignSubstitute(options: {
     },
     manager_id: session.id,
   });
-
-  // Sync Pairings only when week is not protected by scores (audited path
-  // already transferred scorecards). For scored weeks, update linked pairing
-  // player row in place when matchup_participant_id is present.
-  if ((count ?? 0) === 0) {
-    const { syncPairingsAfterScheduleChange } = await import(
-      "@/lib/schedule/sync-pairings-hook"
-    );
-    await syncPairingsAfterScheduleChange({
-      session,
-      leagueId: options.leagueId,
-      eventId: options.eventId,
-      confirmPublishedResync: true,
-    });
-  } else {
-    await supabase
-      .from("league_pairing_players")
-      .update({
-        player_id: options.replacementGolferId ?? null,
-        guest_golfer_id: options.guestGolferId ?? null,
-        is_substitute: true,
-        replaced_golfer_id: part.original_golfer_id,
-        original_golfer_id: part.original_golfer_id,
-        handicap_snapshot: handicapSnap,
-        display_name: `${displayFirst} ${displayLast}`.trim() || "Substitute",
-      })
-      .eq("matchup_participant_id", options.matchupParticipantId)
-      .eq("league_event_id", options.eventId);
-  }
 
   return { ok: true };
 }
@@ -921,52 +856,54 @@ export async function saveWeekMatchupTeeTimes(options: {
       ok: false;
       message: string;
       requiresPublishedConfirm?: boolean;
+      revisionConflict?: boolean;
     }
 > {
   const league = await getLeagueForManager(options.session, options.leagueId);
   if (!league) return { ok: false, message: "League not found." };
   const event = league.events?.find((e) => e.id === options.eventId);
   if (!event) return { ok: false, message: "League week not found." };
-  const supabase = requireSupabase();
 
-  for (const m of options.matchups) {
-    const { error } = await supabase
-      .from("league_event_matchups")
-      .update({
-        tee_time: m.tee_time,
-        slot_index: m.slot_index,
-        session_index: m.session_index,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", m.id)
-      .eq("league_event_id", options.eventId)
-      .eq("league_id", options.leagueId);
-    if (error) {
-      console.error("saveWeekMatchupTeeTimes:", error);
-      return { ok: false, message: "Could not save tee times." };
-    }
-  }
-
-  const { syncPairingsAfterScheduleChange } = await import(
-    "@/lib/schedule/sync-pairings-hook"
+  const week = await loadWeekSchedule(
+    options.session,
+    options.leagueId,
+    options.eventId
   );
-  const sync = await syncPairingsAfterScheduleChange({
+  const byId = new Map(options.matchups.map((m) => [m.id, m]));
+  const nextMatchups = week.matchups.map((m) => {
+    const patch = byId.get(m.id);
+    if (!patch) return m;
+    return {
+      ...m,
+      tee_time: patch.tee_time,
+      slot_index: patch.slot_index,
+      session_index: patch.session_index,
+    };
+  });
+
+  const { applyWeekScheduleRevision } = await import(
+    "@/lib/schedule/atomic-week"
+  );
+  const applied = await applyWeekScheduleRevision({
     session: options.session,
     leagueId: options.leagueId,
     eventId: options.eventId,
+    expectedRevision: week.schedule_revision,
+    matchups: nextMatchups,
     confirmPublishedResync: options.confirmPublishedResync,
   });
-  if (!sync.ok) {
+  if (!applied.ok) {
     return {
       ok: false,
-      message: sync.message,
-      requiresPublishedConfirm: sync.requiresPublishedConfirm,
+      message: applied.message,
+      requiresPublishedConfirm: applied.requiresPublishedConfirm,
+      revisionConflict: applied.revisionConflict,
     };
   }
   return {
     ok: true,
-    syncMessage: sync.message,
-    unpublishedForReview: sync.unpublishedForReview,
+    syncMessage: applied.message,
+    unpublishedForReview: applied.unpublishedForReview,
   };
 }
 
@@ -1012,29 +949,40 @@ export async function removeSubstitute(options: {
     .eq("id", part.original_golfer_id)
     .maybeSingle();
 
-  const { error } = await supabase
-    .from("league_event_matchup_participants")
-    .update({
-      actual_golfer_id: part.original_golfer_id,
-      guest_golfer_id: null,
-      is_substitute: false,
-      replaced_golfer_id: null,
-      handicap_snapshot: null,
-      display_first_name: String(g?.first_name ?? ""),
-      display_last_name: String(g?.last_name ?? ""),
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", options.matchupParticipantId);
+  const week = await loadWeekSchedule(
+    options.session,
+    options.leagueId,
+    options.eventId
+  );
+  const nextMatchups = week.matchups.map((m) => ({
+    ...m,
+    participants: m.participants.map((p) => {
+      if (p.id !== options.matchupParticipantId) return p;
+      return {
+        ...p,
+        actual_golfer_id: String(part.original_golfer_id),
+        guest_golfer_id: null,
+        is_substitute: false,
+        replaced_golfer_id: null,
+        handicap_snapshot: null,
+        first_name: String(g?.first_name ?? ""),
+        last_name: String(g?.last_name ?? ""),
+      };
+    }),
+  }));
 
-  if (error) {
-    return {
-      ok: false,
-      message:
-        error.code === "23505"
-          ? "Original golfer is already assigned elsewhere this week."
-          : "Could not remove substitute.",
-    };
-  }
+  const { applyWeekScheduleRevision } = await import(
+    "@/lib/schedule/atomic-week"
+  );
+  const applied = await applyWeekScheduleRevision({
+    session: options.session,
+    leagueId: options.leagueId,
+    eventId: options.eventId,
+    expectedRevision: week.schedule_revision,
+    matchups: nextMatchups,
+    confirmPublishedResync: true,
+  });
+  if (!applied.ok) return { ok: false, message: applied.message };
 
   await supabase.from("league_schedule_corrections").insert({
     id: randomUUID(),
@@ -1050,35 +998,6 @@ export async function removeSubstitute(options: {
     details: {},
     manager_id: options.session.id,
   });
-
-  const { count: cards } = await supabase
-    .from("league_scorecards")
-    .select("id", { count: "exact", head: true })
-    .eq("league_event_id", options.eventId);
-  if ((cards ?? 0) === 0) {
-    const { syncPairingsAfterScheduleChange } = await import(
-      "@/lib/schedule/sync-pairings-hook"
-    );
-    await syncPairingsAfterScheduleChange({
-      session: options.session,
-      leagueId: options.leagueId,
-      eventId: options.eventId,
-      confirmPublishedResync: true,
-    });
-  } else {
-    await supabase
-      .from("league_pairing_players")
-      .update({
-        player_id: part.original_golfer_id,
-        guest_golfer_id: null,
-        is_substitute: false,
-        replaced_golfer_id: null,
-        handicap_snapshot: null,
-        display_name: `${g?.first_name ?? ""} ${g?.last_name ?? ""}`.trim(),
-      })
-      .eq("matchup_participant_id", options.matchupParticipantId)
-      .eq("league_event_id", options.eventId);
-  }
 
   return { ok: true };
 }

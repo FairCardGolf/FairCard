@@ -11,6 +11,7 @@ function week(over: Partial<WeekScheduleView> = {}): WeekScheduleView {
     start_time: "17:00",
     holes: 18,
     status: "scheduled",
+    schedule_revision: 1,
     matchups: [
       {
         id: "m1",

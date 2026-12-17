@@ -162,7 +162,7 @@ export async function startLeagueWeek(options: {
   }
 
   const now = new Date().toISOString();
-  let lockedCount = 0;
+  const snapshots: Array<Record<string, unknown>> = [];
 
   for (const t of targets) {
     let frozen: number | null = null;
@@ -219,11 +219,8 @@ export async function startLeagueWeek(options: {
       }
     }
 
-    const row = {
+    snapshots.push({
       id: randomUUID(),
-      league_id: options.leagueId,
-      league_event_id: options.eventId,
-      clubhouse_id: clubhouse.id,
       golfer_id: t.golferId,
       guest_golfer_id: t.guestId,
       matchup_participant_id: t.participantId,
@@ -240,65 +237,52 @@ export async function startLeagueWeek(options: {
       slope_rating: teeRatings?.slope_rating ?? null,
       tee_par: teeRatings?.par ?? null,
       tee_selection: null,
-      locked_at: now,
-      locked_by_manager_id: options.session.id,
-    };
-
-    const { error } = await supabase
-      .from("league_event_handicap_snapshots")
-      .upsert(row, {
-        onConflict: t.golferId
-          ? "league_event_id,golfer_id"
-          : "league_event_id,guest_golfer_id",
-        ignoreDuplicates: true,
-      });
-    // Unique partial indexes — upsert onConflict may not map; insert and ignore 23505
-    if (error) {
-      if (error.code !== "23505") {
-        // Try plain insert; ignore duplicate
-        const { error: insErr } = await supabase
-          .from("league_event_handicap_snapshots")
-          .insert(row);
-        if (insErr && insErr.code !== "23505") {
-          console.error("league handicap snapshot:", insErr);
-          throw new Error("Could not lock league week handicaps.");
-        }
-      }
-    }
-    lockedCount += 1;
+    });
   }
 
-  const { error: updErr } = await supabase
-    .from("league_events")
-    .update({
-      competition_phase: "in_progress",
-      started_at: now,
-      started_by_manager_id: options.session.id,
-      updated_at: now,
-    })
-    .eq("id", options.eventId)
-    .eq("competition_phase", "upcoming");
+  const { loadEventScheduleRevision } = await import(
+    "@/lib/schedule/atomic-week"
+  );
+  const expectedRevision = await loadEventScheduleRevision(options.eventId);
+  const { data, error } = await supabase.rpc("faircard_start_league_week_tx", {
+    p_manager_id: options.session.id,
+    p_league_id: options.leagueId,
+    p_event_id: options.eventId,
+    p_expected_revision: expectedRevision,
+    p_snapshots: snapshots,
+    p_started_at: now,
+  });
 
-  if (updErr) {
-    console.error("startLeagueWeek phase:", updErr);
-    // Another request may have started — treat as success if now started
-    const { data: again } = await supabase
-      .from("league_events")
-      .select("started_at, competition_phase")
-      .eq("id", options.eventId)
-      .maybeSingle();
-    if (!again?.started_at && again?.competition_phase === "upcoming") {
-      throw new Error("Could not start the league week.");
+  if (error) {
+    console.error("startLeagueWeek tx:", error);
+    if (
+      error.message?.includes("schedule_revision_conflict") ||
+      error.hint?.includes("expected=")
+    ) {
+      throw new Error(
+        "This week’s schedule was updated by someone else. Reload and try Start Week again."
+      );
     }
-    return {
-      ok: true,
-      lockedCount,
-      alreadyStarted: true,
-      startedAt: String(again?.started_at ?? now),
-    };
+    if (error.message?.includes("schedule_pairings_inconsistent")) {
+      throw new Error(
+        "Schedule and published Pairings are inconsistent. Resolve before starting the week."
+      );
+    }
+    if (error.message?.includes("pairings_not_published")) {
+      throw new Error(
+        "Publish Pairings from the schedule-synced groups before starting the week."
+      );
+    }
+    throw new Error(error.hint || error.message || "Could not start the league week.");
   }
 
-  return { ok: true, lockedCount, alreadyStarted: false, startedAt: now };
+  const row = data as Record<string, unknown> | null;
+  return {
+    ok: true,
+    lockedCount: Number(row?.locked_count ?? snapshots.length),
+    alreadyStarted: row?.already_started === true,
+    startedAt: String(row?.started_at ?? now),
+  };
 }
 
 /**
@@ -506,19 +490,22 @@ export async function finalizeLeagueWeek(options: {
       eventId: options.eventId,
     });
 
-    const { error: finErr } = await supabase
-      .from("league_events")
-      .update({
-        competition_phase: "finalized",
-        status: "completed",
-        finalized_at: now,
-        finalized_by_manager_id: options.session.id,
-        handicap_process_status:
+    const { loadEventScheduleRevision } = await import(
+      "@/lib/schedule/atomic-week"
+    );
+    const expectedRevision = await loadEventScheduleRevision(options.eventId);
+    const { error: finErr } = await supabase.rpc(
+      "faircard_finalize_league_week_tx",
+      {
+        p_manager_id: options.session.id,
+        p_league_id: options.leagueId,
+        p_event_id: options.eventId,
+        p_expected_revision: expectedRevision,
+        p_handicap_process_status:
           result.errors > 0 ? "partial" : "processed",
-        updated_at: now,
-      })
-      .eq("id", options.eventId)
-      .is("finalized_at", null);
+        p_finalized_at: now,
+      }
+    );
 
     if (finErr) {
       console.error("finalizeLeagueWeek mark:", finErr);
@@ -526,6 +513,16 @@ export async function finalizeLeagueWeek(options: {
         .from("league_events")
         .update({ handicap_process_status: "error", updated_at: now })
         .eq("id", options.eventId);
+      if (
+        finErr.message?.includes("schedule_revision_conflict") ||
+        finErr.hint?.includes("expected=")
+      ) {
+        return {
+          ok: false,
+          message:
+            "This week’s schedule changed during finalization. Reload and retry Finalize Week.",
+        };
+      }
       return {
         ok: false,
         message: "Handicap processing ran but finalization stamp failed. Retry safely.",

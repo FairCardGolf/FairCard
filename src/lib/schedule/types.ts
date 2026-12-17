@@ -45,6 +45,8 @@ export type WeekScheduleView = {
   start_time: string;
   holes: number;
   status: string;
+  /** Optimistic concurrency token for atomic Schedule saves. */
+  schedule_revision: number;
   matchups: ScheduleMatchup[];
 };
 

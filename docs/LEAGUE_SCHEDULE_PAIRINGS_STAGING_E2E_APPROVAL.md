@@ -2,8 +2,8 @@
 
 **Branch:** `cursor/league-schedule-teesheet-02a8`  
 **Date:** 2026-12-17  
-**Status:** Architecture approved in principle. **Production migration / deploy / merge are NOT approved.**  
-**Decision:** **STOP before production** — see Blockers.
+**Status:** Superseded for atomic-transaction work by `docs/LEAGUE_SCHEDULE_PAIRINGS_ATOMIC_APPROVAL.md`.  
+**Production migration / deploy / merge remain NOT approved.**
 
 ---
 
@@ -151,17 +151,14 @@ Authorized SELECTs only against FairCard production Supabase. **No writes. No FC
 
 ---
 
-## 8. Blockers (stop before production)
+## 8. Blockers (updated)
 
-1. **Synchronization is not a single DB transaction.**  
-   `syncPairingsFromWeekSchedule` issues sequential PostgREST writes. Mid-flight failure can leave draft Pairings partially updated while Schedule already committed.
+The two production blockers below were addressed on staging in `20261218_schedule_pairings_atomic.sql` and Hub wiring on this branch. Full evidence is in `docs/LEAGUE_SCHEDULE_PAIRINGS_ATOMIC_APPROVAL.md`.
 
-2. **`faircard_lock_league_event` uses `pg_advisory_xact_lock`.**  
-   Called as a standalone RPC, the lock is released when that RPC’s transaction ends — it does **not** cover subsequent sync statements. Concurrent Schedule saves are therefore **not** fully serialized by this lock today.
+1. ~~Synchronization is not a single DB transaction.~~ **Fixed on staging** — `faircard_apply_week_schedule_revision`.
+2. ~~Advisory lock released before sync.~~ **Fixed on staging** — lock acquired inside the mutating RPC transaction.
 
-3. **Required before production approval:** implement Schedule→Pairings sync as one database transaction (preferred: single `security definer` function performing lock + writes), re-test concurrent saves and failed-sync rollback on staging, then re-issue this package.
-
-Until those are fixed and re-verified, **do not merge, do not deploy Hub sync code to production, and do not apply `20261217_schedule_pairings_sync.sql` to production.**
+**Still stop before production** until you explicitly approve merge/deploy/migration. Do not apply production SQL or change env/DNS/`ADMIN_DATA_MODE`.
 
 ---
 

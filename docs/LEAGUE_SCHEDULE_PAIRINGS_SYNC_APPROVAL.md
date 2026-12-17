@@ -3,7 +3,7 @@
 **Branch:** `cursor/league-schedule-teesheet-02a8`  
 **Status:** Implemented on development branch. **Do not merge or deploy until separately approved.**  
 **Includes:** Tee-sheet redesign + Option A targeted sync.  
-**Staging E2E (2026-12-17):** See `docs/LEAGUE_SCHEDULE_PAIRINGS_STAGING_E2E_APPROVAL.md` — Hub↔staging verified (42/42), production read-only assessed, **production blocked** until sync is a single DB transaction and advisory locking spans the full sync.
+**Staging E2E (2026-12-17):** See `docs/LEAGUE_SCHEDULE_PAIRINGS_STAGING_E2E_APPROVAL.md` (initial 42/42) and `docs/LEAGUE_SCHEDULE_PAIRINGS_ATOMIC_APPROVAL.md` (atomic txn + lock fix, failure injection, concurrent tests, fresh prod read-only). **Production merge/deploy/migration still NOT approved.**
 
 ## 1. Implementation summary
 

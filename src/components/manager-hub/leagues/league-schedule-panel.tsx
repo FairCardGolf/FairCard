@@ -106,6 +106,7 @@ export function LeagueSchedulePanel({
   const [season, setSeason] = useState<FullSeasonScheduleView | null>(null);
   const [teams, setTeams] = useState<LeagueTeamNumber[]>([]);
   const [message, setMessage] = useState<string | null>(null);
+  const [revisionConflict, setRevisionConflict] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
   const [notes, setNotes] = useState(league.schedule_notes ?? "");
   const [pending, startTransition] = useTransition();
@@ -422,8 +423,15 @@ export function LeagueSchedulePanel({
       }
       if (!result.ok) {
         setMessage(result.message);
+        if (
+          ("revisionConflict" in result && result.revisionConflict) ||
+          /reload the week/i.test(result.message ?? "")
+        ) {
+          setRevisionConflict(true);
+        }
         return;
       }
+      setRevisionConflict(false);
       setMessage(
         "syncMessage" in result && result.syncMessage
           ? result.syncMessage
@@ -979,7 +987,21 @@ export function LeagueSchedulePanel({
 
       {message ? (
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-800/50 dark:bg-amber-950/40 dark:text-amber-200">
-          {message}
+          <p>{message}</p>
+          {(revisionConflict || /reload the week/i.test(message)) &&
+          selectedEventId ? (
+            <button
+              type="button"
+              className="mt-2 rounded-md border border-amber-300 bg-white px-3 py-1.5 text-xs font-medium text-amber-950"
+              onClick={() => {
+                setRevisionConflict(false);
+                setDirty(false);
+                void refreshWeek(selectedEventId);
+              }}
+            >
+              Reload week (keep you from overwriting others)
+            </button>
+          ) : null}
         </div>
       ) : null}
       {preview ? (
