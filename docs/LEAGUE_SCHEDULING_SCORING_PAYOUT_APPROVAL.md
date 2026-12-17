@@ -10,7 +10,7 @@
 | Item | Value |
 |------|-------|
 | Branch | `cursor/scheduling-scoring-payout-02a8` |
-| Tip SHA (at package time) | `3c89490dcfa009a2676aac95065c243e8d52b7a5` |
+| Tip SHA (at package time) | `3da9175c2827473147f912185f53c6f8fafc6f89` (use `git rev-parse origin/cursor/scheduling-scoring-payout-02a8` if the branch advanced) |
 | Base / latest production `main` | `07e93891190c4f166246036081e9e222da43db12` |
 | Usability feature commit preserved | `4a393615873e5f7172f05834c8508fc0f5a0bd43` |
 
