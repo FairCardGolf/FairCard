@@ -34,10 +34,16 @@ async function requireManager() {
   return session;
 }
 
-export async function previewSeasonScheduleAction(leagueId: string) {
+export async function previewSeasonScheduleAction(
+  leagueId: string,
+  options?: {
+    divisionId?: string | null;
+    regenerateFutureOnly?: boolean;
+  }
+) {
   try {
     const session = await requireManager();
-    return await previewSeasonGeneration(session, leagueId);
+    return await previewSeasonGeneration(session, leagueId, options);
   } catch (err) {
     return {
       ok: false as const,
@@ -51,6 +57,7 @@ export async function generateSeasonScheduleAction(
   options?: {
     regenerateFutureOnly?: boolean;
     confirmAffectsScoredWeeks?: boolean;
+    divisionId?: string | null;
   }
 ) {
   try {
@@ -295,6 +302,7 @@ export async function generateWeekScheduleAction(
   options?: {
     confirmAffectsScores?: boolean;
     confirmPublishedResync?: boolean;
+    divisionId?: string | null;
   }
 ) {
   try {
@@ -305,6 +313,7 @@ export async function generateWeekScheduleAction(
       eventId,
       confirmAffectsScores: options?.confirmAffectsScores,
       confirmPublishedResync: options?.confirmPublishedResync,
+      divisionId: options?.divisionId,
     });
   } catch (err) {
     return {

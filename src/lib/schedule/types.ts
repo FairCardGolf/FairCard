@@ -37,11 +37,30 @@ export type ScheduleMatchup = {
 
 export type LeagueTeamNumber = {
   partnership_id: string;
+  /** Permanent league team identity when present. */
+  league_team_id: string | null;
   team_number: number;
   partnership_name: string;
   members: Array<{ id: string; first_name: string; last_name: string }>;
   /** Division assignment when parent league uses divisions. */
   division_id: string | null;
+};
+
+export type SeasonGenerationPreview = {
+  ok: true;
+  eligibleWeeks: number;
+  weeksToGenerate: number;
+  teams: number;
+  matchupCount: number;
+  skippedProtectedWeeks: number;
+  warnings: string[];
+  sampleLabels: string[];
+  conflicts: string[];
+  teamRows: LeagueTeamNumber[];
+} | {
+  ok: false;
+  message: string;
+  conflicts?: string[];
 };
 
 export type WeekScheduleView = {

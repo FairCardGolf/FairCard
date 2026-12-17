@@ -93,7 +93,8 @@ function mapMatchup(
 
 export async function ensureLeagueTeamNumbers(
   session: ManagerSession,
-  leagueId: string
+  leagueId: string,
+  options?: { divisionId?: string | null }
 ): Promise<LeagueTeamNumber[]> {
   const league = await getLeagueForManager(session, leagueId);
   if (!league) throw new Error("League not found.");
@@ -101,35 +102,82 @@ export async function ensureLeagueTeamNumbers(
   const partnerships = await listPartnershipsForManager(session, {
     status: "active",
   });
+  const partnershipById = new Map(partnerships.map((p) => [p.id, p]));
 
-  // Prefer partnerships selected for this league; fall back to all active.
+  const { data: leagueTeamRows } = await supabase
+    .from("league_teams")
+    .select("id, partnership_id, division_id, team_number")
+    .eq("league_id", leagueId)
+    .is("archived_at", null);
+
   const { data: selections } = await supabase
     .from("league_partnership_selections")
-    .select("partnership_id")
+    .select("partnership_id, division_id")
     .eq("league_id", leagueId);
-  const selectedIds = new Set(
-    (selections ?? []).map((r) => String(r.partnership_id))
-  );
-  const used =
-    selectedIds.size > 0
-      ? partnerships.filter((p) => selectedIds.has(p.id))
-      : partnerships;
 
-  const { data: existing } = await supabase
+  const { data: existingNumbers } = await supabase
     .from("league_partnership_team_numbers")
     .select("partnership_id, team_number")
     .eq("league_id", leagueId);
+
+  /**
+   * Scope priority (never silently expand to every clubhouse partnership when
+   * the league already has explicit team/selection/number rows):
+   * 1) Active league_teams
+   * 2) league_partnership_selections
+   * 3) league_partnership_team_numbers
+   * 4) Legacy fallback: all active clubhouse partnerships
+   */
+  const activeTeams = leagueTeamRows ?? [];
+  const selectionRows = selections ?? [];
+  const numberRows = existingNumbers ?? [];
+
+  let scopedPartnershipIds: string[] = [];
+  if (activeTeams.length > 0) {
+    scopedPartnershipIds = activeTeams.map((r) => String(r.partnership_id));
+  } else if (selectionRows.length > 0) {
+    scopedPartnershipIds = selectionRows.map((r) => String(r.partnership_id));
+  } else if (numberRows.length > 0) {
+    scopedPartnershipIds = numberRows.map((r) => String(r.partnership_id));
+  } else {
+    scopedPartnershipIds = partnerships.map((p) => p.id);
+  }
+
+  if (options?.divisionId) {
+    const divisionId = options.divisionId;
+    const allowed = new Set<string>();
+    for (const row of activeTeams) {
+      if (row.division_id && String(row.division_id) === divisionId) {
+        allowed.add(String(row.partnership_id));
+      }
+    }
+    for (const row of selectionRows) {
+      if (row.division_id && String(row.division_id) === divisionId) {
+        allowed.add(String(row.partnership_id));
+      }
+    }
+    if (allowed.size > 0) {
+      scopedPartnershipIds = scopedPartnershipIds.filter((id) =>
+        allowed.has(id)
+      );
+    } else {
+      // Division requested but no teams assigned yet.
+      scopedPartnershipIds = [];
+    }
+  }
+
+  const used = scopedPartnershipIds
+    .map((id) => partnershipById.get(id))
+    .filter((p): p is NonNullable<typeof p> => Boolean(p));
+
   const byPartnership = new Map(
-    (existing ?? []).map((r) => [
+    (numberRows ?? []).map((r) => [
       String(r.partnership_id),
       Number(r.team_number),
     ])
   );
   let nextNum =
-    (existing ?? []).reduce(
-      (max, r) => Math.max(max, Number(r.team_number)),
-      0
-    ) + 1;
+    numberRows.reduce((max, r) => Math.max(max, Number(r.team_number)), 0) + 1;
 
   for (const p of used) {
     if (byPartnership.has(p.id)) continue;
@@ -146,29 +194,94 @@ export async function ensureLeagueTeamNumbers(
     nextNum += 1;
   }
 
-  const { data: teamRows } = await supabase
-    .from("league_teams")
-    .select("partnership_id, division_id")
-    .eq("league_id", leagueId);
-  const divisionByPartnership = new Map(
-    (teamRows ?? []).map((r) => [
+  const teamMetaByPartnership = new Map(
+    activeTeams.map((r) => [
+      String(r.partnership_id),
+      {
+        league_team_id: String(r.id),
+        division_id: r.division_id ? String(r.division_id) : null,
+        team_number: Number(r.team_number),
+      },
+    ])
+  );
+  const selectionDivisionByPartnership = new Map(
+    selectionRows.map((r) => [
       String(r.partnership_id),
       r.division_id ? String(r.division_id) : null,
     ])
   );
 
+  // Ensure permanent league_teams rows exist for undivided / selected partnerships.
+  for (const p of used) {
+    if (teamMetaByPartnership.has(p.id)) continue;
+    const teamNumber = byPartnership.get(p.id);
+    if (!teamNumber) continue;
+    const divisionId =
+      options?.divisionId ??
+      selectionDivisionByPartnership.get(p.id) ??
+      null;
+    const { data: inserted, error } = await supabase
+      .from("league_teams")
+      .insert({
+        id: randomUUID(),
+        league_id: leagueId,
+        partnership_id: p.id,
+        division_id: divisionId,
+        team_number: teamNumber,
+      })
+      .select("id, partnership_id, division_id, team_number")
+      .maybeSingle();
+    if (error) {
+      // Concurrent create or unique conflict — re-read.
+      const { data: existingTeam } = await supabase
+        .from("league_teams")
+        .select("id, partnership_id, division_id, team_number")
+        .eq("league_id", leagueId)
+        .eq("partnership_id", p.id)
+        .is("archived_at", null)
+        .maybeSingle();
+      if (existingTeam) {
+        teamMetaByPartnership.set(p.id, {
+          league_team_id: String(existingTeam.id),
+          division_id: existingTeam.division_id
+            ? String(existingTeam.division_id)
+            : null,
+          team_number: Number(existingTeam.team_number),
+        });
+      } else {
+        console.error("ensureLeagueTeamNumbers league_teams:", error);
+      }
+      continue;
+    }
+    if (inserted) {
+      teamMetaByPartnership.set(p.id, {
+        league_team_id: String(inserted.id),
+        division_id: inserted.division_id ? String(inserted.division_id) : null,
+        team_number: Number(inserted.team_number),
+      });
+    }
+  }
+
   return used
-    .map((p) => ({
-      partnership_id: p.id,
-      team_number: byPartnership.get(p.id)!,
-      partnership_name: p.name,
-      members: p.golfers.map((g) => ({
-        id: g.id,
-        first_name: g.first_name,
-        last_name: g.last_name,
-      })),
-      division_id: divisionByPartnership.get(p.id) ?? null,
-    }))
+    .map((p) => {
+      const meta = teamMetaByPartnership.get(p.id);
+      return {
+        partnership_id: p.id,
+        league_team_id: meta?.league_team_id ?? null,
+        team_number: meta?.team_number ?? byPartnership.get(p.id)!,
+        partnership_name: p.name,
+        members: p.golfers.map((g) => ({
+          id: g.id,
+          first_name: g.first_name,
+          last_name: g.last_name,
+        })),
+        division_id:
+          meta?.division_id ??
+          selectionDivisionByPartnership.get(p.id) ??
+          options?.divisionId ??
+          null,
+      };
+    })
     .sort((a, b) => a.team_number - b.team_number);
 }
 
@@ -278,54 +391,129 @@ function buildValidationInputs(
   }));
 }
 
-export async function previewSeasonGeneration(
-  session: ManagerSession,
-  leagueId: string
-): Promise<{
-  ok: true;
-  weeks: number;
-  matchupCount: number;
-  warnings: string[];
-  sampleLabels: string[];
-  teams: LeagueTeamNumber[];
-} | { ok: false; message: string; conflicts?: string[] }> {
-  const league = await getLeagueForManager(session, leagueId);
-  if (!league) return { ok: false, message: "League not found." };
-  const teams = await ensureLeagueTeamNumbers(session, leagueId);
-  if (teams.length < 2) {
-    return {
-      ok: false,
-      message:
-        "Select at least two clubhouse partnerships for this league before generating a schedule.",
-    };
-  }
-
+function overlapConflictMessages(
+  teams: LeagueTeamNumber[]
+): string[] {
   const memberMap = new Map(
     teams.map((t) => [t.partnership_id, t.members.map((m) => m.id)])
   );
   const overlaps = findOverlappingPartnershipGolfers(memberMap);
-  if (overlaps.length > 0) {
-    const messages = overlaps.map((o) => {
-      const teamLabels = o.partnershipIds
-        .map((pid) => {
-          const t = teams.find((x) => x.partnership_id === pid);
-          return t ? `#${t.team_number}` : pid;
-        })
-        .join(" and ");
-      const member = teams
-        .flatMap((t) => t.members)
-        .find((m) => m.id === o.golferId);
-      const name = member
-        ? formatGolferInitialLastName(member)
-        : "A golfer";
-      return `${name} belongs to two selected partnerships (${teamLabels}). Resolve this conflict before generating or saving the schedule.`;
-    });
-    return { ok: false, message: messages[0], conflicts: messages };
+  return overlaps.map((o) => {
+    const teamLabels = o.partnershipIds
+      .map((pid) => {
+        const t = teams.find((x) => x.partnership_id === pid);
+        return t ? `#${t.team_number}` : pid;
+      })
+      .join(" and ");
+    const member = teams
+      .flatMap((t) => t.members)
+      .find((m) => m.id === o.golferId);
+    const name = member ? formatGolferInitialLastName(member) : "A golfer";
+    return `${name} belongs to two selected partnerships (${teamLabels}). Resolve this conflict before generating or saving the schedule.`;
+  });
+}
+
+async function loadProtectedEventIds(
+  eventIds: string[]
+): Promise<{ scored: Set<string>; protectedIds: Set<string> }> {
+  const supabase = requireSupabase();
+  const scored = new Set<string>();
+  const protectedIds = new Set<string>();
+  if (eventIds.length === 0) return { scored, protectedIds };
+
+  const { data: scoredRows } = await supabase
+    .from("league_scorecards")
+    .select("league_event_id")
+    .in("league_event_id", eventIds)
+    .limit(2000);
+  for (const row of scoredRows ?? []) {
+    scored.add(String(row.league_event_id));
+    protectedIds.add(String(row.league_event_id));
   }
+
+  const { data: eventMeta } = await supabase
+    .from("league_events")
+    .select("id, started_at, finalized_at, competition_phase, status")
+    .in("id", eventIds);
+  for (const row of eventMeta ?? []) {
+    const id = String(row.id);
+    const phase = String(row.competition_phase ?? "");
+    const status = String(row.status ?? "");
+    if (
+      row.started_at ||
+      row.finalized_at ||
+      phase === "in_progress" ||
+      phase === "finalized" ||
+      status === "completed" ||
+      status === "cancelled"
+    ) {
+      protectedIds.add(id);
+    }
+  }
+
+  return { scored, protectedIds };
+}
+
+export async function previewSeasonGeneration(
+  session: ManagerSession,
+  leagueId: string,
+  options?: {
+    divisionId?: string | null;
+    regenerateFutureOnly?: boolean;
+  }
+): Promise<
+  | {
+      ok: true;
+      /** @deprecated Use weeksToGenerate — kept for existing UI callers. */
+      weeks: number;
+      eligibleWeeks: number;
+      weeksToGenerate: number;
+      teamCount: number;
+      matchupCount: number;
+      skippedProtectedWeeks: number;
+      warnings: string[];
+      sampleLabels: string[];
+      conflicts: string[];
+      teams: LeagueTeamNumber[];
+    }
+  | { ok: false; message: string; conflicts?: string[] }
+> {
+  const league = await getLeagueForManager(session, leagueId);
+  if (!league) return { ok: false, message: "League not found." };
+  if (!league.events?.length) {
+    return { ok: false, message: "League has no scheduled weeks." };
+  }
+
+  const teams = await ensureLeagueTeamNumbers(session, leagueId, {
+    divisionId: options?.divisionId,
+  });
+  if (teams.length < 2) {
+    return {
+      ok: false,
+      message: options?.divisionId
+        ? "Select at least two partnerships in this division before generating a schedule."
+        : "Select at least two clubhouse partnerships for this league before generating a schedule.",
+    };
+  }
+
+  const conflicts = overlapConflictMessages(teams);
+  if (conflicts.length > 0) {
+    return { ok: false, message: conflicts[0], conflicts };
+  }
+
+  const events = [...league.events].sort(
+    (a, b) => a.week_number - b.week_number
+  );
+  const { protectedIds } = await loadProtectedEventIds(events.map((e) => e.id));
+  const eligibleEvents = events.filter((event) => {
+    if (!options?.regenerateFutureOnly) return true;
+    return !protectedIds.has(event.id);
+  });
+  const skippedProtectedWeeks = events.length - eligibleEvents.length;
 
   const { matchups, warnings } = generateSeasonMatchups({
     partnershipIds: teams.map((t) => t.partnership_id),
-    weekCount: league.scheduled_weeks,
+    weekCount: eligibleEvents.length,
     groupCapacity: league.default_group_size,
     playersPerPartnership: league.players_per_team ?? 2,
   });
@@ -339,10 +527,15 @@ export async function previewSeasonGeneration(
 
   return {
     ok: true,
-    weeks: league.scheduled_weeks,
+    weeks: eligibleEvents.length,
+    eligibleWeeks: events.length,
+    weeksToGenerate: eligibleEvents.length,
+    teamCount: teams.length,
     matchupCount: matchups.length,
+    skippedProtectedWeeks,
     warnings,
     sampleLabels,
+    conflicts: [],
     teams,
   };
 }
@@ -353,8 +546,12 @@ export async function generateAndSaveSeasonSchedule(
   options?: {
     regenerateFutureOnly?: boolean;
     confirmAffectsScoredWeeks?: boolean;
+    divisionId?: string | null;
   }
-): Promise<{ ok: true; weeksWritten: number } | { ok: false; message: string }> {
+): Promise<
+  | { ok: true; weeksWritten: number; matchupsWritten: number }
+  | { ok: false; message: string }
+> {
   const clubhouse = await requireClubhouse(session);
   const league = await getLeagueForManager(session, leagueId);
   if (!league) return { ok: false, message: "League not found." };
@@ -362,24 +559,19 @@ export async function generateAndSaveSeasonSchedule(
     return { ok: false, message: "League has no scheduled weeks." };
   }
 
-  const preview = await previewSeasonGeneration(session, leagueId);
+  const preview = await previewSeasonGeneration(session, leagueId, {
+    divisionId: options?.divisionId,
+    regenerateFutureOnly: options?.regenerateFutureOnly,
+  });
   if (!preview.ok) return { ok: false, message: preview.message };
 
   const supabase = requireSupabase();
   const events = [...league.events].sort(
     (a, b) => a.week_number - b.week_number
   );
-
-  // Detect scored weeks
   const eventIds = events.map((e) => e.id);
-  const { data: scored } = await supabase
-    .from("league_scorecards")
-    .select("league_event_id")
-    .in("league_event_id", eventIds)
-    .limit(500);
-  const scoredEventIds = new Set(
-    (scored ?? []).map((r) => String(r.league_event_id))
-  );
+  const { scored: scoredEventIds, protectedIds } =
+    await loadProtectedEventIds(eventIds);
 
   if (scoredEventIds.size > 0 && !options?.confirmAffectsScoredWeeks) {
     if (!options?.regenerateFutureOnly) {
@@ -391,13 +583,55 @@ export async function generateAndSaveSeasonSchedule(
     }
   }
 
+  // Bulk-load revisions once — avoid N sequential loadWeekSchedule round-trips
+  // that timed out season generation for long seasons (Test 3: 18 weeks).
+  const { data: revisionRows, error: revisionError } = await supabase
+    .from("league_events")
+    .select("id, schedule_revision")
+    .eq("league_id", leagueId)
+    .in("id", eventIds);
+  if (revisionError) {
+    console.error("generateAndSaveSeasonSchedule revisions:", revisionError);
+    return { ok: false, message: "Could not load week schedule revisions." };
+  }
+  const revisionByEvent = new Map(
+    (revisionRows ?? []).map((r) => [
+      String(r.id),
+      Number(r.schedule_revision ?? 1),
+    ])
+  );
+
   const teams = preview.teams;
   const teamByPartnership = new Map(
     teams.map((t) => [t.partnership_id, t])
   );
+
+  const eligibleIndexes: number[] = [];
+  for (let wi = 0; wi < events.length; wi += 1) {
+    const event = events[wi];
+    if (options?.regenerateFutureOnly && protectedIds.has(event.id)) {
+      continue;
+    }
+    if (
+      scoredEventIds.has(event.id) &&
+      !options?.confirmAffectsScoredWeeks &&
+      !options?.regenerateFutureOnly
+    ) {
+      continue;
+    }
+    if (
+      scoredEventIds.has(event.id) &&
+      !options?.confirmAffectsScoredWeeks &&
+      options?.regenerateFutureOnly
+    ) {
+      continue;
+    }
+    eligibleIndexes.push(wi);
+  }
+
   const { matchups } = generateSeasonMatchups({
     partnershipIds: teams.map((t) => t.partnership_id),
-    weekCount: events.length,
+    weekCount: eligibleIndexes.length,
     groupCapacity: league.default_group_size,
     playersPerPartnership: league.players_per_team ?? 2,
   });
@@ -407,6 +641,7 @@ export async function generateAndSaveSeasonSchedule(
     events[0]?.first_tee_time ||
     events[0]?.start_time ||
     league.default_start_time;
+  const divisionId = options?.divisionId ?? null;
 
   const seasonWeeks: Array<{
     eventId: string;
@@ -414,22 +649,10 @@ export async function generateAndSaveSeasonSchedule(
     matchups: ScheduleMatchup[];
   }> = [];
 
-  for (let wi = 0; wi < events.length; wi += 1) {
+  for (let ei = 0; ei < eligibleIndexes.length; ei += 1) {
+    const wi = eligibleIndexes[ei];
     const event = events[wi];
-    if (
-      options?.regenerateFutureOnly &&
-      scoredEventIds.has(event.id)
-    ) {
-      continue;
-    }
-    if (
-      scoredEventIds.has(event.id) &&
-      !options?.confirmAffectsScoredWeeks
-    ) {
-      continue;
-    }
-
-    const weekMatchups = matchups.filter((m) => m.weekIndex === wi);
+    const weekMatchups = matchups.filter((m) => m.weekIndex === ei);
     const draftMatchups: ScheduleMatchup[] = [];
 
     for (const m of weekMatchups) {
@@ -475,6 +698,11 @@ export async function generateAndSaveSeasonSchedule(
       if (teamB && m.partnershipBId) {
         pushMembers(teamB, "b", m.partnershipBId);
       }
+      const resolvedDivisionId =
+        divisionId ??
+        teamA?.division_id ??
+        teamB?.division_id ??
+        null;
       draftMatchups.push({
         id: matchupId,
         league_id: leagueId,
@@ -485,9 +713,9 @@ export async function generateAndSaveSeasonSchedule(
         tee_time: teeTime,
         partnership_a_id: m.partnershipAId,
         partnership_b_id: m.partnershipBId,
-        division_id: null,
-        team_a_id: null,
-        team_b_id: null,
+        division_id: resolvedDivisionId,
+        team_a_id: teamA?.league_team_id ?? null,
+        team_b_id: teamB?.league_team_id ?? null,
         is_bye: m.isBye,
         label,
         participants,
@@ -504,10 +732,9 @@ export async function generateAndSaveSeasonSchedule(
       };
     }
 
-    const current = await loadWeekSchedule(session, leagueId, event.id);
     seasonWeeks.push({
       eventId: event.id,
-      expectedRevision: current.schedule_revision,
+      expectedRevision: revisionByEvent.get(event.id) ?? 1,
       matchups: draftMatchups,
     });
   }
@@ -529,10 +756,16 @@ export async function generateAndSaveSeasonSchedule(
     return { ok: false, message: applied.message };
   }
 
-  const weeksWritten = seasonWeeks.length;
+  const matchupsWritten = seasonWeeks.reduce(
+    (sum, week) => sum + week.matchups.length,
+    0
+  );
   void clubhouse;
-  void supabase;
-  return { ok: true, weeksWritten };
+  return {
+    ok: true,
+    weeksWritten: seasonWeeks.length,
+    matchupsWritten,
+  };
 }
 
 export async function buildFullSeasonView(

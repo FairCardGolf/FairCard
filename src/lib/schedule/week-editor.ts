@@ -472,6 +472,7 @@ export async function generateAndSaveWeekSchedule(options: {
   eventId: string;
   confirmAffectsScores?: boolean;
   confirmPublishedResync?: boolean;
+  divisionId?: string | null;
 }): Promise<{ ok: true; matchupsWritten: number } | { ok: false; message: string }> {
   const league = await getLeagueForManager(options.session, options.leagueId);
   if (!league) return { ok: false, message: "League not found." };
@@ -492,13 +493,15 @@ export async function generateAndSaveWeekSchedule(options: {
 
   const teams = await ensureLeagueTeamNumbers(
     options.session,
-    options.leagueId
+    options.leagueId,
+    { divisionId: options.divisionId }
   );
   if (teams.length < 2) {
     return {
       ok: false,
-      message:
-        "Select at least two clubhouse partnerships for this league before generating a schedule.",
+      message: options.divisionId
+        ? "Select at least two partnerships in this division before generating a schedule."
+        : "Select at least two clubhouse partnerships for this league before generating a schedule.",
     };
   }
 
@@ -567,6 +570,11 @@ export async function generateAndSaveWeekSchedule(options: {
     if (teamB && m.partnershipBId) {
       pushMembers(teamB, "b", m.partnershipBId);
     }
+    const resolvedDivisionId =
+      options.divisionId ??
+      teamA?.division_id ??
+      teamB?.division_id ??
+      null;
     nextMatchups.push({
       id: matchupId,
       league_id: options.leagueId,
@@ -577,9 +585,9 @@ export async function generateAndSaveWeekSchedule(options: {
       tee_time: teeTime,
       partnership_a_id: m.partnershipAId,
       partnership_b_id: m.partnershipBId,
-      division_id: null,
-      team_a_id: null,
-      team_b_id: null,
+      division_id: resolvedDivisionId,
+      team_a_id: teamA?.league_team_id ?? null,
+      team_b_id: teamB?.league_team_id ?? null,
       is_bye: m.isBye,
       label,
       participants,
@@ -593,6 +601,7 @@ export async function generateAndSaveWeekSchedule(options: {
     expectedRevision: currentWeek.schedule_revision,
     matchups: nextMatchups,
     confirmPublishedResync: options.confirmPublishedResync,
+    divisionScope: options.divisionId ?? null,
   });
   if (!applied.ok) return mapAtomicFailure(applied);
 

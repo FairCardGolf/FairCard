@@ -575,6 +575,7 @@ export function LeagueSchedulePanel({
       );
       return;
     }
+    const divisionId = selectedDivisionId || null;
     startTransition(async () => {
       if (scope === "week") {
         if (!selectedEventId) return;
@@ -587,7 +588,8 @@ export function LeagueSchedulePanel({
         }
         let result = await generateWeekScheduleAction(
           league.id,
-          selectedEventId
+          selectedEventId,
+          { divisionId }
         );
         if (
           !result.ok &&
@@ -596,6 +598,7 @@ export function LeagueSchedulePanel({
         ) {
           result = await generateWeekScheduleAction(league.id, selectedEventId, {
             confirmAffectsScores: true,
+            divisionId,
           });
         }
         if (!result.ok) {
@@ -608,34 +611,54 @@ export function LeagueSchedulePanel({
         return;
       }
 
-      const pre = await previewSeasonScheduleAction(league.id);
+      const pre = await previewSeasonScheduleAction(league.id, {
+        divisionId,
+        regenerateFutureOnly: true,
+      });
       if (!pre.ok) {
         setMessage(pre.message);
         if (pre.conflicts?.length) setPreview(pre.conflicts.join("\n"));
         return;
       }
-      setPreview(
-        `Will write ${pre.weeks} weeks (${pre.matchupCount} matchups).\nSample: ${pre.sampleLabels.join(", ")}${
-          pre.warnings.length ? `\nWarnings: ${pre.warnings.join("; ")}` : ""
-        }`
-      );
+      const previewLines = [
+        `Eligible weeks: ${pre.eligibleWeeks}`,
+        `Weeks to generate: ${pre.weeksToGenerate}`,
+        `Teams: ${pre.teamCount}`,
+        `Matchups: ${pre.matchupCount}`,
+        pre.skippedProtectedWeeks > 0
+          ? `Protected weeks skipped: ${pre.skippedProtectedWeeks}`
+          : null,
+        `Sample: ${pre.sampleLabels.join(", ")}`,
+        pre.warnings.length ? `Warnings: ${pre.warnings.join("; ")}` : null,
+      ].filter(Boolean);
+      setPreview(previewLines.join("\n"));
       if (
         !window.confirm(
-          "Generate or regenerate the full-season partnership schedule? Existing future matchups will be replaced. Weeks with scores stay protected."
+          `Season schedule preview\n\n${previewLines.join("\n")}\n\nSave this generated schedule? Protected historical weeks stay unchanged.`
         )
       ) {
         return;
       }
       const result = await generateSeasonScheduleAction(league.id, {
         regenerateFutureOnly: true,
+        divisionId,
       });
       if (!result.ok) {
         setMessage(result.message);
         return;
       }
-      setMessage(`Generated schedule for ${result.weeksWritten} week(s).`);
+      if (result.weeksWritten < pre.weeksToGenerate) {
+        setMessage(
+          `Season generation incomplete: saved ${result.weeksWritten} of ${pre.weeksToGenerate} weeks (${result.matchupsWritten} matchups).`
+        );
+      } else {
+        setMessage(
+          `Season schedule successfully generated.\n${result.weeksWritten} weeks scheduled.\n${result.matchupsWritten} matchups created.`
+        );
+      }
       refreshWeek(selectedEventId);
-      if (mode === "season") refreshSeason();
+      refreshSeason();
+      setMode("season");
       router.refresh();
     });
   }
