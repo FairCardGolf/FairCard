@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { LeagueForm } from "@/components/manager-hub/leagues/league-form";
 import { getSession } from "@/lib/auth";
 import { getLeaguePointsSettings } from "@/lib/leagues/points-settings";
+import { getLeaguePrizePot } from "@/lib/leagues/prize-pot";
 import { getLeagueForManager } from "@/lib/leagues/store";
 
 export const instant = false;
@@ -21,6 +22,12 @@ export default async function EditLeaguePage({
   if (!league) notFound();
 
   const pointsSettings = await getLeaguePointsSettings(session, id, null);
+  let prizePot = null;
+  try {
+    prizePot = await getLeaguePrizePot(session, id);
+  } catch {
+    prizePot = null;
+  }
 
   return (
     <LeagueForm
@@ -28,6 +35,7 @@ export default async function EditLeaguePage({
       courseName={session.course_name}
       league={league}
       initialPointsSettings={pointsSettings}
+      initialPrizePot={prizePot}
     />
   );
 }

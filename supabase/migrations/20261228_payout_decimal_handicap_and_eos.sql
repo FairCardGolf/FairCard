@@ -61,3 +61,32 @@ end $$;
 
 comment on column public.league_points_settings.match_play_handicap_rounding is
   'How decimal playing handicaps become whole-number match-play handicaps: standard (0.5 up), floor, or ceil.';
+
+-- Track retained rounding / unallocated weekly leftovers separately from remaining fund.
+alter table public.league_prize_pots
+  add column if not exists retained_cents bigint not null default 0
+    check (retained_cents >= 0);
+
+comment on column public.league_prize_pots.retained_cents is
+  'Cumulative whole-dollar leftovers from weekly rounding and unallocated prize positions. Remains in the season fund; never auto-redistributed into future weekly budgets.';
+
+-- Optional payout configuration stored with the prize pot (Edit League settings).
+alter table public.league_prize_pots
+  add column if not exists payout_week_count integer,
+  add column if not exists individual_flight_count integer,
+  add column if not exists individual_place_prizes_json jsonb,
+  add column if not exists team_place_prizes_json jsonb,
+  add column if not exists team_payout_scope text not null default 'division';
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_constraint
+    where conname = 'league_prize_pots_team_scope_check'
+  ) then
+    alter table public.league_prize_pots
+      add constraint league_prize_pots_team_scope_check
+      check (team_payout_scope in ('division', 'league'));
+  end if;
+end $$;

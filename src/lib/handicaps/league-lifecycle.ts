@@ -109,7 +109,11 @@ export async function startLeagueWeek(options: {
     sidePar != null && sidePar > 0 ? sidePar : null
   );
   const holes = (event.holes === 9 ? 9 : 18) as 9 | 18;
-  const allowance = 100;
+  const rawAllowance = Number(league.handicap_allowance_pct ?? 100);
+  const allowance =
+    Number.isFinite(rawAllowance) && rawAllowance >= 0 && rawAllowance <= 100
+      ? rawAllowance
+      : 100;
   let matchPlayRounding: MatchPlayHandicapRounding = "standard";
   try {
     const { getLeaguePointsSettings } = await import(

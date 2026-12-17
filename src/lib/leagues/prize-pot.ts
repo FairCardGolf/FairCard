@@ -22,9 +22,22 @@ export type LeaguePrizePot = {
   weekly_budget_dollars: number;
   awarded_dollars: number;
   remaining_dollars: number;
+  retained_dollars: number;
+  payout_week_count: number | null;
+  individual_flight_count: number | null;
+  individual_place_prizes: number[];
+  team_place_prizes: number[];
+  team_payout_scope: "division" | "league";
   confirmed_at: string | null;
   notes: string;
 };
+
+function parsePlacePrizes(value: unknown): number[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((v) => Math.floor(Number(v)))
+    .filter((n) => Number.isFinite(n) && n >= 0);
+}
 
 function mapPot(row: Record<string, unknown>): LeaguePrizePot {
   const total = Math.floor(Number(row.total_pot_cents ?? 0) / 100);
@@ -45,9 +58,33 @@ function mapPot(row: Record<string, unknown>): LeaguePrizePot {
     ),
     awarded_dollars: awarded,
     remaining_dollars: total - awarded,
+    retained_dollars: Math.floor(Number(row.retained_cents ?? 0) / 100),
+    payout_week_count:
+      row.payout_week_count != null ? Number(row.payout_week_count) : null,
+    individual_flight_count:
+      row.individual_flight_count != null
+        ? Number(row.individual_flight_count)
+        : null,
+    individual_place_prizes: parsePlacePrizes(
+      row.individual_place_prizes_json
+    ),
+    team_place_prizes: parsePlacePrizes(row.team_place_prizes_json),
+    team_payout_scope:
+      row.team_payout_scope === "league" ? "league" : "division",
     confirmed_at: row.confirmed_at ? String(row.confirmed_at) : null,
     notes: String(row.notes ?? ""),
   };
+}
+
+export function fixedWeeklyBudgetDollars(
+  totalPotDollars: number,
+  payoutWeekCount: number
+): { weekly: number; remainder: number } {
+  const total = Math.floor(totalPotDollars);
+  const weeks = Math.floor(payoutWeekCount);
+  if (weeks <= 0 || total <= 0) return { weekly: 0, remainder: Math.max(0, total) };
+  const weekly = Math.floor(total / weeks);
+  return { weekly, remainder: total - weekly * weeks };
 }
 
 export async function getLeaguePrizePot(
@@ -78,6 +115,11 @@ export async function confirmLeaguePrizePot(
     team_allocation_dollars?: number;
     individual_allocation_dollars?: number;
     weekly_budget_dollars?: number;
+    payout_week_count?: number | null;
+    individual_flight_count?: number | null;
+    individual_place_prizes?: number[];
+    team_place_prizes?: number[];
+    team_payout_scope?: "division" | "league";
     notes?: string;
   }
 ): Promise<LeaguePrizePot> {
@@ -86,7 +128,14 @@ export async function confirmLeaguePrizePot(
   const total = Math.floor(input.total_pot_dollars);
   const team = Math.floor(input.team_allocation_dollars ?? 0);
   const indiv = Math.floor(input.individual_allocation_dollars ?? 0);
-  const weekly = Math.floor(input.weekly_budget_dollars ?? 0);
+  const payoutWeeks =
+    input.payout_week_count != null
+      ? Math.floor(input.payout_week_count)
+      : null;
+  let weekly = Math.floor(input.weekly_budget_dollars ?? 0);
+  if (payoutWeeks != null && payoutWeeks > 0 && input.weekly_budget_dollars == null) {
+    weekly = fixedWeeklyBudgetDollars(total, payoutWeeks).weekly;
+  }
   if (total < 0 || team < 0 || indiv < 0 || weekly < 0) {
     throw new Error("Prize amounts must be non-negative whole dollars.");
   }
@@ -94,6 +143,9 @@ export async function confirmLeaguePrizePot(
     throw new Error(
       "Team + individual allocations cannot exceed the season pot."
     );
+  }
+  if (payoutWeeks != null && payoutWeeks < 0) {
+    throw new Error("Payout week count must be non-negative.");
   }
 
   const supabase = requireSupabase();
@@ -105,6 +157,18 @@ export async function confirmLeaguePrizePot(
     team_allocation_cents: team * 100,
     individual_allocation_cents: indiv * 100,
     weekly_budget_cents: weekly * 100,
+    payout_week_count: payoutWeeks,
+    individual_flight_count:
+      input.individual_flight_count != null
+        ? Math.floor(input.individual_flight_count)
+        : null,
+    individual_place_prizes_json: (input.individual_place_prizes ?? []).map(
+      (n) => Math.floor(n)
+    ),
+    team_place_prizes_json: (input.team_place_prizes ?? []).map((n) =>
+      Math.floor(n)
+    ),
+    team_payout_scope: input.team_payout_scope ?? "division",
     confirmed_at: new Date().toISOString(),
     confirmed_by_manager_id: session.id,
     notes: (input.notes ?? "").trim(),
@@ -112,7 +176,6 @@ export async function confirmLeaguePrizePot(
   };
 
   if (existing) {
-    // Never reduce total below already awarded
     if (total < existing.awarded_dollars) {
       throw new Error(
         `Season pot cannot be less than $${existing.awarded_dollars} already awarded.`
@@ -130,7 +193,7 @@ export async function confirmLeaguePrizePot(
 
   const { data, error } = await supabase
     .from("league_prize_pots")
-    .insert({ ...body, awarded_cents: 0 })
+    .insert({ ...body, awarded_cents: 0, retained_cents: 0 })
     .select("*")
     .single();
   if (error || !data) throw new Error("Could not create prize pot.");

@@ -145,6 +145,11 @@ export async function confirmPrizePotAction(
     team_allocation_dollars?: number;
     individual_allocation_dollars?: number;
     weekly_budget_dollars?: number;
+    payout_week_count?: number | null;
+    individual_flight_count?: number | null;
+    individual_place_prizes?: number[];
+    team_place_prizes?: number[];
+    team_payout_scope?: "division" | "league";
     notes?: string;
   }
 ): Promise<ActionResult> {
@@ -197,6 +202,50 @@ export async function calculateWeeklyPayoutsAction(
         error instanceof Error
           ? error.message
           : "Could not calculate weekly payouts.",
+    };
+  }
+}
+
+export async function calculateWeeklyTeamPayoutsAction(
+  leagueId: string,
+  eventId: string,
+  input: {
+    placePrizes: number[];
+    divisionId?: string | null;
+    scope?: "division" | "league";
+    finalize?: boolean;
+  }
+): Promise<ActionResult> {
+  try {
+    const session = await requireLeagueManager();
+    const { calculateWeeklyTeamPayouts } = await import(
+      "@/lib/leagues/weekly-team-payouts"
+    );
+    const result = await calculateWeeklyTeamPayouts({
+      session,
+      leagueId,
+      eventId,
+      placePrizes: input.placePrizes,
+      divisionId: input.divisionId,
+      scope: input.scope,
+      finalize: Boolean(input.finalize),
+    });
+    if (!result.ok) return { ok: false, message: result.message };
+    revalidatePath(`/dashboard/leagues/${leagueId}`);
+    return {
+      ok: true,
+      data: result,
+      message: input.finalize
+        ? "Weekly team payouts recorded."
+        : "Team payout preview ready.",
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Could not calculate team payouts.",
     };
   }
 }

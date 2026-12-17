@@ -286,10 +286,12 @@ export async function calculateWeeklyIndividualPayouts(options: {
 
     if (!alreadyFinalized) {
       const awardCents = calc.awardedDollars * 100;
+      const retainCents = calc.unallocatedDollars * 100;
       const { data: updated, error: potErr } = await supabase
         .from("league_prize_pots")
         .update({
           awarded_cents: Number(pot.awarded_cents) + awardCents,
+          retained_cents: Number(pot.retained_cents ?? 0) + retainCents,
           updated_at: new Date().toISOString(),
         })
         .eq("id", pot.id)

@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { League } from "@/lib/leagues/types";
 import {
   calculateWeeklyPayoutsAction,
+  calculateWeeklyTeamPayoutsAction,
   distributeRemainingPrizeFundAction,
   listPrizeFundDistributionsAction,
   loadPrizePotAction,
@@ -17,6 +18,11 @@ type PotSummary = {
   individual_allocation_dollars: number;
   awarded_dollars: number;
   remaining_dollars: number;
+  retained_dollars?: number;
+  individual_flight_count?: number | null;
+  individual_place_prizes?: number[];
+  team_place_prizes?: number[];
+  team_payout_scope?: "division" | "league";
   confirmed_at: string | null;
 };
 
@@ -46,6 +52,23 @@ export function LeaguePayoutsPanel({ league }: { league: League }) {
     remainingPotDollars: number;
     lines: Array<{ golferId: string; amountDollars: number; flightIndex: number }>;
   } | null>(null);
+  const [teamResult, setTeamResult] = useState<{
+    awardedDollars: number;
+    unallocatedDollars: number;
+    remainingPotDollars: number;
+    teams: Array<{
+      leagueTeamId: string;
+      label: string;
+      combinedGross: number;
+      combinedHandicap: number;
+      combinedNet: number;
+    }>;
+    lines: Array<{
+      leagueTeamId: string;
+      amountDollars: number;
+      position: number;
+    }>;
+  } | null>(null);
   const [distributions, setDistributions] = useState<DistributionRow[]>([]);
   const [eosAmount, setEosAmount] = useState("");
   const [eosReason, setEosReason] = useState("");
@@ -69,6 +92,18 @@ export function LeaguePayoutsPanel({ league }: { league: League }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [league.id]);
 
+  function placePrizes() {
+    return pot?.individual_place_prizes?.length
+      ? pot.individual_place_prizes
+      : [40, 30, 20, 10];
+  }
+
+  function teamPlacePrizes() {
+    return pot?.team_place_prizes?.length
+      ? pot.team_place_prizes
+      : placePrizes();
+  }
+
   function calculate(finalize: boolean) {
     if (!eventId) {
       setMessage("Select a week.");
@@ -76,8 +111,8 @@ export function LeaguePayoutsPanel({ league }: { league: League }) {
     }
     startTransition(async () => {
       const result = await calculateWeeklyPayoutsAction(league.id, eventId, {
-        flightCount: 4,
-        placePrizes: [40, 30, 20, 10],
+        flightCount: Math.max(1, pot?.individual_flight_count ?? 4),
+        placePrizes: placePrizes(),
         finalize,
       });
       if (!result.ok) {
@@ -105,6 +140,34 @@ export function LeaguePayoutsPanel({ league }: { league: League }) {
         finalize
           ? `Finalized individual payouts: $${data.awardedDollars} awarded, $${data.unallocatedDollars} retained.`
           : `Provisional individual payouts: $${data.awardedDollars} calculated.`
+      );
+      const potResult = await loadPrizePotAction(league.id);
+      if (potResult.ok) setPot((potResult.data as PotSummary | null) ?? null);
+    });
+  }
+
+  function calculateTeam(finalize: boolean) {
+    if (!eventId) {
+      setMessage("Select a week.");
+      return;
+    }
+    startTransition(async () => {
+      const result = await calculateWeeklyTeamPayoutsAction(league.id, eventId, {
+        placePrizes: teamPlacePrizes(),
+        scope: pot?.team_payout_scope ?? "division",
+        finalize,
+      });
+      if (!result.ok) {
+        setMessage(result.message);
+        setTeamResult(null);
+        return;
+      }
+      const data = result.data as NonNullable<typeof teamResult>;
+      setTeamResult(data);
+      setMessage(
+        finalize
+          ? `Finalized team payouts: $${data.awardedDollars} awarded, $${data.unallocatedDollars} retained.`
+          : `Provisional team payouts: $${data.awardedDollars} calculated across ${data.teams.length} teams.`
       );
       const potResult = await loadPrizePotAction(league.id);
       if (potResult.ok) setPot((potResult.data as PotSummary | null) ?? null);
@@ -147,14 +210,7 @@ export function LeaguePayoutsPanel({ league }: { league: League }) {
     });
   }
 
-  const retained =
-    pot != null
-      ? Math.max(
-          0,
-          pot.total_pot_dollars - pot.awarded_dollars - pot.remaining_dollars
-        )
-      : 0;
-
+  const retained = pot?.retained_dollars ?? 0;
   const selectedWeek = events.find((e) => e.id === eventId);
 
   return (
@@ -262,6 +318,7 @@ export function LeaguePayoutsPanel({ league }: { league: League }) {
             onChange={(e) => {
               setEventId(e.target.value);
               setLiveResult(null);
+              setTeamResult(null);
             }}
           >
             {events.map((e) => (
@@ -288,6 +345,26 @@ export function LeaguePayoutsPanel({ league }: { league: League }) {
               className="h-10 rounded-xl bg-fairway px-4 text-sm font-semibold text-white disabled:opacity-50"
             >
               Finalize week payouts
+            </button>
+          </>
+        ) : null}
+        {view === "team" ? (
+          <>
+            <button
+              type="button"
+              disabled={pending || !eventId}
+              onClick={() => calculateTeam(false)}
+              className="h-10 rounded-xl border border-border px-4 text-sm font-semibold hover:bg-muted disabled:opacity-50"
+            >
+              Calculate team provisional
+            </button>
+            <button
+              type="button"
+              disabled={pending || !eventId || !pot?.confirmed_at}
+              onClick={() => calculateTeam(true)}
+              className="h-10 rounded-xl bg-fairway px-4 text-sm font-semibold text-white disabled:opacity-50"
+            >
+              Finalize team payouts
             </button>
           </>
         ) : null}
@@ -353,17 +430,71 @@ export function LeaguePayoutsPanel({ league }: { league: League }) {
       ) : null}
 
       {view === "team" ? (
-        <div className="space-y-3 rounded-2xl border border-border px-4 py-6 text-sm text-muted-foreground">
-          <p>
-            Team payouts rank by combined net score within each division (or
-            league-wide when configured). Combined net uses decimal payout
-            handicaps (example: 80 − 13.09 = 66.91), not match-play points.
-          </p>
-          <p>
-            Download the weekly team PDF after team payout records are
-            finalized. Division selection cards appear when the league uses
-            division-specific team prizes.
-          </p>
+        <div className="overflow-x-auto rounded-2xl border border-border">
+          <table className="min-w-full text-left text-sm">
+            <thead className="border-b border-border text-xs uppercase tracking-wide text-muted-foreground">
+              <tr>
+                <th className="px-3 py-2">Pos</th>
+                <th className="px-3 py-2">Team</th>
+                <th className="px-3 py-2">Gross</th>
+                <th className="px-3 py-2">HCP</th>
+                <th className="px-3 py-2">Net</th>
+                <th className="px-3 py-2">Prize</th>
+              </tr>
+            </thead>
+            <tbody>
+              {!teamResult || teamResult.teams.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={6}
+                    className="px-3 py-8 text-center text-muted-foreground"
+                  >
+                    No team payout lines yet. Rankings use combined net (gross −
+                    decimal payout handicaps), not match-play points. Scope:{" "}
+                    {pot?.team_payout_scope === "league"
+                      ? "league-wide"
+                      : "per division"}
+                    .
+                  </td>
+                </tr>
+              ) : (
+                teamResult.teams
+                  .slice()
+                  .sort((a, b) => a.combinedNet - b.combinedNet)
+                  .map((team) => {
+                    const line = teamResult.lines.find(
+                      (l) => l.leagueTeamId === team.leagueTeamId
+                    );
+                    return (
+                      <tr
+                        key={team.leagueTeamId}
+                        className="border-b border-border last:border-0"
+                      >
+                        <td className="px-3 py-2">{line?.position ?? "—"}</td>
+                        <td className="px-3 py-2 font-medium">{team.label}</td>
+                        <td className="px-3 py-2">{team.combinedGross}</td>
+                        <td className="px-3 py-2">
+                          {team.combinedHandicap.toFixed(2)}
+                        </td>
+                        <td className="px-3 py-2 font-semibold">
+                          {team.combinedNet.toFixed(2)}
+                        </td>
+                        <td className="px-3 py-2 font-semibold">
+                          ${line?.amountDollars ?? 0}
+                        </td>
+                      </tr>
+                    );
+                  })
+              )}
+            </tbody>
+          </table>
+          {teamResult ? (
+            <p className="border-t border-border px-3 py-2 text-xs text-muted-foreground">
+              Awarded ${teamResult.awardedDollars} · Retained $
+              {teamResult.unallocatedDollars} · Remaining fund $
+              {teamResult.remainingPotDollars}
+            </p>
+          ) : null}
         </div>
       ) : null}
 

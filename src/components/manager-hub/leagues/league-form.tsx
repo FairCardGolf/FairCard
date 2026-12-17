@@ -7,7 +7,12 @@ import {
   createLeagueAction,
   updateLeagueAction,
 } from "@/app/dashboard/leagues/actions";
+import { confirmPrizePotAction } from "@/app/dashboard/leagues/points-payout-actions";
 import type { LeaguePointsSettings } from "@/lib/leagues/points-settings";
+import {
+  fixedWeeklyBudgetDollars,
+  type LeaguePrizePot,
+} from "@/lib/leagues/prize-pot";
 import {
   POINTS_MODE_LABELS,
   type ExtraHolePointsRule,
@@ -165,6 +170,7 @@ export function LeagueForm({
   configuredTees = [],
   competitionDefaults,
   initialPointsSettings,
+  initialPrizePot = null,
 }: {
   mode: "create" | "edit";
   courseName: string;
@@ -190,6 +196,7 @@ export function LeagueForm({
     | "match_play_handicap_rounding"
     | "notes"
   >;
+  initialPrizePot?: LeaguePrizePot | null;
 }) {
   const router = useRouter();
   const teeChoices =
@@ -237,7 +244,40 @@ export function LeagueForm({
   const [matchPlayRounding, setMatchPlayRounding] = useState<
     "standard" | "floor" | "ceil"
   >(initialPointsSettings?.match_play_handicap_rounding ?? "standard");
+  const [potTotal, setPotTotal] = useState(
+    String(initialPrizePot?.total_pot_dollars ?? "")
+  );
+  const [potWeeks, setPotWeeks] = useState(
+    String(initialPrizePot?.payout_week_count ?? "")
+  );
+  const [potTeamAlloc, setPotTeamAlloc] = useState(
+    String(initialPrizePot?.team_allocation_dollars ?? "")
+  );
+  const [potIndivAlloc, setPotIndivAlloc] = useState(
+    String(initialPrizePot?.individual_allocation_dollars ?? "")
+  );
+  const [potFlights, setPotFlights] = useState(
+    String(initialPrizePot?.individual_flight_count ?? 4)
+  );
+  const [potPlacePrizes, setPotPlacePrizes] = useState(
+    (initialPrizePot?.individual_place_prizes?.length
+      ? initialPrizePot.individual_place_prizes
+      : [40, 30, 20, 10]
+    ).join(", ")
+  );
+  const [potTeamScope, setPotTeamScope] = useState<"division" | "league">(
+    initialPrizePot?.team_payout_scope ?? "division"
+  );
   const [pointsHelpOpen, setPointsHelpOpen] = useState(false);
+
+  const potPreview = useMemo(() => {
+    const total = Math.floor(Number(potTotal) || 0);
+    const weeks = Math.floor(Number(potWeeks) || 0);
+    const { weekly, remainder } = fixedWeeklyBudgetDollars(total, weeks);
+    const team = Math.floor(Number(potTeamAlloc) || 0);
+    const indiv = Math.floor(Number(potIndivAlloc) || 0);
+    return { total, weeks, weekly, remainder, team, indiv };
+  }, [potTotal, potWeeks, potTeamAlloc, potIndivAlloc]);
   const [showSchedulePreviewConfirm, setShowSchedulePreviewConfirm] =
     useState(false);
   const [pendingStatus, setPendingStatus] =
@@ -475,6 +515,27 @@ export function LeagueForm({
         setFormError(result.message);
         setFieldErrors(result.fieldErrors ?? {});
         return;
+      }
+      const leagueId = result.id ?? league?.id;
+      if (leagueId && potPreview.total > 0) {
+        const placePrizes = potPlacePrizes
+          .split(",")
+          .map((s) => Math.floor(Number(s.trim())))
+          .filter((n) => Number.isFinite(n) && n >= 0);
+        const potResult = await confirmPrizePotAction(leagueId, {
+          total_pot_dollars: potPreview.total,
+          team_allocation_dollars: potPreview.team,
+          individual_allocation_dollars: potPreview.indiv,
+          weekly_budget_dollars: potPreview.weekly,
+          payout_week_count: potPreview.weeks || null,
+          individual_flight_count: Math.floor(Number(potFlights) || 4),
+          individual_place_prizes: placePrizes,
+          team_payout_scope: potTeamScope,
+        });
+        if (!potResult.ok) {
+          setFormError(potResult.message);
+          return;
+        }
       }
       const createdQuery = mode === "create" ? "?created=1" : "";
       router.push(
@@ -899,6 +960,145 @@ export function LeagueForm({
               />
               Enable skins competition (setting only — not calculated yet)
             </label>
+          </div>
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+        <h2 className="text-lg font-bold text-foreground">
+          Season Prize Fund & Payouts
+        </h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Fixed weekly budgets use floor division of the starting fund. Leftovers
+          stay in the season fund and are never auto-added to later weeks.
+        </p>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className={labelClass} htmlFor="pot_total">
+              Starting season prize fund ($)
+            </label>
+            <input
+              id="pot_total"
+              type="number"
+              min={0}
+              step={1}
+              className={fieldClass}
+              value={potTotal}
+              onChange={(e) => setPotTotal(e.target.value)}
+              placeholder="4000"
+            />
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="pot_weeks">
+              Number of payout weeks
+            </label>
+            <input
+              id="pot_weeks"
+              type="number"
+              min={0}
+              step={1}
+              className={fieldClass}
+              value={potWeeks}
+              onChange={(e) => setPotWeeks(e.target.value)}
+              placeholder="10"
+            />
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="pot_team">
+              Team payout allocation ($)
+            </label>
+            <input
+              id="pot_team"
+              type="number"
+              min={0}
+              step={1}
+              className={fieldClass}
+              value={potTeamAlloc}
+              onChange={(e) => setPotTeamAlloc(e.target.value)}
+            />
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="pot_indiv">
+              Individual payout allocation ($)
+            </label>
+            <input
+              id="pot_indiv"
+              type="number"
+              min={0}
+              step={1}
+              className={fieldClass}
+              value={potIndivAlloc}
+              onChange={(e) => setPotIndivAlloc(e.target.value)}
+            />
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="pot_flights">
+              Handicap flights
+            </label>
+            <input
+              id="pot_flights"
+              type="number"
+              min={1}
+              step={1}
+              className={fieldClass}
+              value={potFlights}
+              onChange={(e) => setPotFlights(e.target.value)}
+            />
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="pot_places">
+              Individual place prizes ($ comma-separated)
+            </label>
+            <input
+              id="pot_places"
+              className={fieldClass}
+              value={potPlacePrizes}
+              onChange={(e) => setPotPlacePrizes(e.target.value)}
+              placeholder="40, 30, 20, 10"
+            />
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="pot_team_scope">
+              Team payout scope
+            </label>
+            <select
+              id="pot_team_scope"
+              className={fieldClass}
+              value={potTeamScope}
+              onChange={(e) =>
+                setPotTeamScope(e.target.value as "division" | "league")
+              }
+            >
+              <option value="division">Per division (default)</option>
+              <option value="league">League-wide</option>
+            </select>
+          </div>
+          <div className="sm:col-span-2 rounded-xl border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
+            {potPreview.total > 0 && potPreview.weeks > 0 ? (
+              <>
+                Fixed weekly budget:{" "}
+                <span className="font-semibold text-foreground">
+                  ${potPreview.weekly}
+                </span>
+                {potPreview.remainder > 0
+                  ? ` · $${potPreview.remainder} retained in season fund from uneven division`
+                  : null}
+                {potPreview.team + potPreview.indiv > potPreview.total ? (
+                  <span className="block text-destructive">
+                    Team + individual allocations exceed the season fund.
+                  </span>
+                ) : null}
+              </>
+            ) : (
+              "Enter a starting fund and payout week count to preview the fixed weekly budget."
+            )}
+            {initialPrizePot?.confirmed_at ? (
+              <span className="mt-1 block text-xs">
+                Prize fund confirmed. Awarded ${initialPrizePot.awarded_dollars}{" "}
+                · Remaining ${initialPrizePot.remaining_dollars} · Retained $
+                {initialPrizePot.retained_dollars}.
+              </span>
+            ) : null}
           </div>
         </div>
       </section>
