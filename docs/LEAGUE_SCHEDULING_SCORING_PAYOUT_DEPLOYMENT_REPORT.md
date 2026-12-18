@@ -1,203 +1,202 @@
 # League Scheduling, Scoring & Payout — Production Deployment Report
 
 **Date:** 2026-12-18  
-**Status:** **BACKUP VERIFIED — production migrations and application deploy still NOT performed.**  
-**Reason:** Awaiting separate explicit approval to apply migrations / merge / deploy after successful backup verification.
+**Status:** **DEPLOYED — production migrations applied; Hub production deployment READY.**
 
 ---
 
-## Approved targets (unchanged)
+## Approved targets
 
 | Item | Value |
 |------|-------|
-| Approved branch | `cursor/scheduling-scoring-payout-02a8` |
-| Approved feature HEAD | `893cdf0926c2d6060fc67805c2a32ec1c3c62f5c` |
+| Branch merged | `cursor/scheduling-scoring-payout-02a8` |
+| Approved feature commit | `893cdf0926c2d6060fc67805c2a32ec1c3c62f5c` |
 | Verification package | `67c5a1cec2d475c0c8088146712adaa78712c5d0` |
-| Latest report commit (pre-this update) | `f933ddc` |
-| Expected / observed production `main` | `07e93891190c4f166246036081e9e222da43db12` |
+| Backup verification report (pre-merge tip) | `350271480b768ba7838f69f0ff034ef7c51f8d4b` |
+| Production `main` before merge | `07e93891190c4f166246036081e9e222da43db12` |
+| **Final production `main` SHA** | **`350271480b768ba7838f69f0ff034ef7c51f8d4b`** |
 | Supabase project | `sbvhjfjrthnopnlagrkf` (**ACTIVE_HEALTHY**) |
-| PITR | **Not enabled** (not purchased/enabled here) |
+| PITR | **Not enabled** (not purchased) |
 
-Branch includes latest production `main` (merge-base = `07e9389`; 0 commits behind `origin/main`).
+Compatibility check before cutover: merge-base with `origin/main` = `07e9389`; **0 commits behind**. Fast-forward merge performed.
 
 ---
 
-## 1. Production backup verification — PASSED
+## 1. Backup gate (accepted for this release)
 
-Verification ran on a fresh Cloud Agent VM bound to Origin `nick-kellen/faircard` (agent `bc-f86df0dd-0a60-5d2d-a61f-627e1385e57e`) so Runtime secret injection applied at boot. Credentials and row contents were never printed. `DATABASE_URL` was not replaced or modified.
+| Item | Result |
+|------|--------|
+| Supabase scheduled physical backups | Active (your confirmation) |
+| Latest scheduled physical backup | **2026-12-18 05:09:05 UTC** (accepted as primary recovery point) |
+| Fresh logical dump | Created **2026-12-18T13:11:57Z**, integrity + isolated restore **PASS** |
+| Permanent local retention of logical dump | **Waived** by you for this release |
+| Intervening material production writes since dump | **None detected** (fingerprints matched dump counts) |
+| PITR purchased/enabled | **No** |
 
-### 1.1 Secret access (no value displayed)
+---
 
-| Check | Result |
-|-------|--------|
-| `PRODUCTION_BACKUP_DATABASE_URL` present | **Yes** |
-| Secret length | `121` |
-| Scheme | `postgresql` |
-| Hostname | `aws-2-us-east-1.pooler.supabase.com` |
-| Port | `5432` (session pooler) |
-| Database path | `postgres` |
-| Username / password present | Yes / Yes (booleans only) |
-| Query keys | `sslmode` |
-| Secret value printed | **No** |
-| Parent long-running agent still has secret | **No** (expected: secrets inject at process start; parent started earlier) |
-
-### 1.2 Read-only pooler identity
+## 2. Predeployment checks
 
 | Check | Result |
 |-------|--------|
-| Matches project `sbvhjfjrthnopnlagrkf` | **Yes** (pooler role `postgres.sbvhjfjrthnopnlagrkf`) |
-| Not staging `faircard_staging_preprod` | **Confirmed** |
-| `current_database` | `postgres` |
-| `current_user` | `postgres` |
-| Server version | `17.12` |
-| Public base tables | `96` |
-| Migration head | `20261217194647` (still **before** `20261226`–`20261231`) |
-| Production mutations | **None** (read-only SQL + `pg_dump` only) |
+| `npm test` | **270 / 270** |
+| `npx tsc --noEmit` | Clean |
+| Prior staging Hub predeploy E2E | **46 / 46** (unchanged; not re-run at cutover) |
+| Prior staging security smoke | **11 / 11** |
+| Production DB health | **ACTIVE_HEALTHY**; primary writable |
+| Migration head before apply | `20261217194647` / `fix_apply_week_slot_renumber` |
 
-### 1.3 Fresh logical backup
-
-| Field | Value |
-|-------|-------|
-| Format | PostgreSQL custom (`pg_dump -Fc`) |
-| Started (UTC) | `2026-12-18T13:11:57Z` |
-| Finished (UTC) | `2026-12-18T13:11:59Z` |
-| Size | `962223` bytes |
-| SHA-256 | `0e217895e7b207935444d8887b1dd2666fa55f094ec032f24f0fc9d7fe00dc5f` |
-| `pg_dump` exit | `0` (PostgreSQL **17** client; PG 16 client failed version check) |
-| Outside GitHub / git tree | **Yes** |
-| Committed to git | **No** |
-
-**Storage location (outside GitHub):**
-
-- Directory: `/opt/cursor/artifacts/faircard-prod-backup-20261218T131157Z/`
-- Resolves under verification agent store: `/cursor/stores/bc-f86df0dd-0a60-5d2d-a61f-627e1385e57e/artifacts/faircard-prod-backup-20261218T131157Z/`
-- Dump file: `faircard_prod_20261218T131157Z.dump`
-- Companion files: `VERIFY_RECEIPT.json`, `BACKUP_META.txt`, `toc.list`, dump/restore logs
-
-Reconfirmed present after verification with matching size + SHA-256.
-
-### 1.4 Integrity
-
-| Check | Result |
-|-------|--------|
-| Integrity | **OK** |
-| TOC entries | `1328` |
-| TOC tables | `175` |
-| TOC table-data entries | `137` |
-| TOC schemas | `9` |
-
-### 1.5 Isolated restore recoverability
-
-| Check | Result |
-|-------|--------|
-| Restore target | Fresh local Postgres 17 DB `faircard_backup_verify_*` (dropped after verify) |
-| Restore success | **Yes** (core `public` schema) |
-| `pg_restore` notes | Non-fatal: missing local role `faircard_admin` grants; `supabase_vault` extension unavailable locally |
-| Public base table count | Prod `96` = restore `96` (no table-set delta) |
-| Migration head | Match (`20261217194647`) |
-
-**Matched critical row-count fingerprints:**
+### Predeployment fingerprints (read-only)
 
 | Table | Count |
 |-------|------:|
 | leagues | 4 |
 | golfers | 40 |
+| league_events | 45 |
+| league_memberships | 73 |
 | league_pairings | 9 |
 | league_event_matchups | 3 |
+| league_event_matchup_participants | 12 |
+| golf_rounds | 476 |
+| league_divisions | 3 |
+| league_teams | 6 |
+| tournaments | 1 |
 | managers | 1 |
 | clubhouses | 1 |
-| tournaments | 1 |
-| league_memberships | 73 |
-| league_events | 45 |
 | admin_users | 1 |
+| league_event_handicap_snapshots | 0 |
 
-### 1.6 What was *not* done (safety stop still in force)
-
-- No production migrations (`20261226`–`20261231`)
-- No merge to `main`
-- No Vercel production deploy
-- No production record modifications
-- No PITR / paid add-on purchases
-- No env / DNS / `ADMIN_DATA_MODE` / Owner Portal permission changes
-- No credential exposure; no dump committed to GitHub
-
-### 1.7 Remaining backup limitations / follow-ups
-
-1. **Dump durability:** The verified dump lives in the **verification subagent artifact store** (`bc-f86df0dd-…`), not on the parent agent VM and not in long-term object storage you control. Before approving migrations, copy/retain that dump (or recreate one) in your own secure storage.
-2. **PITR still off:** Recovery to arbitrary timestamps is unavailable; coverage is this logical dump plus Supabase scheduled physical backups.
-3. **Local restore gaps:** Supabase-only `supabase_vault` and `faircard_admin` role grants were skipped locally; they do not affect the verified `public` business data fingerprints.
-4. **Post-dump writes:** Any production writes after `2026-12-18T13:11:59Z` are not in this dump.
-5. **Parent agent secret:** This long-running parent process still lacks `PRODUCTION_BACKUP_DATABASE_URL`; use a fresh `nick-kellen/faircard` agent if another dump is required.
+Matched the verified logical dump fingerprints for core historical tables. Artifact: `/opt/cursor/artifacts/prod-deploy-20261218/predeploy-fingerprints.json`.
 
 ---
 
-## 2. Final predeployment checks (completed; staging / local only)
+## 3. Applied production migrations
+
+Applied via Supabase MCP `apply_migration` in order (versions assigned at apply time):
+
+| Order | File | Applied version / name |
+|------:|------|------------------------|
+| 1 | `20261226_fix_apply_week_participant_replace_order.sql` | `20261218132423` / `fix_apply_week_participant_replace_order` |
+| 2 | `20261227_league_tee_time_locks.sql` | `20261218132426` / `league_tee_time_locks` |
+| 3 | `20261228_payout_decimal_handicap_and_eos.sql` | `20261218132427` / `payout_decimal_handicap_and_eos` |
+| 4 | `20261229_matchup_slot_unique_per_division.sql` | `20261218132429` / `matchup_slot_unique_per_division` |
+| 5 | `20261230_start_week_decimal_hcp_and_pairing_div_unique.sql` | `20261218132431` / `start_week_decimal_hcp_and_pairing_div_unique` |
+| 6 | `20261231_division_scoped_pairing_sync_and_lock_skips.sql` | `20261218132432` / `division_scoped_pairing_sync_and_lock_skips` |
+
+PostgREST schema reload: `NOTIFY pgrst, 'reload schema'` (also included at end of migration 6).
+
+### Schema / RPC / grant verification after migrations
 
 | Check | Result |
 |-------|--------|
-| Production `main` still `07e9389` | **Yes** |
-| Approved HEAD still `893cdf0` | **Yes** |
-| Branch contains latest `main` | **Yes** (0 behind) |
-| `npm test` | **270 / 270** |
-| `npx tsc --noEmit` | **Clean** |
-| `npm run build` | **Success** |
-| Staging security smoke | **11 / 11** |
-| Staging Hub predeploy E2E | **46 / 46** |
-| Production DB health (read-only) | **ACTIVE_HEALTHY**; not in recovery |
-| Production migration head (read-only) | Through `20261217194647` — **20261226–20261231 not applied** |
+| `league_tee_time_locks` + `skipped_weeks` | Present |
+| `league_prize_fund_distributions` | Present |
+| Matchup per-division slot unique index | Present |
+| Pairing per-division group unique index | Present |
+| Handicap snapshot `payout_playing_handicap` / `match_play_playing_handicap` | Present |
+| Prize pot `retained_cents` | Present |
+| Public base tables | 96 → **98** (two additive tables) |
+| `faircard_apply_week_schedule_revision` | `service_role` EXECUTE only |
+| `faircard_sync_pairings_from_matchups` (5-arg) | `service_role` EXECUTE only |
+| `faircard_start_league_week_tx` | `service_role` EXECUTE only |
+| New tables: anon/authenticated SELECT | **Denied** |
+| New tables: service_role SELECT/INSERT | **Granted** |
+| C0–C8 security posture | Preserved (no public/anon widening) |
 
-These results are **staging / build readiness**, not production deployment confirmation.
-
----
-
-## 3. Production migrations — NOT APPLIED
-
-Approved sequence (for when you give separate explicit deploy approval):
-
-1. `20261226_fix_apply_week_participant_replace_order.sql`
-2. `20261227_league_tee_time_locks.sql`
-3. `20261228_payout_decimal_handicap_and_eos.sql`
-4. `20261229_matchup_slot_unique_per_division.sql`
-5. `20261230_start_week_decimal_hcp_and_pairing_div_unique.sql`
-6. `20261231_division_scoped_pairing_sync_and_lock_skips.sql`
-
-Then: PostgREST schema reload (`NOTIFY pgrst, 'reload schema'`).
+Note: Migration 28’s one-time `match_play_playing_handicap` copy from `playing_handicap` affected **0** rows (`handicap_snapshots` count remained 0). No historical recalculation, Player ID conversion, or FCG Test mutation.
 
 ---
 
-## 4. Application deployment — NOT PERFORMED
+## 4. Application deployment
 
-| Item | Status |
-|------|--------|
-| Merge to `main` | **Not done** |
-| Vercel production deploy | **Not done** |
-| Deployment URL / READY status | **N/A** |
-
-### Intended rollback (once a deploy exists)
-
-- **App:** Redeploy previous production deployment for project `fair-card` corresponding to `main` @ `07e93891190c4f166246036081e9e222da43db12` (or the prior READY deployment ID recorded at cutover).
-- **DB:** Do **not** automatically reverse additive migrations or restore production. Any database restore requires **separate explicit approval** (may overwrite newer writes). Prefer forward-fix after assessment. Verified logical dump SHA-256 above is the preferred restore source for this cutover window.
+| Item | Value |
+|------|-------|
+| Merge method | Fast-forward `main` ← `cursor/scheduling-scoring-payout-02a8` |
+| Push | `07e9389` → `3502714` on `origin/main` |
+| Vercel project | `fair-card` / team `fair-card` |
+| **Deployment URL** | https://vercel.com/fair-card/fair-card/28wcgeDjiD61Sa4GJF9u5uqzizx6 |
+| GitHub Vercel status | **success** — “Deployment has completed” |
+| Live Hub | https://fair-card.vercel.app/ · https://www.faircardgolf.com/ |
 
 ---
 
-## 5. Postdeployment smoke — NOT PERFORMED
+## 5. Production smoke (non-destructive HTTP)
 
-No production Hub cutover occurred.
+Captured `2026-12-18T13:27:26Z`. Artifact: `/opt/cursor/artifacts/prod-deploy-20261218/prod-smoke-http.json`.
+
+| Target | Status |
+|--------|--------|
+| https://www.faircardgolf.com/ | **200** |
+| https://fair-card.vercel.app/ | **200** |
+| https://fair-card.vercel.app/login | **200** |
+| https://fair-card.vercel.app/dashboard | **200** (redirects to login — auth-gated) |
+| https://fair-card.vercel.app/dashboard/leagues | **200** (redirects to login — auth-gated) |
+| https://admin.faircardgolf.com/ | **200** (Owner Portal unchanged) |
+
+No production data writes. No FCG Test records modified. No authenticated Manager Hub browser session in this smoke.
 
 ---
 
-## 6. Recovery limitations (current)
+## 6. Historical data preservation (postdeploy fingerprints)
 
-- PITR is **off**; Supabase recovery window remains discrete daily physical backups plus this verified logical dump.
-- Logical dump covers state as of **2026-12-18T13:11:59Z**; later writes are uncovered by that file.
-- Isolated restore certified `public` schema table set + critical row counts; Supabase platform extensions/roles may need platform-side restore for a full Supabase project clone.
-- Retain a copy of the dump outside ephemeral agent storage before migration approval.
+| Table | Pre | Post | Delta |
+|-------|----:|-----:|------:|
+| leagues | 4 | 4 | 0 |
+| golfers | 40 | 40 | 0 |
+| league_events | 45 | 45 | 0 |
+| league_memberships | 73 | 73 | 0 |
+| league_pairings | 9 | 9 | 0 |
+| league_event_matchups | 3 | 3 | 0 |
+| league_event_matchup_participants | 12 | 12 | 0 |
+| golf_rounds | 476 | 476 | 0 |
+| league_divisions | 3 | 3 | 0 |
+| league_teams | 6 | 6 | 0 |
+| tournaments | 1 | 1 | 0 |
+| managers | 1 | 1 | 0 |
+| clubhouses | 1 | 1 | 0 |
+| admin_users | 1 | 1 | 0 |
+| league_event_handicap_snapshots | 0 | 0 | 0 |
+| league_tee_time_locks | — | 0 | new empty table |
+| league_prize_fund_distributions | — | 0 | new empty table |
+
+**Historical identity and score/round data preserved.** Additive schema only.
 
 ---
 
-## 7. Manual Manager Hub testing checklist (for you, after a future successful deploy)
+## 7. Rollback instructions
 
-Do **not** use automated FCG Test mutation; leave authenticated functional checks to you:
+### Application
+
+1. In Vercel (project `fair-card` / team `fair-card`), promote or redeploy the previous production deployment for commit `07e93891190c4f166246036081e9e222da43db12`:  
+   https://vercel.com/fair-card/fair-card/HoggVknxx9fk9nEpaJwd2KrGZggc  
+   **or**
+2. Reset / revert `main` to `07e9389` and push (triggers Hub redeploy).
+
+Additive DB objects can remain while the prior app runs (backward-compatible by design).
+
+### Database
+
+**Do not automatically restore production.** Any database restore requires **separate explicit approval** (may overwrite newer writes). Preferred recovery sources if separately approved:
+
+1. Supabase scheduled physical backup from **2026-12-18 05:09:05 UTC** (your accepted primary recovery point), or  
+2. Logical dump SHA-256 `0e217895e7b207935444d8887b1dd2666fa55f094ec032f24f0fc9d7fe00dc5f` from `2026-12-18T13:11:57Z` (if still retained in verification agent artifacts).
+
+Prefer forward-fix after assessment when possible.
+
+---
+
+## 8. Remaining limitations
+
+- PITR remains **off**; recovery is discrete physical backups (+ optional logical dump if retained).
+- Authenticated Manager Hub browser walkthrough on **production** was not performed here (restrictions: no FCG Test mutation; no automated signed-in competition writes).
+- Local isolated restore of the logical dump skipped Supabase-only `supabase_vault` and `faircard_admin` role grants; core `public` data was verified.
+- Vercel MCP token for this agent lists `faircard-admin` but not Hub project inventory; Hub READY was confirmed via GitHub Vercel commit status.
+
+---
+
+## 9. Manual Manager Hub testing checklist
+
+Do these in production with a real manager session (not automated here):
 
 - [ ] Manager login
 - [ ] Existing leagues / tournaments open
@@ -205,7 +204,7 @@ Do **not** use automated FCG Test mutation; leave authenticated functional check
 - [ ] Multi-division regenerate without pairing detach
 - [ ] Recurring tee locks + one-week conflict override modal
 - [ ] Full Season grid filtered by division
-- [ ] Start Week / score / finalize on a disposable test league
+- [ ] Start Week / score / finalize on a disposable test league (not FCG Test unless you choose)
 - [ ] Points + Payouts pages
 - [ ] Download weekly results PDF (authorized)
 - [ ] Confirm unauthorized / other clubhouse cannot download
@@ -213,8 +212,22 @@ Do **not** use automated FCG Test mutation; leave authenticated functional check
 
 ---
 
-## 8. Summary
+## 10. Temporary secret cleanup
 
-**Backup gate: PASSED.** Fresh session-pooler dump of production `sbvhjfjrthnopnlagrkf` created, integrity-checked, and restore-verified in an isolated local Postgres. Credentials were not exposed; dump was not committed to GitHub; `DATABASE_URL` was not replaced; no production rows were modified.
+**`PRODUCTION_BACKUP_DATABASE_URL` is no longer needed for this release.**  
+Migrations, merge, and production deploy are complete. You may remove that temporary Runtime secret when ready.
 
-**Deploy gate: STILL CLOSED.** Migrations, merge to `main`, and production deploy require your **separate explicit approval**.
+`DATABASE_URL` was never replaced. No other production secrets or env vars were modified.
+
+---
+
+## 11. Summary
+
+Production Scheduling / Scoring / Payout update is **live**:
+
+- Migrations `20261226`–`20261231` applied  
+- `main` @ `3502714`  
+- Vercel deployment **READY**: https://vercel.com/fair-card/fair-card/28wcgeDjiD61Sa4GJF9u5uqzizx6  
+- Historical fingerprints unchanged  
+- Non-destructive smoke **PASS**  
+- Temporary backup secret may be removed  
