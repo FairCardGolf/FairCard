@@ -1,8 +1,8 @@
 # League Scheduling, Scoring & Payout — Production Deployment Report
 
 **Date:** 2026-12-18  
-**Status:** **STOPPED — production migrations and application deploy were not performed.**  
-**Reason:** Mandatory recoverable production database backup could not be created and verified from this environment.
+**Status:** **BACKUP VERIFIED — production migrations and application deploy still NOT performed.**  
+**Reason:** Awaiting separate explicit approval to apply migrations / merge / deploy after successful backup verification.
 
 ---
 
@@ -11,86 +11,123 @@
 | Item | Value |
 |------|-------|
 | Approved branch | `cursor/scheduling-scoring-payout-02a8` |
-| Approved HEAD | `893cdf0926c2d6060fc67805c2a32ec1c3c62f5c` |
+| Approved feature HEAD | `893cdf0926c2d6060fc67805c2a32ec1c3c62f5c` |
 | Verification package | `67c5a1cec2d475c0c8088146712adaa78712c5d0` |
+| Latest report commit (pre-this update) | `f933ddc` |
 | Expected / observed production `main` | `07e93891190c4f166246036081e9e222da43db12` |
 | Supabase project | `sbvhjfjrthnopnlagrkf` (**ACTIVE_HEALTHY**) |
-| PITR | **Not enabled** (per your dashboard confirmation; not purchased/enabled here) |
+| PITR | **Not enabled** (not purchased/enabled here) |
 
 Branch includes latest production `main` (merge-base = `07e9389`; 0 commits behind `origin/main`).
 
 ---
 
-## 1. Backup creation — BLOCKER
+## 1. Production backup verification — PASSED
 
-### Your confirmed dashboard state
+Verification ran on a fresh Cloud Agent VM bound to Origin `nick-kellen/faircard` (agent `bc-f86df0dd-0a60-5d2d-a61f-627e1385e57e`) so Runtime secret injection applied at boot. Credentials and row contents were never printed. `DATABASE_URL` was not replaced or modified.
 
-- Supabase Pro plan
-- Scheduled daily **physical** backups active
-- Eight visible daily backups
-- Latest: **2026-12-18 05:09:05 UTC**
-- Oldest visible: 2026-12-11
-- PITR: **not** enabled
+### 1.1 Secret access (no value displayed)
 
-### What this agent attempted / could not do
+| Check | Result |
+|-------|--------|
+| `PRODUCTION_BACKUP_DATABASE_URL` present | **Yes** |
+| Secret length | `121` |
+| Scheme | `postgresql` |
+| Hostname | `aws-2-us-east-1.pooler.supabase.com` |
+| Port | `5432` (session pooler) |
+| Database path | `postgres` |
+| Username / password present | Yes / Yes (booleans only) |
+| Query keys | `sslmode` |
+| Secret value printed | **No** |
+| Parent long-running agent still has secret | **No** (expected: secrets inject at process start; parent started earlier) |
 
-| Requirement | Result |
-|-------------|--------|
-| Create a **fresh** recoverable backup before migrations | **Failed / not possible here** |
-| Verify backup integrity & completeness | **Not done** (no dump artifact) |
-| Verify recoverability in an isolated environment | **Not done** |
-| Store backup outside the public repository | **Not done** |
-| Avoid exposing credentials / backup contents | Observed |
+### 1.2 Read-only pooler identity
 
-**Root causes:**
+| Check | Result |
+|-------|--------|
+| Matches project `sbvhjfjrthnopnlagrkf` | **Yes** (pooler role `postgres.sbvhjfjrthnopnlagrkf`) |
+| Not staging `faircard_staging_preprod` | **Confirmed** |
+| `current_database` | `postgres` |
+| `current_user` | `postgres` |
+| Server version | `17.12` |
+| Public base tables | `96` |
+| Migration head | `20261217194647` (still **before** `20261226`–`20261231`) |
+| Production mutations | **None** (read-only SQL + `pg_dump` only) |
 
-1. **No production Postgres credentials** in this agent environment (`DATABASE_URL` points only at isolated staging `faircard_staging_preprod`). Service-role API keys are not a substitute for a database password usable by `pg_dump` / `supabase db dump`.
-2. **Direct DB host is IPv6-only** (`db.sbvhjfjrthnopnlagrkf.supabase.co` has AAAA, no A). This VM cannot open IPv6 TCP (`Network is unreachable`), so even with a password, direct `pg_dump` to the DB host would fail from here. The IPv4 pooler could work **if** a password were available.
-3. With **physical backups** enabled, Supabase no longer generates downloadable logical `backup.gz` files. Management API “download backup” is not a usable path for a logical dump in this configuration.
-4. Creating a paid **database branch** seeded `with_data` from a physical backup would incur compute charges and was treated as out of scope under “do not enable paid add-ons” without separate approval.
-5. A fingerprint / row-count ops table alone is **explicitly disallowed** by your approval as a recoverable backup. None was used as a substitute for proceeding.
+### 1.3 Fresh logical backup
 
-### What was *not* done (safety stop)
+| Field | Value |
+|-------|-------|
+| Format | PostgreSQL custom (`pg_dump -Fc`) |
+| Started (UTC) | `2026-12-18T13:11:57Z` |
+| Finished (UTC) | `2026-12-18T13:11:59Z` |
+| Size | `962223` bytes |
+| SHA-256 | `0e217895e7b207935444d8887b1dd2666fa55f094ec032f24f0fc9d7fe00dc5f` |
+| `pg_dump` exit | `0` (PostgreSQL **17** client; PG 16 client failed version check) |
+| Outside GitHub / git tree | **Yes** |
+| Committed to git | **No** |
+
+**Storage location (outside GitHub):**
+
+- Directory: `/opt/cursor/artifacts/faircard-prod-backup-20261218T131157Z/`
+- Resolves under verification agent store: `/cursor/stores/bc-f86df0dd-0a60-5d2d-a61f-627e1385e57e/artifacts/faircard-prod-backup-20261218T131157Z/`
+- Dump file: `faircard_prod_20261218T131157Z.dump`
+- Companion files: `VERIFY_RECEIPT.json`, `BACKUP_META.txt`, `toc.list`, dump/restore logs
+
+Reconfirmed present after verification with matching size + SHA-256.
+
+### 1.4 Integrity
+
+| Check | Result |
+|-------|--------|
+| Integrity | **OK** |
+| TOC entries | `1328` |
+| TOC tables | `175` |
+| TOC table-data entries | `137` |
+| TOC schemas | `9` |
+
+### 1.5 Isolated restore recoverability
+
+| Check | Result |
+|-------|--------|
+| Restore target | Fresh local Postgres 17 DB `faircard_backup_verify_*` (dropped after verify) |
+| Restore success | **Yes** (core `public` schema) |
+| `pg_restore` notes | Non-fatal: missing local role `faircard_admin` grants; `supabase_vault` extension unavailable locally |
+| Public base table count | Prod `96` = restore `96` (no table-set delta) |
+| Migration head | Match (`20261217194647`) |
+
+**Matched critical row-count fingerprints:**
+
+| Table | Count |
+|-------|------:|
+| leagues | 4 |
+| golfers | 40 |
+| league_pairings | 9 |
+| league_event_matchups | 3 |
+| managers | 1 |
+| clubhouses | 1 |
+| tournaments | 1 |
+| league_memberships | 73 |
+| league_events | 45 |
+| admin_users | 1 |
+
+### 1.6 What was *not* done (safety stop still in force)
 
 - No production migrations (`20261226`–`20261231`)
 - No merge to `main`
 - No Vercel production deploy
-- No production FCG Test writes
-- No PITR purchase/enablement
+- No production record modifications
+- No PITR / paid add-on purchases
 - No env / DNS / `ADMIN_DATA_MODE` / Owner Portal permission changes
+- No credential exposure; no dump committed to GitHub
 
-### Secret verification (2026-12-18 follow-up) — still blocked
+### 1.7 Remaining backup limitations / follow-ups
 
-You added Runtime secret `PRODUCTION_BACKUP_DATABASE_URL` scoped **exclusively** to `FairCardGolf/FairCard`. Verification from this approved deployment agent:
-
-| Check | Result |
-|-------|--------|
-| Secret value displayed | **No** (never printed) |
-| `PRODUCTION_BACKUP_DATABASE_URL` present in this process | **No** (`present=False`, length `0`) |
-| `DATABASE_URL` replaced or modified | **No** (still staging-only; untouched) |
-| Other secrets modified | **No** |
-| Read-only production pooler connect | **Not attempted** (no credential available) |
-| Fresh logical dump created | **Not attempted** |
-| Isolated restore / recoverability verify | **Not attempted** |
-| Production migrations / merge / deploy | **Not performed** (per stop order) |
-
-**Why the secret is not visible here (two independent blockers):**
-
-1. **Injection timing:** Cloud Agent Runtime secrets are injected when an agent **starts**. This agent process started before the secret was saved, so it cannot see the new name even if scope were correct.
-2. **Repository scope mismatch:** This agent run is bound to Origin repo `origin.cursor.com/git/nick-kellen/faircard`, **not** GitHub `FairCardGolf/FairCard`. A secret scoped *only* to `FairCardGolf/FairCard` will not inject into agents whose run `repoUrl` is the Origin FairCard repo.
-
-**How to unblock (your action — pick one):**
-
-1. **Preferred for this chat:** Edit the Runtime secret’s repository scope to also include the Origin FairCard repo used by this agent (`nick-kellen/faircard` / `origin.cursor.com/git/nick-kellen/faircard`), **or** temporarily set scope to **All repositories**, then **start a new Cloud Agent** (or restart this one) so the secret is injected at boot.  
-2. **Or** start a **new** Cloud Agent from GitHub `FairCardGolf/FairCard` (matching the current exclusive scope), with instructions to continue backup + verify only (still no migrate/merge/deploy until you say).  
-3. **Or** provide a logical dump you create yourself, outside the public repo.
-
-After the secret is injected into a fresh agent with matching scope, that agent will (still without showing the value):
-
-1. Confirm `PRODUCTION_BACKUP_DATABASE_URL` is present (length/metadata only).
-2. Run read-only pooler identity checks against production (`sbvhjfjrthnopnlagrkf`).
-3. Create a fresh `pg_dump` outside git, restore into an isolated DB, verify recoverability.
-4. Report results and wait for your explicit go-ahead before migrations / merge / deploy.
+1. **Dump durability:** The verified dump lives in the **verification subagent artifact store** (`bc-f86df0dd-…`), not on the parent agent VM and not in long-term object storage you control. Before approving migrations, copy/retain that dump (or recreate one) in your own secure storage.
+2. **PITR still off:** Recovery to arbitrary timestamps is unavailable; coverage is this logical dump plus Supabase scheduled physical backups.
+3. **Local restore gaps:** Supabase-only `supabase_vault` and `faircard_admin` role grants were skipped locally; they do not affect the verified `public` business data fingerprints.
+4. **Post-dump writes:** Any production writes after `2026-12-18T13:11:59Z` are not in this dump.
+5. **Parent agent secret:** This long-running parent process still lacks `PRODUCTION_BACKUP_DATABASE_URL`; use a fresh `nick-kellen/faircard` agent if another dump is required.
 
 ---
 
@@ -106,8 +143,8 @@ After the secret is injected into a fresh agent with matching scope, that agent 
 | `npm run build` | **Success** |
 | Staging security smoke | **11 / 11** |
 | Staging Hub predeploy E2E | **46 / 46** |
-| Production DB health (read-only MCP) | **ACTIVE_HEALTHY**; not in recovery |
-| Production migration head (read-only) | Through `fix_apply_week_slot_renumber` / `20261217194647` — **20261226–20261231 not applied** |
+| Production DB health (read-only) | **ACTIVE_HEALTHY**; not in recovery |
+| Production migration head (read-only) | Through `20261217194647` — **20261226–20261231 not applied** |
 
 These results are **staging / build readiness**, not production deployment confirmation.
 
@@ -115,7 +152,7 @@ These results are **staging / build readiness**, not production deployment confi
 
 ## 3. Production migrations — NOT APPLIED
 
-Approved sequence (for when backup gate clears):
+Approved sequence (for when you give separate explicit deploy approval):
 
 1. `20261226_fix_apply_week_participant_replace_order.sql`
 2. `20261227_league_tee_time_locks.sql`
@@ -139,21 +176,22 @@ Then: PostgREST schema reload (`NOTIFY pgrst, 'reload schema'`).
 ### Intended rollback (once a deploy exists)
 
 - **App:** Redeploy previous production deployment for project `fair-card` corresponding to `main` @ `07e93891190c4f166246036081e9e222da43db12` (or the prior READY deployment ID recorded at cutover).
-- **DB:** Do **not** automatically reverse additive migrations or restore production. Any database restore requires **separate explicit approval** (may overwrite newer writes). Prefer forward-fix after assessment.
+- **DB:** Do **not** automatically reverse additive migrations or restore production. Any database restore requires **separate explicit approval** (may overwrite newer writes). Prefer forward-fix after assessment. Verified logical dump SHA-256 above is the preferred restore source for this cutover window.
 
 ---
 
 ## 5. Postdeployment smoke — NOT PERFORMED
 
-No production Hub cutover occurred. Historical identity fingerprints were not captured as a deploy gate substitute for a recoverable backup.
+No production Hub cutover occurred.
 
 ---
 
 ## 6. Recovery limitations (current)
 
-- PITR is **off**; recovery window is discrete daily physical backups only (you confirmed eight days visible).
-- Writes between the latest scheduled backup (**2026-12-18 05:09:05 UTC**) and any future migration apply are **not** covered by that backup.
-- Without a verified logical dump or a tested restore from physical backup into an isolated environment, this agent cannot certify recoverability.
+- PITR is **off**; Supabase recovery window remains discrete daily physical backups plus this verified logical dump.
+- Logical dump covers state as of **2026-12-18T13:11:59Z**; later writes are uncovered by that file.
+- Isolated restore certified `public` schema table set + critical row counts; Supabase platform extensions/roles may need platform-side restore for a full Supabase project clone.
+- Retain a copy of the dump outside ephemeral agent storage before migration approval.
 
 ---
 
@@ -177,7 +215,6 @@ Do **not** use automated FCG Test mutation; leave authenticated functional check
 
 ## 8. Summary
 
-**Production deployment did not proceed.**  
-All mandatory automated checks that do not require a production dump **passed**. The Runtime secret `PRODUCTION_BACKUP_DATABASE_URL` was added but is **not injectable into this running agent** (start-time injection + Origin vs GitHub repo scope mismatch). Backup connect/dump/restore verification was therefore not started. Migrations, merge, and deploy remain stopped.
+**Backup gate: PASSED.** Fresh session-pooler dump of production `sbvhjfjrthnopnlagrkf` created, integrity-checked, and restore-verified in an isolated local Postgres. Credentials were not exposed; dump was not committed to GitHub; `DATABASE_URL` was not replaced; no production rows were modified.
 
-Awaiting a new agent start with a matching secret scope (or an externally provided dump) before continuing.
+**Deploy gate: STILL CLOSED.** Migrations, merge to `main`, and production deploy require your **separate explicit approval**.
