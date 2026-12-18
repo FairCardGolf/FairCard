@@ -59,21 +59,38 @@ Branch includes latest production `main` (merge-base = `07e9389`; 0 commits behi
 - No PITR purchase/enablement
 - No env / DNS / `ADMIN_DATA_MODE` / Owner Portal permission changes
 
-### How to unblock (your action)
+### Secret verification (2026-12-18 follow-up) — still blocked
 
-Provide **one** of the following (preferred order):
+You added Runtime secret `PRODUCTION_BACKUP_DATABASE_URL` scoped **exclusively** to `FairCardGolf/FairCard`. Verification from this approved deployment agent:
 
-1. **Database password** (or a temporary `DATABASE_URL` / pooler URL) as a Cloud Agent / App secret the agent can use for `pg_dump` / `supabase db dump` against production, **or**
-2. A **logical dump file** you create yourself (CLI/`pg_dump`) stored outside the public repo, plus confirmation we may proceed after restore-smoke of that dump into an isolated DB, **or**
-3. Explicit approval to create a **temporary paid Supabase branch seeded from the latest physical backup** solely for recoverability verification (then tear down).
+| Check | Result |
+|-------|--------|
+| Secret value displayed | **No** (never printed) |
+| `PRODUCTION_BACKUP_DATABASE_URL` present in this process | **No** (`present=False`, length `0`) |
+| `DATABASE_URL` replaced or modified | **No** (still staging-only; untouched) |
+| Other secrets modified | **No** |
+| Read-only production pooler connect | **Not attempted** (no credential available) |
+| Fresh logical dump created | **Not attempted** |
+| Isolated restore / recoverability verify | **Not attempted** |
+| Production migrations / merge / deploy | **Not performed** (per stop order) |
 
-After a dump exists, the agent will:
+**Why the secret is not visible here (two independent blockers):**
 
-1. Restore it into an isolated local/staging database and verify schema + critical table row counts / fingerprints.
-2. Re-capture production pre-migration fingerprints (read-only).
-3. Apply `20261226`→`20261231`, reload PostgREST, verify RPCs.
-4. Merge approved HEAD into `main` and deploy Hub via Vercel.
-5. Run non-destructive production smoke tests and complete this report.
+1. **Injection timing:** Cloud Agent Runtime secrets are injected when an agent **starts**. This agent process started before the secret was saved, so it cannot see the new name even if scope were correct.
+2. **Repository scope mismatch:** This agent run is bound to Origin repo `origin.cursor.com/git/nick-kellen/faircard`, **not** GitHub `FairCardGolf/FairCard`. A secret scoped *only* to `FairCardGolf/FairCard` will not inject into agents whose run `repoUrl` is the Origin FairCard repo.
+
+**How to unblock (your action — pick one):**
+
+1. **Preferred for this chat:** Edit the Runtime secret’s repository scope to also include the Origin FairCard repo used by this agent (`nick-kellen/faircard` / `origin.cursor.com/git/nick-kellen/faircard`), **or** temporarily set scope to **All repositories**, then **start a new Cloud Agent** (or restart this one) so the secret is injected at boot.  
+2. **Or** start a **new** Cloud Agent from GitHub `FairCardGolf/FairCard` (matching the current exclusive scope), with instructions to continue backup + verify only (still no migrate/merge/deploy until you say).  
+3. **Or** provide a logical dump you create yourself, outside the public repo.
+
+After the secret is injected into a fresh agent with matching scope, that agent will (still without showing the value):
+
+1. Confirm `PRODUCTION_BACKUP_DATABASE_URL` is present (length/metadata only).
+2. Run read-only pooler identity checks against production (`sbvhjfjrthnopnlagrkf`).
+3. Create a fresh `pg_dump` outside git, restore into an isolated DB, verify recoverability.
+4. Report results and wait for your explicit go-ahead before migrations / merge / deploy.
 
 ---
 
@@ -161,6 +178,6 @@ Do **not** use automated FCG Test mutation; leave authenticated functional check
 ## 8. Summary
 
 **Production deployment did not proceed.**  
-All mandatory automated checks that do not require a production dump **passed**. The **backup creation and recoverability verification** requirement could not be satisfied from this environment; per your instructions, migrations and deploy were stopped.
+All mandatory automated checks that do not require a production dump **passed**. The Runtime secret `PRODUCTION_BACKUP_DATABASE_URL` was added but is **not injectable into this running agent** (start-time injection + Origin vs GitHub repo scope mismatch). Backup connect/dump/restore verification was therefore not started. Migrations, merge, and deploy remain stopped.
 
-Awaiting your backup path (password/secret, provided dump, or approved paid restore-branch) before continuing.
+Awaiting a new agent start with a matching secret scope (or an externally provided dump) before continuing.
