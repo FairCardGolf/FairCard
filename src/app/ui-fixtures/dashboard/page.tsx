@@ -4,6 +4,7 @@ import {
   Trophy,
   Users,
 } from "lucide-react";
+import { StatusBadge } from "@/components/manager-hub/status-badge";
 
 export const instant = false;
 
@@ -57,12 +58,16 @@ export default function DashboardFixturePage() {
               <tr className="border-t border-border">
                 <td className="px-3 py-2 text-foreground">Morgan / Lee</td>
                 <td className="px-3 py-2 text-muted-foreground">4:30</td>
-                <td className="px-3 py-2 text-fairway">Scheduled</td>
+                <td className="px-3 py-2">
+                  <StatusBadge status="Scheduled" />
+                </td>
               </tr>
               <tr className="border-t border-border hover:bg-muted/70">
                 <td className="px-3 py-2 text-foreground">Patel / Nguyen</td>
                 <td className="px-3 py-2 text-muted-foreground">4:40</td>
-                <td className="px-3 py-2 text-fairway">Scheduled</td>
+                <td className="px-3 py-2">
+                  <StatusBadge status="Scheduled" />
+                </td>
               </tr>
             </tbody>
           </table>

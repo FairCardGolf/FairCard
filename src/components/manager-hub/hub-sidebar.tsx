@@ -34,6 +34,31 @@ type NavItem = {
 
 const STORAGE_KEY = "faircard.hub.sidebarPinned";
 
+function fixtureNavPath(pathname: string) {
+  if (!pathname.startsWith("/ui-fixtures")) return pathname;
+  if (
+    pathname.startsWith("/ui-fixtures/schedule") ||
+    pathname.startsWith("/ui-fixtures/league-players")
+  ) {
+    return "/dashboard/leagues";
+  }
+  if (pathname.startsWith("/ui-fixtures/scoring")) return "/dashboard/scoring";
+  if (pathname.startsWith("/ui-fixtures/players")) return "/dashboard/players";
+  if (pathname.startsWith("/ui-fixtures/tournament")) {
+    return "/dashboard/tournaments";
+  }
+  if (pathname.startsWith("/ui-fixtures/handicaps")) {
+    return "/dashboard/handicaps";
+  }
+  if (
+    pathname.startsWith("/ui-fixtures/appearance") ||
+    pathname.startsWith("/ui-fixtures/course")
+  ) {
+    return "/dashboard/settings";
+  }
+  return "/dashboard";
+}
+
 const nav: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", shortLabel: "Home", icon: LayoutDashboard, exact: true },
   { href: "/dashboard/leagues", label: "Leagues", icon: Flag },
@@ -162,9 +187,10 @@ export function HubSidebar({
         >
           {nav.map((item) => {
             const Icon = item.icon;
+            const currentPath = fixtureNavPath(pathname);
             const active = item.exact
-              ? pathname === item.href
-              : pathname === item.href || pathname.startsWith(`${item.href}/`);
+              ? currentPath === item.href
+              : currentPath === item.href || currentPath.startsWith(`${item.href}/`);
             const label = item.shortLabel ?? item.label;
             return (
               <Link
