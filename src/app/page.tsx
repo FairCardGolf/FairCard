@@ -13,7 +13,7 @@ import {
 
 export default function HomePage() {
   return (
-    <div className="home-premium flex min-h-full flex-1 flex-col bg-[#101211]">
+    <div className="home-premium flex min-h-full flex-1 flex-col bg-[#181818]">
       <HomeHeader />
       <main className="flex-1">
         <HomeHero />

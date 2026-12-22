@@ -114,7 +114,7 @@ export async function sendManagerPasswordResetEmail(options: {
   ].join("\n");
 
   const html = `
-    <div style="font-family: Arial, Helvetica, sans-serif; line-height: 1.5; color: #1a3c34;">
+    <div style="font-family: Arial, Helvetica, sans-serif; line-height: 1.5; color: #181818;">
       <p>Hi ${escapeHtml(greeting)},</p>
       <p>We received a request to reset your <strong>FairCard Manager Hub</strong> password.</p>
       <p style="margin: 24px 0;">
@@ -178,7 +178,7 @@ export async function sendManagerPasswordChangedEmail(options: {
   ].join("\n");
 
   const html = `
-    <div style="font-family: Arial, Helvetica, sans-serif; line-height: 1.5; color: #1a3c34;">
+    <div style="font-family: Arial, Helvetica, sans-serif; line-height: 1.5; color: #181818;">
       <p>Hi ${escapeHtml(greeting)},</p>
       <p>Your <strong>FairCard Manager Hub</strong> password was changed successfully.</p>
       <p style="font-size:13px;color:#556;">If you did not make this change, contact FairCard Golf support right away at

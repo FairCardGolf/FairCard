@@ -173,7 +173,7 @@ export function ScoreCorrectionModal({
               max={20}
               value={corrected}
               onChange={(e) => setCorrected(e.target.value)}
-              className="w-full rounded-lg border border-border px-3 py-2 text-foreground outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+              className="w-full rounded-lg border border-border px-3 py-2 text-foreground outline-none focus:border-fairway focus:ring-2 focus:ring-fairway/20"
             />
           </label>
 
@@ -187,7 +187,7 @@ export function ScoreCorrectionModal({
               onChange={(e) => setReason(e.target.value)}
               rows={3}
               placeholder="Golfer reported an incorrect score."
-              className="w-full rounded-lg border border-border px-3 py-2 text-foreground outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+              className="w-full rounded-lg border border-border px-3 py-2 text-foreground outline-none focus:border-fairway focus:ring-2 focus:ring-fairway/20"
             />
           </label>
 
@@ -241,7 +241,7 @@ export function ScoreCorrectionModal({
             type="button"
             disabled={pending}
             onClick={save}
-            className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800 disabled:opacity-60"
+            className="rounded-lg bg-fairway px-4 py-2 text-sm font-medium text-white hover:brightness-105 disabled:opacity-60"
           >
             {pending ? "Saving…" : "Save Correction"}
           </button>

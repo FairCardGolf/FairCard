@@ -41,7 +41,7 @@ function formatAdminHtml(payload: InfoRequestEmailPayload) {
     payload.biggest_headache?.trim() || "(not provided)"
   );
   return `
-    <div style="font-family: Arial, Helvetica, sans-serif; line-height: 1.5; color: #1a3c34;">
+    <div style="font-family: Arial, Helvetica, sans-serif; line-height: 1.5; color: #181818;">
       <h2 style="margin: 0 0 12px; font-size: 18px;">New FairCard info request</h2>
       <p style="margin: 0 0 16px;">A course manager requested more info about FairCard Golf.</p>
       <table style="border-collapse: collapse; width: 100%; max-width: 560px;">
@@ -74,7 +74,7 @@ function formatConfirmationHtml(payload: InfoRequestEmailPayload) {
   const name = escapeHtml(payload.full_name);
   const course = escapeHtml(payload.course_name);
   return `
-    <div style="font-family: Arial, Helvetica, sans-serif; line-height: 1.5; color: #1a3c34;">
+    <div style="font-family: Arial, Helvetica, sans-serif; line-height: 1.5; color: #181818;">
       <p>Hi ${name},</p>
       <p>Thanks for reaching out to <strong>FairCard Golf</strong>.</p>
       <p>We received your request for <strong>${course}</strong> and will follow up soon with details on how FairCard can help your course run smoother league nights.</p>

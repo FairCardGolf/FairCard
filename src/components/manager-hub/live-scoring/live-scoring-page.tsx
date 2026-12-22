@@ -269,7 +269,7 @@ export function LiveScoringPage({
     <div className="space-y-8">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-sm font-medium text-emerald-800">FairCard Manager Hub</p>
+          <p className="text-sm font-medium text-fairway">FairCard Manager Hub</p>
           <h1 className="mt-1 text-3xl font-semibold tracking-tight text-foreground">
             Live Scoring
           </h1>
@@ -312,7 +312,7 @@ export function LiveScoringPage({
                 <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                   {card.label}
                 </p>
-                <Icon className="h-4 w-4 text-emerald-700" />
+                <Icon className="h-4 w-4 text-fairway" />
               </div>
               <p className="mt-3 text-3xl font-semibold tabular-nums text-foreground">
                 {card.value}
@@ -330,7 +330,7 @@ export function LiveScoringPage({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search leagues and tournaments"
-              className="w-full rounded-xl border border-border py-2.5 pl-10 pr-3 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+              className="w-full rounded-xl border border-border py-2.5 pl-10 pr-3 text-sm outline-none focus:border-fairway focus:ring-2 focus:ring-fairway/20"
             />
           </label>
           <select
@@ -371,7 +371,7 @@ export function LiveScoringPage({
               onClick={() => setStatusFilter(s)}
               className={`rounded-full px-3 py-1 text-xs font-medium capitalize ${
                 statusFilter === s
-                  ? "bg-emerald-700 text-white"
+                  ? "bg-fairway text-white"
                   : "bg-muted text-muted-foreground hover:bg-muted"
               }`}
             >
@@ -401,7 +401,7 @@ export function LiveScoringPage({
             <div className="mt-5 flex flex-wrap justify-center gap-3">
               <Link
                 href="/dashboard/leagues"
-                className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800"
+                className="rounded-lg bg-fairway px-4 py-2 text-sm font-medium text-white hover:brightness-105"
               >
                 Manage Leagues
               </Link>
@@ -420,7 +420,7 @@ export function LiveScoringPage({
                 key={`${event.kind}-${event.id}`}
                 className={`rounded-2xl border bg-card p-5 shadow-sm ${
                   selectedEvent?.id === event.id
-                    ? "border-emerald-500 ring-2 ring-emerald-100"
+                    ? "border-fairway ring-2 ring-fairway/20"
                     : "border-border"
                 }`}
               >
@@ -477,7 +477,7 @@ export function LiveScoringPage({
                   </div>
                   <div className="h-2 overflow-hidden rounded-full bg-muted">
                     <div
-                      className="h-full rounded-full bg-emerald-600 transition-all"
+                      className="h-full rounded-full bg-fairway transition-all"
                       style={{ width: `${event.progressPct}%` }}
                     />
                   </div>
@@ -487,7 +487,7 @@ export function LiveScoringPage({
                   <button
                     type="button"
                     onClick={() => openEvent(event)}
-                    className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-800"
+                    className="rounded-lg bg-fairway px-3 py-1.5 text-xs font-medium text-white hover:brightness-105"
                   >
                     View Live Scores
                   </button>
@@ -550,7 +550,7 @@ export function LiveScoringPage({
                   {" · "}
                   <Link
                     href={readiness.manageHref}
-                    className="font-medium text-emerald-800 underline-offset-2 hover:underline"
+                    className="font-medium text-fairway underline-offset-2 hover:underline"
                   >
                     Open finalization
                   </Link>
@@ -569,7 +569,7 @@ export function LiveScoringPage({
                 </p>
                 <Link
                   href={selectedEvent.manageHref}
-                  className="mt-4 inline-flex rounded-lg bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800"
+                  className="mt-4 inline-flex rounded-lg bg-fairway px-4 py-2 text-sm font-medium text-white hover:brightness-105"
                 >
                   Manage Event
                 </Link>
@@ -691,7 +691,7 @@ export function LiveScoringPage({
                       type="button"
                       disabled={pending || scorecard.finalized}
                       onClick={() => saveScorecard(true)}
-                      className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
+                      className="rounded-lg bg-fairway px-3 py-1.5 text-xs font-medium text-white hover:brightness-105 disabled:opacity-50"
                     >
                       Submit Scorecard
                     </button>
@@ -798,7 +798,7 @@ export function LiveScoringPage({
                                     setEditHole(h.hole_number);
                                   }
                                 }}
-                                className="w-12 rounded border border-transparent bg-transparent px-1 py-1 text-center tabular-nums outline-none focus:border-emerald-600 focus:bg-card"
+                                className="w-12 rounded border border-transparent bg-transparent px-1 py-1 text-center tabular-nums outline-none focus:border-fairway focus:bg-card"
                               />
                             </td>
                           ))}

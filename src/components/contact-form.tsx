@@ -107,14 +107,14 @@ export function ContactForm({
         className={cn(
           "animate-fade-in rounded-2xl border p-8 text-center sm:p-10",
           premium
-            ? "border-[#C9AB72]/40 bg-white"
+            ? "border-[#DC143C]/40 bg-white"
             : "border-fairway/30 bg-fairway-soft"
         )}
       >
         <h3
           className={cn(
             "text-2xl font-bold",
-            premium ? "text-[#102C22]" : "text-fairway-dark"
+            premium ? "text-[#181818]" : "text-fairway-dark"
           )}
         >
           Thanks — we got your request.
@@ -122,7 +122,7 @@ export function ContactForm({
         <p
           className={cn(
             "mt-3 text-base leading-relaxed",
-            premium ? "text-[#102C22]/70" : "text-muted-foreground"
+            premium ? "text-[#181818]/70" : "text-muted-foreground"
           )}
         >
           We emailed you a confirmation and will follow up with details on how
@@ -162,7 +162,7 @@ export function ContactForm({
           className={cn(
             "h-11",
             premium &&
-              "border-[#C9AB72]/40 bg-white text-[#102C22] focus-visible:ring-[#C9AB72]/40"
+              "border-[#DC143C]/40 bg-white text-[#181818] focus-visible:ring-[#DC143C]/40"
           )}
         />
       </Field>
@@ -184,7 +184,7 @@ export function ContactForm({
           className={cn(
             "h-11",
             premium &&
-              "border-[#C9AB72]/40 bg-white text-[#102C22] focus-visible:ring-[#C9AB72]/40"
+              "border-[#DC143C]/40 bg-white text-[#181818] focus-visible:ring-[#DC143C]/40"
           )}
         />
       </Field>
@@ -205,7 +205,7 @@ export function ContactForm({
           className={cn(
             "h-11",
             premium &&
-              "border-[#C9AB72]/40 bg-white text-[#102C22] focus-visible:ring-[#C9AB72]/40"
+              "border-[#DC143C]/40 bg-white text-[#181818] focus-visible:ring-[#DC143C]/40"
           )}
         />
       </Field>
@@ -229,7 +229,7 @@ export function ContactForm({
           className={cn(
             "h-11",
             premium &&
-              "border-[#C9AB72]/40 bg-white text-[#102C22] focus-visible:ring-[#C9AB72]/40"
+              "border-[#DC143C]/40 bg-white text-[#181818] focus-visible:ring-[#DC143C]/40"
           )}
         />
       </Field>
@@ -247,7 +247,7 @@ export function ContactForm({
           className={cn(
             "min-h-24 resize-y",
             premium &&
-              "border-[#C9AB72]/40 bg-white text-[#102C22] focus-visible:ring-[#C9AB72]/40"
+              "border-[#DC143C]/40 bg-white text-[#181818] focus-visible:ring-[#DC143C]/40"
           )}
         />
       </Field>
@@ -267,7 +267,7 @@ export function ContactForm({
         className={cn(
           "h-12 w-full rounded-full border-0 text-base font-semibold hover:brightness-105 sm:w-auto sm:px-8",
           premium
-            ? "bg-[#C9AB72] text-[#101211]"
+            ? "bg-[#DC143C] text-white"
             : "cta-pill text-white"
         )}
       >
@@ -277,7 +277,7 @@ export function ContactForm({
       <p
         className={cn(
           "text-sm",
-          premium ? "text-[#102C22]/65" : "text-muted-foreground"
+          premium ? "text-[#181818]/65" : "text-muted-foreground"
         )}
       >
         We&apos;ll only email you about FairCard. No spam.
@@ -307,7 +307,7 @@ function Field({
         htmlFor={id}
         className={cn(
           "text-sm font-medium",
-          premium ? "text-[#102C22]" : "text-foreground"
+          premium ? "text-[#181818]" : "text-foreground"
         )}
       >
         {label}

@@ -175,7 +175,7 @@ export function HubSidebar({
                 className={cn(
                   "group flex items-center gap-2 rounded-xl px-2.5 py-2.5 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fairway",
                   active
-                    ? "bg-fairway-soft text-fairway-dark"
+                    ? "bg-primary/10 text-foreground ring-1 ring-inset ring-primary"
                     : "text-muted-foreground hover:bg-muted hover:text-foreground",
                   expanded ? "justify-start" : "lg:justify-center"
                 )}

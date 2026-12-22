@@ -58,7 +58,7 @@ function ScoreCell({
   fallback: string;
 }) {
   if (toPar == null) {
-    return <span className="tabular-nums text-[#0b3d2e]">{fallback}</span>;
+    return <span className="tabular-nums text-[#181818]">{fallback}</span>;
   }
   const tone = toParTone(toPar);
   const text = formatToPar(toPar);
@@ -67,7 +67,7 @@ function ScoreCell({
       className={
         tone === "under"
           ? "tabular-nums font-bold text-red-600"
-          : "tabular-nums font-bold text-[#0b3d2e]"
+          : "tabular-nums font-bold text-[#181818]"
       }
     >
       {text}
@@ -85,7 +85,7 @@ function BoardTable({
   if (board.kind === "match") {
     if (board.matches.length === 0) {
       return (
-        <div className="flex flex-1 items-center justify-center px-8 text-center text-2xl font-semibold text-[#0b3d2e]/70">
+        <div className="flex flex-1 items-center justify-center px-8 text-center text-2xl font-semibold text-[#181818]/70">
           {board.emptyMessage ?? "No matches posted yet."}
         </div>
       );
@@ -93,7 +93,7 @@ function BoardTable({
     return (
       <table className="w-full table-fixed border-collapse">
         <thead>
-          <tr className="border-b-2 border-[#0b3d2e]/15 text-left text-sm font-bold uppercase tracking-[0.14em] text-[#0b3d2e] sm:text-base">
+          <tr className="border-b-2 border-[#181818]/15 text-left text-sm font-bold uppercase tracking-[0.14em] text-[#181818] sm:text-base">
             <th className="px-4 py-3 sm:px-8 sm:py-4">Player A</th>
             <th className="px-4 py-3 sm:px-8 sm:py-4">Player B</th>
             <th className="px-4 py-3 text-right sm:px-8 sm:py-4">Status</th>
@@ -110,16 +110,16 @@ function BoardTable({
                 index % 2 === 0 ? "bg-card" : "bg-muted"
               }`}
             >
-              <td className="truncate px-4 py-4 font-bold text-[#0b3d2e] sm:px-8 sm:py-5">
+              <td className="truncate px-4 py-4 font-bold text-[#181818] sm:px-8 sm:py-5">
                 {m.playerA}
               </td>
-              <td className="truncate px-4 py-4 font-bold text-[#0b3d2e] sm:px-8 sm:py-5">
+              <td className="truncate px-4 py-4 font-bold text-[#181818] sm:px-8 sm:py-5">
                 {m.playerB}
               </td>
-              <td className="px-4 py-4 text-right font-semibold text-[#0b3d2e] sm:px-8 sm:py-5">
+              <td className="px-4 py-4 text-right font-semibold text-[#181818] sm:px-8 sm:py-5">
                 {m.statusLabel}
               </td>
-              <td className="px-4 py-4 text-right tabular-nums text-[#0b3d2e]/80 sm:px-8 sm:py-5">
+              <td className="px-4 py-4 text-right tabular-nums text-[#181818]/80 sm:px-8 sm:py-5">
                 {m.holesRemaining ?? "—"}
               </td>
             </tr>
@@ -131,7 +131,7 @@ function BoardTable({
 
   if (pageRows.length === 0) {
     return (
-      <div className="flex flex-1 items-center justify-center px-8 text-center text-2xl font-semibold text-[#0b3d2e]/70">
+      <div className="flex flex-1 items-center justify-center px-8 text-center text-2xl font-semibold text-[#181818]/70">
         {board.emptyMessage ?? "Waiting for scores…"}
       </div>
     );
@@ -142,7 +142,7 @@ function BoardTable({
   return (
     <table className="w-full table-fixed border-collapse">
       <thead>
-        <tr className="border-b-2 border-[#0b3d2e]/15 text-left text-sm font-bold uppercase tracking-[0.14em] text-[#0b3d2e] sm:text-base">
+        <tr className="border-b-2 border-[#181818]/15 text-left text-sm font-bold uppercase tracking-[0.14em] text-[#181818] sm:text-base">
           {cols.map((col) => (
             <th
               key={col}
@@ -172,7 +172,7 @@ function BoardTable({
                 return (
                   <td
                     key={col}
-                    className="px-3 py-4 font-bold tabular-nums text-[#0b3d2e] sm:px-6 sm:py-5"
+                    className="px-3 py-4 font-bold tabular-nums text-[#181818] sm:px-6 sm:py-5"
                   >
                     {row.positionLabel}
                   </td>
@@ -182,11 +182,11 @@ function BoardTable({
                 return (
                   <td
                     key={col}
-                    className="truncate px-3 py-4 font-bold uppercase tracking-wide text-[#0b3d2e] sm:px-6 sm:py-5"
+                    className="truncate px-3 py-4 font-bold uppercase tracking-wide text-[#181818] sm:px-6 sm:py-5"
                   >
                     {row.name}
                     {row.members && !cols.includes("members") ? (
-                      <span className="mt-1 block truncate text-sm font-medium normal-case tracking-normal text-[#0b3d2e]/60 sm:text-base">
+                      <span className="mt-1 block truncate text-sm font-medium normal-case tracking-normal text-[#181818]/60 sm:text-base">
                         {row.members}
                       </span>
                     ) : null}
@@ -197,7 +197,7 @@ function BoardTable({
                 return (
                   <td
                     key={col}
-                    className="truncate px-3 py-4 text-base font-medium text-[#0b3d2e]/75 sm:px-6 sm:py-5 sm:text-xl"
+                    className="truncate px-3 py-4 text-base font-medium text-[#181818]/75 sm:px-6 sm:py-5 sm:text-xl"
                   >
                     {row.members ?? "—"}
                   </td>
@@ -207,7 +207,7 @@ function BoardTable({
                 return (
                   <td
                     key={col}
-                    className="px-3 py-4 text-right font-semibold tabular-nums text-[#0b3d2e] sm:px-6 sm:py-5"
+                    className="px-3 py-4 text-right font-semibold tabular-nums text-[#181818] sm:px-6 sm:py-5"
                   >
                     {row.thru}
                   </td>
@@ -232,7 +232,7 @@ function BoardTable({
                 return (
                   <td
                     key={col}
-                    className="px-3 py-4 text-right font-bold tabular-nums text-[#0b3d2e] sm:px-6 sm:py-5"
+                    className="px-3 py-4 text-right font-bold tabular-nums text-[#181818] sm:px-6 sm:py-5"
                   >
                     {formatStrokeTotal(row.gross)}
                   </td>
@@ -242,7 +242,7 @@ function BoardTable({
                 return (
                   <td
                     key={col}
-                    className="px-3 py-4 text-right font-bold tabular-nums text-[#0b3d2e] sm:px-6 sm:py-5"
+                    className="px-3 py-4 text-right font-bold tabular-nums text-[#181818] sm:px-6 sm:py-5"
                   >
                     {formatStrokeTotal(row.net)}
                   </td>
@@ -252,7 +252,7 @@ function BoardTable({
                 return (
                   <td
                     key={col}
-                    className="px-3 py-4 text-right font-bold tabular-nums text-[#0b3d2e] sm:px-6 sm:py-5"
+                    className="px-3 py-4 text-right font-bold tabular-nums text-[#181818] sm:px-6 sm:py-5"
                   >
                     {formatPoints(row.points)}
                   </td>
@@ -432,7 +432,7 @@ export function TvStandingsClient({
 
   if (denied || !payload) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#0b3d2e] px-6 text-center text-white">
+      <div className="flex min-h-screen items-center justify-center bg-[#181818] px-6 text-center text-white">
         <div className="max-w-lg space-y-3">
           <p className="text-2xl font-bold">Display unavailable</p>
           <p className="text-white/75">
@@ -453,8 +453,8 @@ export function TvStandingsClient({
         : "Connection Interrupted — scores may be outdated";
 
   return (
-    <div className="flex h-[100dvh] w-screen flex-col overflow-hidden bg-card text-[#0b3d2e]">
-      <header className="grid shrink-0 grid-cols-[minmax(0,1.1fr)_minmax(0,1.6fr)_minmax(0,1.1fr)] items-center gap-3 bg-[#0b3d2e] px-4 py-3 text-white sm:gap-6 sm:px-8 sm:py-4">
+    <div className="flex h-[100dvh] w-screen flex-col overflow-hidden bg-card text-[#181818]">
+      <header className="grid shrink-0 grid-cols-[minmax(0,1.1fr)_minmax(0,1.6fr)_minmax(0,1.1fr)] items-center gap-3 bg-[#181818] px-4 py-3 text-white sm:gap-6 sm:px-8 sm:py-4">
         <div className="flex min-w-0 items-center gap-3">
           {sanitizePublicImageUrl(payload.clubhouse.logoUrl) ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -478,7 +478,7 @@ export function TvStandingsClient({
           <p className="truncate text-lg font-bold uppercase tracking-wide sm:text-2xl lg:text-3xl">
             {payload.competition.name}
           </p>
-          <p className="mt-1 truncate text-[11px] uppercase tracking-[0.16em] text-emerald-100/85 sm:text-xs">
+          <p className="mt-1 truncate text-[11px] uppercase tracking-[0.16em] text-[#F2EFE7]/80 sm:text-xs">
             {[
               payload.competition.formatLabel,
               payload.competition.scoringBasisLabel,
@@ -535,7 +535,7 @@ export function TvStandingsClient({
             pageRows={pageRows}
           />
         ) : (
-          <div className="flex flex-1 items-center justify-center text-2xl font-semibold text-[#0b3d2e]/70">
+          <div className="flex flex-1 items-center justify-center text-2xl font-semibold text-[#181818]/70">
             No leaderboard available for this competition.
           </div>
         )}

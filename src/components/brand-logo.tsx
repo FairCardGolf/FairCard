@@ -13,7 +13,7 @@ export function BrandLogo({
 }: {
   className?: string;
   priority?: boolean;
-  /** `light` = champagne/ivory mark for dark surfaces */
+  /** `light` = cream mark for dark surfaces */
   variant?: "default" | "light";
 }) {
   const src =

@@ -27,11 +27,9 @@ export function HomeHeader() {
       <div className="mx-auto max-w-6xl px-4 pt-4 sm:px-6 sm:pt-5">
         <div
           className={cn(
-            "pointer-events-auto flex items-center justify-between gap-3 rounded-2xl border px-3 py-2.5 transition-all duration-300 sm:px-4",
-            "bg-[rgba(16,44,34,0.55)] backdrop-blur-xl",
-            "border-[rgba(201,171,114,0.35)] shadow-[0_10px_40px_rgba(0,0,0,0.25)]",
-            scrolled &&
-              "bg-[rgba(16,44,34,0.92)] border-[rgba(201,171,114,0.55)] shadow-[0_12px_40px_rgba(0,0,0,0.35)]"
+            "pointer-events-auto flex items-center justify-between gap-3 rounded-2xl border px-3 py-2.5 transition-colors duration-300 sm:px-4",
+            "border-white/10 bg-[#181818]",
+            scrolled && "border-white/15 bg-[#181818]"
           )}
         >
           <a href="#top" className="shrink-0 py-0.5" aria-label="FairCard Golf home">
@@ -44,7 +42,7 @@ export function HomeHeader() {
                 <a
                   key={link.href}
                   href={link.href}
-                  className="text-sm font-medium text-[#F8F7F3]/80 transition-colors hover:text-[#C9AB72]"
+                  className="text-sm font-medium text-[#F2EFE7]/80 transition-colors hover:text-[#F2EFE7]"
                 >
                   {link.label}
                 </a>
@@ -52,13 +50,13 @@ export function HomeHeader() {
             </nav>
             <a
               href="/login"
-              className="inline-flex h-10 items-center rounded-full border border-[#C9AB72] bg-transparent px-4 text-sm font-semibold text-[#F8F7F3] transition hover:bg-[#C9AB72]/10"
+              className="inline-flex h-10 items-center rounded-full border border-[#F2EFE7]/55 bg-transparent px-4 text-sm font-semibold text-[#F2EFE7] transition hover:bg-white/5"
             >
               Manager Login
             </a>
             <a
               href="#contact"
-              className="inline-flex h-10 items-center rounded-full bg-[#C9AB72] px-4 text-sm font-semibold text-[#101211] transition hover:brightness-105"
+              className="brand-btn-primary inline-flex h-10 items-center px-4 text-sm font-semibold transition"
             >
               Get Started
             </a>
@@ -67,13 +65,13 @@ export function HomeHeader() {
           <div className="flex items-center gap-2 lg:hidden">
             <a
               href="/login"
-              className="inline-flex h-9 items-center rounded-full border border-[#C9AB72] px-3 text-xs font-semibold text-[#F8F7F3]"
+              className="inline-flex h-9 items-center rounded-full border border-[#F2EFE7]/55 px-3 text-xs font-semibold text-[#F2EFE7]"
             >
               Manager Login
             </a>
             <button
               type="button"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-[#F8F7F3]"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-[#F2EFE7]"
               aria-expanded={open}
               aria-controls="home-mobile-nav"
               aria-label={open ? "Close menu" : "Open menu"}
@@ -106,7 +104,7 @@ export function HomeHeader() {
         {open ? (
           <nav
             id="home-mobile-nav"
-            className="pointer-events-auto mt-2 rounded-2xl border border-[rgba(201,171,114,0.35)] bg-[rgba(16,44,34,0.92)] p-3 backdrop-blur-xl lg:hidden"
+            className="pointer-events-auto mt-2 rounded-2xl border border-white/10 bg-[#181818] p-3 lg:hidden"
             aria-label="Mobile"
           >
             <ul className="flex flex-col gap-1">
@@ -114,7 +112,7 @@ export function HomeHeader() {
                 <li key={link.href}>
                   <a
                     href={link.href}
-                    className="block rounded-lg px-3 py-2.5 text-sm font-medium text-[#F8F7F3]/90 hover:bg-white/5"
+                    className="block rounded-lg px-3 py-2.5 text-sm font-medium text-[#F2EFE7]/90 hover:bg-white/5"
                     onClick={() => setOpen(false)}
                   >
                     {link.label}
@@ -124,7 +122,7 @@ export function HomeHeader() {
               <li className="pt-1">
                 <a
                   href="#contact"
-                  className="inline-flex h-11 w-full items-center justify-center rounded-full bg-[#C9AB72] text-sm font-semibold text-[#101211]"
+                  className="brand-btn-primary inline-flex h-11 w-full items-center justify-center text-sm font-semibold"
                   onClick={() => setOpen(false)}
                 >
                   Get Started

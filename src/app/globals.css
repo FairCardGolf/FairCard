@@ -45,6 +45,9 @@
   --color-moss: var(--moss);
   --color-cream: var(--cream);
   --color-mist: var(--mist);
+  --color-brand-charcoal: var(--brand-charcoal);
+  --color-brand-cream: var(--brand-cream);
+  --color-brand-crimson: var(--brand-crimson);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -55,96 +58,118 @@
 }
 
 :root {
-  /* Soft green + white — closer to FairCard brand comps */
-  --background: #ffffff;
-  --foreground: #1a3c34;
+  /* Official FairCard palette */
+  --brand-charcoal: #181818;
+  --brand-charcoal-elevated: #242424;
+  --brand-charcoal-border: #3a3a3a;
+  --brand-cream: #f2efe7;
+  --brand-cream-muted: #e7e2d6;
+  --brand-crimson: #dc143c;
+  --brand-crimson-hover: #c41236;
+  --brand-crimson-ink: #c41236;
+  --brand-crimson-on-dark: #ff6b81;
+
+  /* Light Hub / legal reading surfaces */
+  --background: #f2efe7;
+  --foreground: #181818;
   --card: #ffffff;
-  --card-foreground: #1a3c34;
+  --card-foreground: #181818;
   --popover: #ffffff;
-  --popover-foreground: #1a3c34;
-  --primary: #5f9b5c;
+  --popover-foreground: #181818;
+  --primary: #dc143c;
   --primary-foreground: #ffffff;
-  --secondary: #eef5ee;
-  --secondary-foreground: #1a3c34;
-  --muted: #f4f6f2;
-  --muted-foreground: #5b6b64;
-  --accent: #e7f0e6;
-  --accent-foreground: #1a3c34;
-  --destructive: #b42318;
-  --border: #dde6de;
-  --input: #dde6de;
-  --ring: #6da367;
-  --fairway: #6da367;
-  --fairway-dark: #1a3c34;
-  --fairway-soft: #eaf3e9;
-  --moss: #74a572;
-  --cream: #f7f6f0;
-  --mist: #f4f6f2;
-  --chart-1: #1a3c34;
-  --chart-2: #6da367;
-  --chart-3: #74a572;
-  --chart-4: #a8c9a5;
-  --chart-5: #eaf3e9;
+  --secondary: #e7e2d6;
+  --secondary-foreground: #181818;
+  --muted: #eae6dc;
+  --muted-foreground: #4a4740;
+  --accent: #e7e2d6;
+  --accent-foreground: #181818;
+  --destructive: #9b1c1c;
+  --border: #d4cfc3;
+  --input: #d4cfc3;
+  --ring: #dc143c;
+  --fairway: #dc143c;
+  --fairway-dark: #181818;
+  --fairway-soft: #e7e2d6;
+  --moss: #c41236;
+  --cream: #f2efe7;
+  --mist: #f2efe7;
+  --chart-1: #181818;
+  --chart-2: #dc143c;
+  --chart-3: #4a4740;
+  --chart-4: #c8c3b8;
+  --chart-5: #e7e2d6;
   --radius: 0.75rem;
-  --sidebar: #f7f6f0;
-  --sidebar-foreground: #1a3c34;
-  --sidebar-primary: #5f9b5c;
+  --sidebar: #f2efe7;
+  --sidebar-foreground: #181818;
+  --sidebar-primary: #dc143c;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #eef5ee;
-  --sidebar-accent-foreground: #1a3c34;
-  --sidebar-border: #dde6de;
-  --sidebar-ring: #6da367;
+  --sidebar-accent: #e7e2d6;
+  --sidebar-accent-foreground: #181818;
+  --sidebar-border: #d4cfc3;
+  --sidebar-ring: #dc143c;
 }
 
 /*
- * Manager Hub dark theme (charcoal). Scoped via .hub-dark / .manager-hub.dark
- * so the public marketing site and Owner Portal stay light unless they opt in.
+ * Manager Hub dark theme. Scoped via .hub-dark / .manager-hub.dark
+ * so the public marketing site stays charcoal-dominant unless it opts in.
  */
 html.hub-dark,
 .manager-hub.dark,
 .dark.manager-hub {
-  --background: #111418;
-  --foreground: #f1f3f5;
-  --card: #1c2228;
-  --card-foreground: #f1f3f5;
-  --popover: #242b32;
-  --popover-foreground: #f1f3f5;
-  --primary: #4f9b70;
+  --background: #181818;
+  --foreground: #f2efe7;
+  --card: #242424;
+  --card-foreground: #f2efe7;
+  --popover: #2a2a2a;
+  --popover-foreground: #f2efe7;
+  --primary: #dc143c;
   --primary-foreground: #ffffff;
-  --secondary: #242b32;
-  --secondary-foreground: #f1f3f5;
-  --muted: #1c2228;
-  --muted-foreground: #a7b0ba;
-  --accent: #242b32;
-  --accent-foreground: #f1f3f5;
+  --secondary: #2a2a2a;
+  --secondary-foreground: #f2efe7;
+  --muted: #242424;
+  --muted-foreground: #c8c3b8;
+  --accent: #2a2a2a;
+  --accent-foreground: #f2efe7;
   --destructive: #f07167;
-  --border: #303840;
-  --input: #303840;
-  --ring: #4f9b70;
-  --fairway: #4f9b70;
-  --fairway-dark: #8fbf9f;
-  --fairway-soft: #1a2a22;
-  --moss: #6aaa84;
-  --cream: #171b20;
-  --mist: #171b20;
-  --chart-1: #8fbf9f;
-  --chart-2: #4f9b70;
-  --chart-3: #6aaa84;
-  --chart-4: #a7b0ba;
-  --chart-5: #303840;
-  --sidebar: #171b20;
-  --sidebar-foreground: #f1f3f5;
-  --sidebar-primary: #4f9b70;
+  --border: #3a3a3a;
+  --input: #3a3a3a;
+  --ring: #dc143c;
+  --fairway: #dc143c;
+  --fairway-dark: #f2efe7;
+  --fairway-soft: #2a2a2a;
+  --moss: #ff6b81;
+  --cream: #181818;
+  --mist: #181818;
+  --chart-1: #f2efe7;
+  --chart-2: #dc143c;
+  --chart-3: #c8c3b8;
+  --chart-4: #8a857c;
+  --chart-5: #3a3a3a;
+  --sidebar: #181818;
+  --sidebar-foreground: #f2efe7;
+  --sidebar-primary: #dc143c;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #1c2228;
-  --sidebar-accent-foreground: #f1f3f5;
-  --sidebar-border: #303840;
-  --sidebar-ring: #4f9b70;
+  --sidebar-accent: #242424;
+  --sidebar-accent-foreground: #f2efe7;
+  --sidebar-border: #3a3a3a;
+  --sidebar-ring: #dc143c;
   color-scheme: dark;
 }
 
 html.hub-dark {
-  background-color: #111418;
+  background-color: #181818;
+}
+
+/* Accessible crimson text; fills stay official #DC143C. */
+html:not(.hub-dark) .text-fairway,
+html:not(.hub-dark) .text-primary {
+  color: var(--brand-crimson-ink);
+}
+
+html.hub-dark .text-fairway,
+html.hub-dark .text-primary {
+  color: var(--brand-crimson-on-dark);
 }
 
 /* Print / PDF-friendly: always light tokens regardless of hub dark mode */
@@ -154,20 +179,20 @@ html.hub-dark {
   .dark.manager-hub,
   .manager-hub {
     --background: #ffffff !important;
-    --foreground: #1a3c34 !important;
+    --foreground: #181818 !important;
     --card: #ffffff !important;
-    --card-foreground: #1a3c34 !important;
+    --card-foreground: #181818 !important;
     --popover: #ffffff !important;
-    --popover-foreground: #1a3c34 !important;
-    --muted: #f4f6f2 !important;
-    --muted-foreground: #5b6b64 !important;
-    --border: #dde6de !important;
-    --input: #dde6de !important;
-    --fairway: #6da367 !important;
-    --fairway-dark: #1a3c34 !important;
-    --fairway-soft: #eaf3e9 !important;
+    --popover-foreground: #181818 !important;
+    --muted: #f2efe7 !important;
+    --muted-foreground: #4a4740 !important;
+    --border: #d4cfc3 !important;
+    --input: #d4cfc3 !important;
+    --fairway: #181818 !important;
+    --fairway-dark: #181818 !important;
+    --fairway-soft: #f2efe7 !important;
     --sidebar: #ffffff !important;
-    --sidebar-foreground: #1a3c34 !important;
+    --sidebar-foreground: #181818 !important;
     color-scheme: light !important;
     background: #ffffff !important;
   }
@@ -240,25 +265,29 @@ html.hub-dark {
 .hero-fade-mask {
   background: linear-gradient(
     90deg,
-    #ffffff 0%,
-    #ffffff 28%,
-    rgba(255, 255, 255, 0.92) 42%,
-    rgba(255, 255, 255, 0.45) 62%,
-    rgba(255, 255, 255, 0.08) 78%,
+    #f2efe7 0%,
+    #f2efe7 28%,
+    rgba(242, 239, 231, 0.92) 42%,
+    rgba(242, 239, 231, 0.45) 62%,
+    rgba(242, 239, 231, 0.08) 78%,
     transparent 100%
   );
 }
 
 .hero-waves {
-  background-image: url("data:image/svg+xml,%3Csvg width='1200' height='600' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 180 Q 200 140 400 180 T 800 180 T 1200 180' fill='none' stroke='%23d5e0d6' stroke-width='1.2' opacity='0.55'/%3E%3Cpath d='M0 260 Q 220 220 440 260 T 880 260 T 1200 260' fill='none' stroke='%23d5e0d6' stroke-width='1.2' opacity='0.4'/%3E%3Cpath d='M0 340 Q 180 300 360 340 T 720 340 T 1200 340' fill='none' stroke='%23d5e0d6' stroke-width='1.2' opacity='0.3'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg width='1200' height='600' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 180 Q 200 140 400 180 T 800 180 T 1200 180' fill='none' stroke='%23d4cfc3' stroke-width='1.2' opacity='0.55'/%3E%3Cpath d='M0 260 Q 220 220 440 260 T 880 260 T 1200 260' fill='none' stroke='%23d4cfc3' stroke-width='1.2' opacity='0.4'/%3E%3Cpath d='M0 340 Q 180 300 360 340 T 720 340 T 1200 340' fill='none' stroke='%23d4cfc3' stroke-width='1.2' opacity='0.3'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-size: cover;
   background-position: center left;
 }
 
 .cta-pill {
-  background: linear-gradient(180deg, #7db57a 0%, #5f9b5c 100%);
-  box-shadow: 0 10px 24px rgba(95, 155, 92, 0.28);
+  background: var(--brand-crimson);
+  box-shadow: none;
+}
+
+.cta-pill:hover {
+  background: var(--brand-crimson-hover);
 }
 
 @keyframes live-tv-pulse {
@@ -288,13 +317,35 @@ html.hub-dark {
 /* Homepage-only premium brand styling (does not restyle Manager Hub). */
 .home-premium {
   font-family: var(--font-home-sans), var(--font-sans), system-ui, sans-serif;
-  color: #f8f7f3;
+  color: var(--brand-cream);
+  background: var(--brand-charcoal);
 }
 
 .home-premium .home-eyebrow {
   font-family: var(--font-home-sans), var(--font-sans), system-ui, sans-serif;
   font-weight: 600;
   text-transform: uppercase;
+}
+
+.brand-btn-primary {
+  border-radius: 9999px;
+  background: var(--brand-crimson);
+  color: #ffffff;
+}
+
+.brand-btn-primary:hover {
+  background: var(--brand-crimson-hover);
+}
+
+.brand-btn-secondary {
+  border-radius: 9999px;
+  border: 1px solid color-mix(in srgb, var(--brand-cream) 70%, transparent);
+  background: transparent;
+  color: var(--brand-cream);
+}
+
+.brand-btn-secondary:hover {
+  background: color-mix(in srgb, var(--brand-cream) 10%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {

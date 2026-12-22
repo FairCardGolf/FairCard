@@ -43,15 +43,15 @@ export default async function AcceptLegalPage({
     typeof params.error === "string" ? params.error : null;
 
   return (
-    <div className="flex min-h-full flex-1 flex-col bg-slate-100">
-      <header className="border-b border-slate-200 bg-white">
+    <div className="flex min-h-full flex-1 flex-col bg-background">
+      <header className="border-b border-border bg-card">
         <div className="mx-auto flex h-14 max-w-3xl items-center justify-between px-4">
-          <p className="text-sm font-semibold text-slate-800">
+          <p className="text-sm font-semibold text-foreground">
             FairCard Manager Hub
           </p>
           <Link
             href="/terms"
-            className="text-xs font-medium text-slate-500 hover:text-fairway-dark"
+            className="text-xs font-medium text-muted-foreground hover:text-foreground"
           >
             View Terms
           </Link>

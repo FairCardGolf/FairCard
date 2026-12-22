@@ -543,7 +543,7 @@ export function LeagueDetail({
                 href={`/dashboard/scoring?kind=league&id=${league.id}${
                   scoringEvent ? `&event=${scoringEvent.id}` : ""
                 }`}
-                className="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800"
+                className="rounded-xl bg-fairway px-4 py-2 text-sm font-semibold text-white hover:brightness-105"
               >
                 Open Live Scoring
               </Link>

@@ -29,14 +29,14 @@ export default async function RegisterClubhousePage() {
   if (existing) redirect("/dashboard");
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center px-4 py-16">
-      <p className="text-xs font-semibold tracking-[0.2em] text-[#C9AB72]">
+    <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center bg-background px-4 py-16">
+      <p className="text-xs font-semibold tracking-[0.2em] text-[#C41236]">
         MANAGER HUB
       </p>
-      <h1 className="mt-3 font-[family-name:var(--font-serif)] text-3xl text-[#102C22]">
+      <h1 className="mt-3 font-[family-name:var(--font-serif)] text-3xl text-[#181818]">
         Register your clubhouse
       </h1>
-      <p className="mt-3 text-sm leading-relaxed text-[#102C22]/75">
+      <p className="mt-3 text-sm leading-relaxed text-[#181818]/75">
         Your account is not linked to a clubhouse. Create a new dedicated
         clubhouse to continue. This never joins an existing course by name.
       </p>

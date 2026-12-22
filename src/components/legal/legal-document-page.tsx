@@ -20,28 +20,28 @@ export function LegalDocumentPage({
   sections: Array<{ number: string; title: string; body: string }>;
 }) {
   return (
-    <div className="flex min-h-full flex-1 flex-col bg-mist">
-      <header className="border-b border-border bg-white">
+    <div className="flex min-h-full flex-1 flex-col bg-[#F2EFE7]">
+      <header className="border-b border-white/10 bg-[#181818]">
         <div className="mx-auto flex h-[4.25rem] max-w-3xl items-center justify-between px-4 sm:px-6">
           <Link href="/" aria-label="FairCard home">
-            <BrandLogo priority />
+            <BrandLogo priority variant="light" />
           </Link>
           <div className="flex items-center gap-4 text-sm">
             <Link
               href="/terms"
-              className="font-medium text-fairway-dark/70 hover:text-fairway-dark"
+              className="font-medium text-[#F2EFE7]/75 hover:text-[#F2EFE7]"
             >
               Terms
             </Link>
             <Link
               href="/privacy"
-              className="font-medium text-fairway-dark/70 hover:text-fairway-dark"
+              className="font-medium text-[#F2EFE7]/75 hover:text-[#F2EFE7]"
             >
               Privacy
             </Link>
             <Link
               href="/login"
-              className="font-medium text-fairway-dark/70 hover:text-fairway-dark"
+              className="font-medium text-[#F2EFE7]/75 hover:text-[#F2EFE7]"
             >
               Manager Login
             </Link>
@@ -53,28 +53,28 @@ export function LegalDocumentPage({
         <p className="inline-flex rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-amber-900">
           {statusLabel}
         </p>
-        <h1 className="mt-4 text-3xl font-bold tracking-tight text-fairway-dark sm:text-4xl">
+        <h1 className="mt-4 text-3xl font-bold tracking-tight text-[#181818] sm:text-4xl">
           {title}
         </h1>
-        <dl className="mt-4 grid gap-2 text-sm text-slate-600 sm:grid-cols-2">
+        <dl className="mt-4 grid gap-2 text-sm text-[#4A4740] sm:grid-cols-2">
           <div>
-            <dt className="font-semibold text-slate-800">Version</dt>
+            <dt className="font-semibold text-[#181818]">Version</dt>
             <dd>{version}</dd>
           </div>
           <div>
-            <dt className="font-semibold text-slate-800">Effective date</dt>
+            <dt className="font-semibold text-[#181818]">Effective date</dt>
             <dd>{effectiveDateLabel}</dd>
           </div>
           <div>
-            <dt className="font-semibold text-slate-800">Last updated</dt>
+            <dt className="font-semibold text-[#181818]">Last updated</dt>
             <dd>{lastUpdatedLabel}</dd>
           </div>
           <div>
-            <dt className="font-semibold text-slate-800">Contact</dt>
+            <dt className="font-semibold text-[#181818]">Contact</dt>
             <dd>
               <a
                 href={`mailto:${contactEmail}`}
-                className="font-medium text-fairway-dark underline-offset-2 hover:underline"
+                className="font-medium text-[#181818] underline-offset-2 hover:underline"
               >
                 {contactEmail}
               </a>
@@ -82,7 +82,7 @@ export function LegalDocumentPage({
           </div>
         </dl>
 
-        <p className="mt-6 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm leading-relaxed text-slate-600">
+        <p className="mt-6 rounded-2xl border border-[#D4CFC3] bg-white px-4 py-3 text-sm leading-relaxed text-[#4A4740]">
           This page is publicly available without an account. Draft documents
           are for review and are not binding until FairCard activates them and
           records acceptance against the active version.
@@ -95,10 +95,10 @@ export function LegalDocumentPage({
               id={`section-${section.number}`}
               className="scroll-mt-24"
             >
-              <h2 className="text-xl font-bold text-slate-900">
+              <h2 className="text-xl font-bold text-[#181818]">
                 {section.number}. {section.title}
               </h2>
-              <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-slate-700 sm:text-base">
+              <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-[#4A4740] sm:text-base">
                 {section.body}
               </p>
             </section>

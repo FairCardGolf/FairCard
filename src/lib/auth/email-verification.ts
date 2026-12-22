@@ -82,7 +82,7 @@ export async function sendManagerVerificationEmail(options: {
   ].join("\n");
 
   const html = `
-    <div style="font-family: Arial, Helvetica, sans-serif; line-height: 1.5; color: #1a3c34;">
+    <div style="font-family: Arial, Helvetica, sans-serif; line-height: 1.5; color: #181818;">
       <p>Hi ${escapeHtml(greeting)},</p>
       <p>Welcome to <strong>FairCard Manager Hub</strong>.</p>
       <p>Confirm your email to activate your free manager account for <strong>${escapeHtml(options.courseName)}</strong>.</p>
@@ -148,7 +148,7 @@ export async function sendManagerEmailChangeEmail(options: {
   ].join("\n");
 
   const html = `
-    <div style="font-family: Arial, Helvetica, sans-serif; line-height: 1.5; color: #1a3c34;">
+    <div style="font-family: Arial, Helvetica, sans-serif; line-height: 1.5; color: #181818;">
       <p>Hi ${escapeHtml(greeting)},</p>
       <p>Confirm this address as your new <strong>FairCard Manager Hub</strong> email.</p>
       <p style="margin: 24px 0;">
