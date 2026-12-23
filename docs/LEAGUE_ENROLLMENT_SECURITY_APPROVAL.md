@@ -69,4 +69,4 @@ Staging results:
 - Unit tests: 273/273
 - TypeScript: clean
 - Production build: success
-- Manager Hub browser workflow: warning, Player IDs, Cancel, Enroll Golfers, and continued partnership assignment verified
+- Manager Hub browser workflow: warning, Player IDs, Cancel, Enroll Golfers, lasting confirmation, and continued partnership assignment verified

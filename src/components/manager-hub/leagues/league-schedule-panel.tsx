@@ -266,7 +266,7 @@ export function LeagueSchedulePanel({
   }, [week]);
 
   const refreshWeek = useCallback(
-    (eventId: string) => {
+    (eventId: string, keepMessage?: string) => {
       startTransition(async () => {
         const result = await loadWeekScheduleAction(league.id, eventId);
         if (!result.ok) {
@@ -278,7 +278,7 @@ export function LeagueSchedulePanel({
         setBaselineWeek(result.week);
         setDirty(false);
         setRemovedStack([]);
-        setMessage(null);
+        setMessage(keepMessage ?? null);
       });
     },
     [league.id]
@@ -2716,9 +2716,13 @@ export function LeagueSchedulePanel({
             if (retry) {
               setMessage("Golfers enrolled. Continuing the original action.");
               retry();
+            } else if (selectedEventId) {
+              refreshWeek(
+                selectedEventId,
+                "Golfers enrolled. Existing matchups were kept."
+              );
             } else {
               setMessage("Golfers enrolled. Existing matchups were kept.");
-              if (selectedEventId) refreshWeek(selectedEventId);
             }
           }}
         />

@@ -3,6 +3,7 @@
 **Date:** 2026-12-23  
 **Branch:** `cursor/rls-enrollment-guard-02a8`  
 **Base commit before this slice:** `d29b0f3`  
+**Staging-verified branch:** `cursor/rls-enrollment-guard-02a8`
 **Environment:** local staging database `faircard_staging_preprod`  
 **Production:** not modified. Production deployment is not authorized.
 
@@ -122,16 +123,16 @@ Staging Manager Hub session on the local staging database, league `[STAGING] Enr
 - Warning: “This schedule includes golfers who are not enrolled in this league.”
 - Dialog listed Jonathan Blake (TEST) `FCJ8GU33GT` and David Coleman (TEST) `FCXFV5BBP4`
 - **Cancel** left the 4:00 PM matchup in place
-- **Enroll Golfers** enrolled the listed golfers and kept the same matchup
+- **Enroll Golfers** enrolled the listed golfers, kept the same matchup, and left the confirmation “Golfers enrolled. Existing matchups were kept.” visible after the week refresh
 - Assigning Bishop / Blake after Blake was marked left showed “This partnership contains golfers who are not enrolled in this league.” with Player ID `FCJ8GU33GT`
 - **Enroll Golfers** continued the assignment; the matchup remained
 
 Artifacts:
 
-- `/opt/cursor/artifacts/enrollment-workflow/enrollment-resolution-workflow.webm`
-- `/opt/cursor/artifacts/enrollment-workflow/01-warning-banner.png`
-- `/opt/cursor/artifacts/enrollment-workflow/02-enrollment-dialog-player-ids.png`
-- `/opt/cursor/artifacts/enrollment-workflow/04-schedule-after-enrollment.png`
+- `/opt/cursor/artifacts/enrollment-workflow-final/enrollment-final-flow.webm`
+- `/opt/cursor/artifacts/enrollment-workflow-final/01-warning-and-matchup.png`
+- `/opt/cursor/artifacts/enrollment-workflow-final/02-review-golfers-dialog.png`
+- `/opt/cursor/artifacts/enrollment-workflow-final/05-success-message-live-after-refresh.png`
 - `/opt/cursor/artifacts/enrollment-workflow/10-partnership-enrollment-dialog.png`
 - `/opt/cursor/artifacts/enrollment-workflow/14-schedule-after-continued-assignment.png`
 
