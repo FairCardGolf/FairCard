@@ -129,7 +129,16 @@ async function main() {
     throw new Error(`Expected a nine-hole validation message, got: ${rejected}`);
   }
   const afterReject = await snapshot();
-  if (afterReject.ratings.front_course_rating != null) {
+  if (
+    String(afterReject.ratings.front_course_rating ?? "") !==
+      String(before.ratings.front_course_rating ?? "") ||
+    String(afterReject.ratings.front_slope_rating ?? "") !==
+      String(before.ratings.front_slope_rating ?? "") ||
+    String(afterReject.ratings.back_course_rating ?? "") !==
+      String(before.ratings.back_course_rating ?? "") ||
+    String(afterReject.ratings.back_slope_rating ?? "") !==
+      String(before.ratings.back_slope_rating ?? "")
+  ) {
     throw new Error("Rejected save changed stored ratings.");
   }
 
@@ -193,17 +202,27 @@ async function main() {
   await withClient(async (client) => {
     await client.query(
       `update course_tee_ratings
-       set front_course_rating = null,
-           front_slope_rating = null,
-           back_course_rating = null,
-           back_slope_rating = null,
+       set course_rating = $2,
+           slope_rating = $3,
+           front_course_rating = $4,
+           front_slope_rating = $5,
+           back_course_rating = $6,
+           back_slope_rating = $7,
            updated_at = now()
        where tee_id = $1 and rating_category = 'all'`,
-      [TEE]
+      [
+        TEE,
+        before.ratings.course_rating,
+        before.ratings.slope_rating,
+        before.ratings.front_course_rating,
+        before.ratings.front_slope_rating,
+        before.ratings.back_course_rating,
+        before.ratings.back_slope_rating,
+      ]
     );
     await client.query(
-      `update course_layouts set is_primary = false where id = $1`,
-      [LAYOUT]
+      `update course_layouts set is_primary = $2 where id = $1`,
+      [LAYOUT, before.layout.is_primary]
     );
   });
 
