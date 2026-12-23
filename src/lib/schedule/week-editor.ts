@@ -19,6 +19,11 @@ import type {
 } from "@/lib/schedule/types";
 export { computeUnassignedGolferIds } from "@/lib/schedule/unassigned";
 import { applyWeekScheduleRevision } from "@/lib/schedule/atomic-week";
+import {
+  golferIsActivelyEnrolled,
+  leagueScheduleEnrollmentError,
+  loadActiveLeagueGolferIds,
+} from "@/lib/schedule/enrollment";
 
 function requireSupabase() {
   if (!isSupabaseConfigured()) {
@@ -331,6 +336,16 @@ export async function assignPartnershipToMatchupSide(options: {
         message: "A partnership cannot compete against itself.",
       };
     }
+    const assignedTeam = teams.find(
+      (candidate) => candidate.partnership_id === options.partnershipId
+    );
+    if (assignedTeam) {
+      const enrollmentError = await leagueScheduleEnrollmentError(
+        options.leagueId,
+        [assignedTeam]
+      );
+      if (enrollmentError) return { ok: false, message: enrollmentError };
+    }
   }
 
   const team = options.partnershipId
@@ -511,6 +526,12 @@ export async function generateAndSaveWeekSchedule(options: {
         : "Select at least two clubhouse partnerships for this league before generating a schedule.",
     };
   }
+
+  const enrollmentError = await leagueScheduleEnrollmentError(
+    options.leagueId,
+    teams
+  );
+  if (enrollmentError) return { ok: false, message: enrollmentError };
 
   const { matchups } = generateSeasonMatchups({
     partnershipIds: teams.map((t) => t.partnership_id),
@@ -699,6 +720,14 @@ export async function assignIndividualGolferToMatchupSide(options: {
       ok: false,
       message:
         "This side already has a partnership. Clear the partnership first — individual selection will not silently split it.",
+    };
+  }
+
+  const enrolled = await loadActiveLeagueGolferIds(options.leagueId);
+  if (!golferIsActivelyEnrolled(options.golferId, enrolled)) {
+    return {
+      ok: false,
+      message: "That golfer is not enrolled in this league.",
     };
   }
 

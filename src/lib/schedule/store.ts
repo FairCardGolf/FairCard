@@ -11,6 +11,7 @@ import {
   type ScheduleMatchupInput,
 } from "@/lib/schedule/duplicate-prevention";
 import { generateSeasonMatchups } from "@/lib/schedule/round-robin";
+import { leagueScheduleEnrollmentError } from "@/lib/schedule/enrollment";
 import { formatGolferInitialLastName } from "@/lib/schedule/display-names";
 import { shiftWeekDatesPreservingSpacing } from "@/lib/schedule/tee-time-adjust";
 import type {
@@ -499,6 +500,11 @@ export async function previewSeasonGeneration(
   const conflicts = overlapConflictMessages(teams);
   if (conflicts.length > 0) {
     return { ok: false, message: conflicts[0], conflicts };
+  }
+
+  const enrollmentError = await leagueScheduleEnrollmentError(leagueId, teams);
+  if (enrollmentError) {
+    return { ok: false, message: enrollmentError };
   }
 
   const events = [...league.events].sort(
