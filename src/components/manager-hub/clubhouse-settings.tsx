@@ -150,14 +150,18 @@ export function ClubhouseSettings({
   function run(action: () => Promise<{ ok: boolean; message?: string }>) {
     setMessage(null);
     setError(null);
-    startTransition(async () => {
-      const result = await action();
-      if (!result.ok) {
-        setError(result.message ?? "Something went wrong.");
-        return;
-      }
-      setMessage(result.message ?? "Saved.");
-      router.refresh();
+    return new Promise<{ ok: boolean; message?: string }>((resolve) => {
+      startTransition(async () => {
+        const result = await action();
+        if (!result.ok) {
+          setError(result.message ?? "Something went wrong.");
+          resolve(result);
+          return;
+        }
+        setMessage(result.message ?? "Saved.");
+        router.refresh();
+        resolve(result);
+      });
     });
   }
 
@@ -552,12 +556,13 @@ function CourseConfigSection({
   initial: CourseLayoutBundle | null;
   pending: boolean;
   onSave: (payload: {
+    layoutId: string | null;
     layoutName: string;
     holesCount: 9 | 18;
     notes?: string;
     tees: CourseTeeInput[];
     holes: CourseHoleRow[];
-  }) => void;
+  }) => Promise<{ ok: boolean; message?: string }>;
 }) {
   const [holesCount, setHolesCount] = useState<9 | 18>(
     initial?.layout.holes ?? 18
@@ -678,7 +683,7 @@ function CourseConfigSection({
     );
   }
 
-  function handleSave() {
+  async function handleSave() {
     // Hole SI duplicates are validated on save only so managers can rearrange
     // indexes within one editing session.
     if (draftHoles.length !== draftHolesCount) {
@@ -727,52 +732,48 @@ function CourseConfigSection({
         );
         return;
       }
-      const hasAnyRating =
-        tee.course_rating != null ||
-        tee.slope_rating != null ||
-        tee.front_course_rating != null ||
-        tee.front_slope_rating != null ||
-        tee.back_course_rating != null ||
-        tee.back_slope_rating != null;
-      const hasFull18 =
-        tee.course_rating != null && tee.slope_rating != null;
-      if (hasAnyRating && !hasFull18) {
-        const hasFrontPair =
-          tee.front_course_rating != null && tee.front_slope_rating != null;
-        const hasBackPair =
-          tee.back_course_rating != null && tee.back_slope_rating != null;
-        if (!hasFrontPair && !hasBackPair && !hasFull18) {
-          setValidationError(
-            `Provide Course Rating and Slope together for ${tee.name}, or leave ratings blank. FairCard never invents zeros.`
-          );
-          return;
-        }
+      if ((tee.course_rating == null) !== (tee.slope_rating == null)) {
+        setValidationError(
+          `Provide Course Rating and Slope together for ${tee.name}, or leave ratings blank. FairCard never invents zeros.`
+        );
+        return;
+      }
+      if (
+        (tee.front_course_rating == null) !==
+        (tee.front_slope_rating == null)
+      ) {
+        setValidationError(
+          `Front Course Rating and Front Slope for ${tee.name} must be entered together.`
+        );
+        return;
+      }
+      if ((tee.back_course_rating == null) !== (tee.back_slope_rating == null)) {
+        setValidationError(
+          `Back Course Rating and Back Slope for ${tee.name} must be entered together.`
+        );
+        return;
       }
     }
 
-    // Ensure every tee still has yardage slots so saveCourseConfiguration
-    // validation succeeds without showing yardage columns in the UI.
-    const holesWithYardages = draftHoles.map((h) => {
-      const yardages = { ...h.yardages };
-      for (const tee of draftTees) {
-        const key = tee.id ?? tee.name;
-        if (yardages[key] == null) yardages[key] = 350;
-      }
-      return { ...h, yardages };
-    });
-
     setValidationError(null);
-    setHoles(holesWithYardages);
+    const result = await onSave({
+      layoutId: initial?.layout.id ?? null,
+      layoutName: draftLayoutName,
+      holesCount: draftHolesCount,
+      tees: draftTees,
+      holes: draftHoles,
+    });
+    if (!result.ok) {
+      setValidationError(
+        result.message ?? "Could not update the existing course layout."
+      );
+      return;
+    }
+    setHoles(cloneHoles(draftHoles));
     setTees(cloneTees(draftTees));
     setLayoutName(draftLayoutName);
     setHolesCount(draftHolesCount);
     setEditing(false);
-    onSave({
-      layoutName: draftLayoutName,
-      holesCount: draftHolesCount,
-      tees: draftTees,
-      holes: holesWithYardages,
-    });
   }
 
   function EditControls({ placement }: { placement: "top" | "bottom" }) {
@@ -788,7 +789,9 @@ function CourseConfigSection({
           <button
             type="button"
             disabled={pending}
-            onClick={handleSave}
+            onClick={() => {
+              void handleSave();
+            }}
             className="inline-flex h-11 items-center rounded-xl bg-fairway px-4 text-sm font-semibold text-white disabled:opacity-50"
           >
             Save Changes

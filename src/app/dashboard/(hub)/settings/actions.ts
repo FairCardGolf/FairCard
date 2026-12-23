@@ -117,6 +117,7 @@ export async function issueClubhouseJoinCodeAction(
 }
 
 export async function saveCourseConfigurationAction(input: {
+  layoutId?: string | null;
   layoutName: string;
   holesCount: 9 | 18;
   notes?: string;

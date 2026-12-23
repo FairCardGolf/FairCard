@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomUUID, timingSafeEqual } from "crypto";
+import { createHash, randomBytes, timingSafeEqual } from "crypto";
 import type { ManagerSession } from "@/lib/session";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase";
 import {
@@ -360,9 +360,41 @@ export async function getPrimaryCourseLayout(
   };
 }
 
+function courseConfigurationSaveMessage(
+  error: { message?: string; code?: string } | null,
+  updatingExisting: boolean
+): string {
+  const message = error?.message?.trim() ?? "";
+  const known = [
+    "Clubhouse not found.",
+    "Course layouts must have 9 or 18 holes.",
+    "Add at least one tee box.",
+    "That course layout could not be found for this clubhouse.",
+    "already exists for this clubhouse",
+    "does not belong to this course layout",
+    "holes are required",
+  ];
+  if (known.some((part) => message.includes(part))) {
+    return message.replace(/^.*ERROR:\s*/i, "").split("\n")[0];
+  }
+  if (error?.code === "23505" || /duplicate key/i.test(message)) {
+    return "A course layout or tee box with that name already exists for this clubhouse.";
+  }
+  if (error?.code === "23514" || /slope_rating/i.test(message)) {
+    return "Slope ratings must be between 55 and 155.";
+  }
+  if (/yardage/i.test(message)) {
+    return "One or more tee yardages are outside the allowed range.";
+  }
+  return updatingExisting
+    ? "Could not update the existing course layout."
+    : "Could not create the course layout.";
+}
+
 export async function saveCourseConfiguration(
   session: ManagerSession,
   input: {
+    layoutId?: string | null;
     layoutName: string;
     holesCount: 9 | 18;
     notes?: string;
@@ -382,156 +414,64 @@ export async function saveCourseConfiguration(
   if (validationError) throw new Error(validationError);
 
   const supabase = requireSupabase();
-  const now = new Date().toISOString();
-
-  let layoutId: string | null = null;
-  const { data: existing } = await supabase
-    .from("course_layouts")
-    .select("id")
-    .eq("clubhouse_id", clubhouse.id)
-    .eq("is_primary", true)
-    .maybeSingle();
-
-  if (existing?.id) {
-    layoutId = String(existing.id);
-    const { error } = await supabase
-      .from("course_layouts")
-      .update({
-        name: input.layoutName.trim() || "Main Course",
-        holes: input.holesCount,
-        notes: input.notes?.trim() ?? "",
-        updated_at: now,
-      })
-      .eq("id", layoutId);
-    if (error) throw new Error("Could not update course layout.");
-  } else {
-    layoutId = randomUUID();
-    const { error } = await supabase.from("course_layouts").insert({
-      id: layoutId,
-      clubhouse_id: clubhouse.id,
-      name: input.layoutName.trim() || "Main Course",
-      holes: input.holesCount,
-      is_primary: true,
-      notes: input.notes?.trim() ?? "",
-    });
-    if (error) {
-      console.error("saveCourseConfiguration layout:", error);
-      throw new Error("Could not create course layout.");
-    }
-  }
-
-  // Replace holes / tees for this layout (snapshot taken first)
   const current = await getPrimaryCourseLayout(session);
+  const layoutId = input.layoutId?.trim() || current?.layout.id || null;
+  const updatingExisting = Boolean(layoutId);
+
   if (current) {
     await supabase.from("course_config_snapshots").insert({
       clubhouse_id: clubhouse.id,
-      layout_id: layoutId,
+      layout_id: current.layout.id,
       source: "pre_save",
       snapshot_json: current,
       created_by_manager_id: session.id,
     });
   }
 
-  await supabase.from("course_holes").delete().eq("layout_id", layoutId);
-  await supabase.from("course_tees").delete().eq("layout_id", layoutId);
-
-  const holeIdByNumber = new Map<number, string>();
-  const holeInserts = input.holes.map((h) => {
-    const id = randomUUID();
-    holeIdByNumber.set(h.hole_number, id);
-    return {
-      id,
-      layout_id: layoutId,
-      hole_number: h.hole_number,
-      name: h.name.trim(),
-      par: h.par,
-      stroke_index: h.stroke_index,
-    };
-  });
-  const { error: holesError } = await supabase
-    .from("course_holes")
-    .insert(holeInserts);
-  if (holesError) {
-    console.error("saveCourseConfiguration holes:", holesError);
-    throw new Error("Could not save hole setup.");
-  }
-
-  const teeIdByKey = new Map<string, string>();
-  const teeInserts = input.tees.map((t, idx) => {
-    const id = randomUUID();
-    const key = t.id ?? t.name;
-    teeIdByKey.set(key, id);
-    return {
-      id,
-      layout_id: layoutId,
-      name: t.name.trim(),
-      color: t.color || "#64748b",
-      sort_order: t.sort_order ?? idx,
-      gender_category: t.gender_category || "all",
-    };
-  });
-  const { error: teesError } = await supabase
-    .from("course_tees")
-    .insert(teeInserts);
-  if (teesError) {
-    console.error("saveCourseConfiguration tees:", teesError);
-    throw new Error("Could not save tee boxes.");
-  }
-
-  const yardageRows: Array<{
-    id: string;
-    tee_id: string;
-    hole_id: string;
-    yardage: number;
-  }> = [];
-  const ratingRows: Array<Record<string, unknown>> = [];
-
-  for (const tee of input.tees) {
-    const key = tee.id ?? tee.name;
-    const teeId = teeIdByKey.get(key)!;
-    for (const hole of input.holes) {
-      const holeId = holeIdByNumber.get(hole.hole_number)!;
-      const yardage = hole.yardages[key];
-      if (yardage == null) continue;
-      yardageRows.push({
-        id: randomUUID(),
-        tee_id: teeId,
-        hole_id: holeId,
-        yardage,
-      });
+  const { data: savedLayoutId, error } = await supabase.rpc(
+    "faircard_save_course_configuration",
+    {
+      p_clubhouse_id: clubhouse.id,
+      p_layout_id: layoutId,
+      p_name: input.layoutName.trim() || "Main Course",
+      p_holes: input.holesCount,
+      p_notes: input.notes?.trim() ?? "",
+      p_tees: input.tees.map((tee, index) => ({
+        id: tee.id ?? null,
+        name: tee.name.trim(),
+        color: tee.color || "#64748b",
+        sort_order: tee.sort_order ?? index,
+        gender_category: tee.gender_category || "all",
+        course_rating: tee.course_rating,
+        slope_rating: tee.slope_rating,
+        front_course_rating: tee.front_course_rating,
+        front_slope_rating: tee.front_slope_rating,
+        back_course_rating: tee.back_course_rating,
+        back_slope_rating: tee.back_slope_rating,
+      })),
+      p_hole_rows: input.holes.map((hole) => ({
+        hole_number: hole.hole_number,
+        name: hole.name.trim(),
+        par: hole.par,
+        stroke_index: hole.stroke_index,
+        yardages: hole.yardages,
+      })),
     }
-    ratingRows.push({
-      id: randomUUID(),
-      tee_id: teeId,
-      rating_category: "all",
-      course_rating: tee.course_rating,
-      slope_rating: tee.slope_rating,
-      front_course_rating: tee.front_course_rating,
-      front_slope_rating: tee.front_slope_rating,
-      back_course_rating: tee.back_course_rating,
-      back_slope_rating: tee.back_slope_rating,
-    });
-  }
-
-  if (yardageRows.length) {
-    const { error } = await supabase
-      .from("course_tee_yardages")
-      .insert(yardageRows);
-    if (error) throw new Error("Could not save tee yardages.");
-  }
-  if (ratingRows.length) {
-    const { error } = await supabase
-      .from("course_tee_ratings")
-      .insert(ratingRows);
-    if (error) throw new Error("Could not save course ratings.");
+  );
+  if (error || !savedLayoutId) {
+    console.error("saveCourseConfiguration:", error);
+    throw new Error(courseConfigurationSaveMessage(error, updatingExisting));
   }
 
   const saved = await getPrimaryCourseLayout(session);
   if (!saved) throw new Error("Course saved but could not be reloaded.");
+  if (saved.layout.id !== String(savedLayoutId)) {
+    throw new Error("The saved course layout did not match the existing layout.");
+  }
 
   await supabase.from("course_config_snapshots").insert({
     clubhouse_id: clubhouse.id,
-    layout_id: layoutId,
+    layout_id: saved.layout.id,
     source: "manual_save",
     snapshot_json: saved,
     created_by_manager_id: session.id,

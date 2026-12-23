@@ -45,6 +45,7 @@ export function validateCourseCard(options: {
   holesCount: 9 | 18;
   holes: CourseHoleRow[];
   tees: CourseTeeInput[];
+  requireYardages?: boolean;
 }): string | null {
   const { holesCount, holes, tees } = options;
   if (holes.length !== holesCount) {
@@ -82,33 +83,44 @@ export function validateCourseCard(options: {
     ) {
       return `Slope rating for ${tee.name} must be between 55 and 155.`;
     }
-    const hasAnyRating =
-      tee.course_rating != null ||
-      tee.slope_rating != null ||
-      tee.front_course_rating != null ||
-      tee.front_slope_rating != null ||
-      tee.back_course_rating != null ||
-      tee.back_slope_rating != null;
-    const hasFull18 =
-      tee.course_rating != null && tee.slope_rating != null;
-    if (hasAnyRating && !hasFull18) {
-      // Allow partial 9-hole front/back pairs, but never invent zeros.
-      const hasFrontPair =
-        tee.front_course_rating != null && tee.front_slope_rating != null;
-      const hasBackPair =
-        tee.back_course_rating != null && tee.back_slope_rating != null;
-      if (!hasFrontPair && !hasBackPair && !hasFull18) {
-        return `Provide Course Rating and Slope together for ${tee.name}, or leave ratings blank. FairCard never invents zeros.`;
-      }
+    if (
+      tee.front_slope_rating != null &&
+      (tee.front_slope_rating < 55 || tee.front_slope_rating > 155)
+    ) {
+      return `Front slope for ${tee.name} must be between 55 and 155.`;
+    }
+    if (
+      tee.back_slope_rating != null &&
+      (tee.back_slope_rating < 55 || tee.back_slope_rating > 155)
+    ) {
+      return `Back slope for ${tee.name} must be between 55 and 155.`;
+    }
+    if ((tee.course_rating == null) !== (tee.slope_rating == null)) {
+      return `Provide Course Rating and Slope together for ${tee.name}, or leave ratings blank. FairCard never invents zeros.`;
+    }
+    if ((tee.front_course_rating == null) !== (tee.front_slope_rating == null)) {
+      return `Front Course Rating and Front Slope for ${tee.name} must be entered together.`;
+    }
+    if ((tee.back_course_rating == null) !== (tee.back_slope_rating == null)) {
+      return `Back Course Rating and Back Slope for ${tee.name} must be entered together.`;
     }
   }
+
+  const requireYardages =
+    options.requireYardages ??
+    holes.some((hole) =>
+      tees.some((tee) => hole.yardages[tee.id ?? tee.name] != null)
+    );
 
   for (const tee of tees) {
     const key = tee.id ?? tee.name;
     for (const hole of holes) {
       const y = hole.yardages[key];
       if (y == null) {
-        return `Yardage missing for hole ${hole.hole_number} on ${tee.name}.`;
+        if (requireYardages) {
+          return `Yardage missing for hole ${hole.hole_number} on ${tee.name}.`;
+        }
+        continue;
       }
       if (y < 1 || y > 999) {
         return `Yardage on hole ${hole.hole_number} (${tee.name}) looks invalid.`;
