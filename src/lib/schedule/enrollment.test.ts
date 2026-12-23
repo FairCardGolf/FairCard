@@ -39,7 +39,10 @@ describe("league schedule enrollment", () => {
     assert.equal(messages.length, 1);
     assert.match(messages[0], /Richard Foster/);
     assert.match(messages[0], /Thomas Griffin/);
-    assert.match(messages[0], /not enrolled/);
+    assert.match(
+      messages[0],
+      /This partnership contains golfers who are not enrolled in this league/
+    );
     assert.match(messages[0], /#3/);
   });
 

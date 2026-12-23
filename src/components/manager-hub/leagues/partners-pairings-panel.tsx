@@ -9,6 +9,8 @@ import {
   setLeaguePartnershipsAction,
 } from "@/app/dashboard/leagues/actions";
 import type { Partnership, PartnerPairingPreview } from "@/lib/partners/types";
+import { EnrollmentResolutionDialog } from "@/components/manager-hub/leagues/enrollment-resolution-dialog";
+import type { LeagueEnrollmentIssue } from "@/lib/schedule/enrollment-types";
 
 export function PartnersPairingsPanel({
   leagueId,
@@ -33,6 +35,8 @@ export function PartnersPairingsPanel({
   const [selected, setSelected] = useState<string[]>(initialSelectedIds);
   const [message, setMessage] = useState<string | null>(null);
   const [preview, setPreview] = useState<PartnerPairingPreview | null>(null);
+  const [enrollmentIssue, setEnrollmentIssue] =
+    useState<LeagueEnrollmentIssue | null>(null);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -60,6 +64,10 @@ export function PartnersPairingsPanel({
     startTransition(async () => {
       const save = await setLeaguePartnershipsAction(leagueId, selected);
       if (!save.ok) {
+        if (save.enrollment) {
+          setEnrollmentIssue(save.enrollment);
+          return;
+        }
         setMessage(save.message || "Could not save selections.");
         return;
       }
@@ -224,6 +232,17 @@ export function PartnersPairingsPanel({
           Generate tee times with partners
         </button>
       </div>
+      {enrollmentIssue ? (
+        <EnrollmentResolutionDialog
+          leagueId={leagueId}
+          issue={enrollmentIssue}
+          onCancel={() => setEnrollmentIssue(null)}
+          onEnrolled={() => {
+            setEnrollmentIssue(null);
+            runSaveAndPreview();
+          }}
+        />
+      ) : null}
     </section>
   );
 }

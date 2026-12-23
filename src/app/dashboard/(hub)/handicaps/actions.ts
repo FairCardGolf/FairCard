@@ -70,9 +70,16 @@ export async function startLeagueWeekAction(leagueId: string, eventId: string) {
     revalidatePath("/dashboard/handicaps");
     return result;
   } catch (err) {
+    const { enrollmentIssueFromUnknown } = await import(
+      "@/lib/schedule/enrollment"
+    );
+    const enrollment = enrollmentIssueFromUnknown(err);
     return {
       ok: false as const,
-      message: err instanceof Error ? err.message : "Could not start week.",
+      message:
+        enrollment?.message ||
+        (err instanceof Error ? err.message : "Could not start week."),
+      enrollment: enrollment ?? undefined,
     };
   }
 }

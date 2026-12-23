@@ -19,6 +19,8 @@ import {
   UsersRound,
 } from "lucide-react";
 import { TeeTimeLocksDialog } from "@/components/manager-hub/leagues/tee-time-locks-dialog";
+import { EnrollmentResolutionDialog } from "@/components/manager-hub/leagues/enrollment-resolution-dialog";
+import type { LeagueEnrollmentIssue } from "@/lib/schedule/enrollment-types";
 import { publishPairingsAction } from "@/app/dashboard/(hub)/leagues/actions";
 import {
   addTeeTimeSlotAction,
@@ -30,6 +32,7 @@ import {
   generateSeasonScheduleAction,
   generateWeekScheduleAction,
   listAssignableTeamsAction,
+  listLeagueEnrollmentIssuesAction,
   listTeeTimeLocksAction,
   loadFullSeasonAction,
   loadWeekScheduleAction,
@@ -120,6 +123,13 @@ export function LeagueSchedulePanel({
   const [season, setSeason] = useState<FullSeasonScheduleView | null>(null);
   const [teams, setTeams] = useState<LeagueTeamNumber[]>([]);
   const [message, setMessage] = useState<string | null>(null);
+  const [enrollmentIssue, setEnrollmentIssue] =
+    useState<LeagueEnrollmentIssue | null>(null);
+  const [existingEnrollmentIssue, setExistingEnrollmentIssue] =
+    useState<LeagueEnrollmentIssue | null>(null);
+  const [enrollmentContinue, setEnrollmentContinue] = useState<
+    (() => void) | null
+  >(null);
   const [revisionConflict, setRevisionConflict] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
   const [notes, setNotes] = useState(league.schedule_notes ?? "");
@@ -324,6 +334,13 @@ export function LeagueSchedulePanel({
     startTransition(async () => {
       const result = await listAssignableTeamsAction(league.id);
       if (result.ok) setTeams(result.teams);
+    });
+  }, [league.id]);
+
+  useEffect(() => {
+    startTransition(async () => {
+      const result = await listLeagueEnrollmentIssuesAction(league.id);
+      if (result.ok) setExistingEnrollmentIssue(result.issue);
     });
   }, [league.id]);
 
@@ -702,6 +719,11 @@ export function LeagueSchedulePanel({
             setMessage(lockConflicts[0].message);
             return;
           }
+          if ("enrollment" in result && result.enrollment) {
+            setEnrollmentIssue(result.enrollment);
+            setEnrollmentContinue(() => () => onGenerate("week"));
+            return;
+          }
           setMessage(result.message);
           return;
         }
@@ -716,6 +738,11 @@ export function LeagueSchedulePanel({
         regenerateFutureOnly: true,
       });
       if (!pre.ok) {
+        if ("enrollment" in pre && pre.enrollment) {
+          setEnrollmentIssue(pre.enrollment);
+          setEnrollmentContinue(() => () => onGenerate("season"));
+          return;
+        }
         setMessage(pre.message);
         if (pre.conflicts?.length) setPreview(pre.conflicts.join("\n"));
         return;
@@ -752,6 +779,11 @@ export function LeagueSchedulePanel({
             conflict: lockConflicts[0],
           });
           setMessage(lockConflicts[0].message);
+          return;
+        }
+        if ("enrollment" in result && result.enrollment) {
+          setEnrollmentIssue(result.enrollment);
+          setEnrollmentContinue(() => () => onGenerate("season"));
           return;
         }
         setMessage(result.message);
@@ -867,9 +899,13 @@ export function LeagueSchedulePanel({
     });
   }
 
-  async function withPublishedConfirm<T extends { ok: boolean; message?: string }>(
-    run: (confirmPublishedResync: boolean) => Promise<T>
-  ): Promise<T> {
+  async function withPublishedConfirm<
+    T extends {
+      ok: boolean;
+      message?: string;
+      enrollment?: LeagueEnrollmentIssue;
+    },
+  >(run: (confirmPublishedResync: boolean) => Promise<T>): Promise<T> {
     let result = await run(false);
     if (
       !result.ok &&
@@ -1024,6 +1060,15 @@ export function LeagueSchedulePanel({
             })
       );
       if (!result.ok) {
+        const enrollment =
+          "enrollment" in result
+            ? (result.enrollment as LeagueEnrollmentIssue | undefined)
+            : undefined;
+        if (enrollment) {
+          setEnrollmentIssue(enrollment);
+          setEnrollmentContinue(() => () => assignPartnership(partnershipId));
+          return;
+        }
         setMessage(result.message);
         return;
       }
@@ -1050,6 +1095,15 @@ export function LeagueSchedulePanel({
         })
       );
       if (!result.ok) {
+        const enrollment =
+          "enrollment" in result
+            ? (result.enrollment as LeagueEnrollmentIssue | undefined)
+            : undefined;
+        if (enrollment) {
+          setEnrollmentIssue(enrollment);
+          setEnrollmentContinue(() => () => assignGolfer(player));
+          return;
+        }
         setMessage(result.message);
         return;
       }
@@ -1376,6 +1430,26 @@ export function LeagueSchedulePanel({
         </div>
       </div>
 
+      {existingEnrollmentIssue ? (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-800/50 dark:bg-amber-950/40 dark:text-amber-200">
+          <p>{existingEnrollmentIssue.message}</p>
+          <p className="mt-1">
+            Existing matchups stay in place. Enroll the listed golfers to
+            publish, start the week, or regenerate the schedule.
+          </p>
+          <button
+            type="button"
+            className="mt-2 rounded-md border border-amber-300 bg-white px-3 py-1.5 text-xs font-medium text-amber-950"
+            onClick={() => {
+              setEnrollmentIssue(existingEnrollmentIssue);
+              setEnrollmentContinue(null);
+            }}
+          >
+            Review golfers
+          </button>
+        </div>
+      ) : null}
+
       {message ? (
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-800/50 dark:bg-amber-950/40 dark:text-amber-200">
           <p>{message}</p>
@@ -1510,6 +1584,10 @@ export function LeagueSchedulePanel({
                             true
                           );
                           if (!result.ok) {
+                            if (result.enrollment) {
+                              setEnrollmentIssue(result.enrollment);
+                              return;
+                            }
                             setMessage(result.message);
                             return;
                           }
@@ -2619,6 +2697,31 @@ export function LeagueSchedulePanel({
             </div>
           </div>
         </div>
+      ) : null}
+
+      {enrollmentIssue ? (
+        <EnrollmentResolutionDialog
+          leagueId={league.id}
+          issue={enrollmentIssue}
+          onCancel={() => {
+            setEnrollmentIssue(null);
+            setEnrollmentContinue(null);
+          }}
+          onEnrolled={async () => {
+            const retry = enrollmentContinue;
+            setEnrollmentIssue(null);
+            setEnrollmentContinue(null);
+            const issues = await listLeagueEnrollmentIssuesAction(league.id);
+            if (issues.ok) setExistingEnrollmentIssue(issues.issue);
+            if (retry) {
+              setMessage("Golfers enrolled. Continuing the original action.");
+              retry();
+            } else {
+              setMessage("Golfers enrolled. Existing matchups were kept.");
+              if (selectedEventId) refreshWeek(selectedEventId);
+            }
+          }}
+        />
       ) : null}
     </section>
   );

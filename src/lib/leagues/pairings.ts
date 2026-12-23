@@ -487,6 +487,14 @@ export async function assignPlayerToPairing(
   const supabase = requireSupabase();
 
   if (assignment.player_id) {
+    const { golferEnrollmentIssue, LeagueEnrollmentError } = await import(
+      "@/lib/schedule/enrollment"
+    );
+    const enrollment = await golferEnrollmentIssue(
+      leagueId,
+      assignment.player_id
+    );
+    if (enrollment) throw new LeagueEnrollmentError(enrollment);
     const { data: existing } = await supabase
       .from("league_pairing_players")
       .select("id, pairing_id")
@@ -546,6 +554,12 @@ export async function setPairingsPublishState(
   publish: boolean
 ): Promise<void> {
   await listPairingsForEvent(session, leagueId, eventId);
+  if (publish) {
+    const { assertEventGolfersEnrolled } = await import(
+      "@/lib/schedule/enrollment"
+    );
+    await assertEventGolfersEnrolled(leagueId, eventId);
+  }
   const { loadEventScheduleRevision, publishLeaguePairingsAtomic } =
     await import("@/lib/schedule/atomic-week");
   const expectedRevision = await loadEventScheduleRevision(eventId);

@@ -16,6 +16,8 @@ import { PartnersPairingsPanel } from "@/components/manager-hub/leagues/partners
 import { formatDisplayDate, formatDisplayTime } from "@/lib/leagues/schedule";
 import type { League, LeagueEvent, LeaguePairing } from "@/lib/leagues/types";
 import type { Partnership } from "@/lib/partners/types";
+import { EnrollmentResolutionDialog } from "@/components/manager-hub/leagues/enrollment-resolution-dialog";
+import type { LeagueEnrollmentIssue } from "@/lib/schedule/enrollment-types";
 
 export function PairingsEditor({
   league,
@@ -36,6 +38,11 @@ export function PairingsEditor({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<string | null>(null);
+  const [enrollmentIssue, setEnrollmentIssue] =
+    useState<LeagueEnrollmentIssue | null>(null);
+  const [enrollmentContinue, setEnrollmentContinue] = useState<
+    (() => void) | null
+  >(null);
   const [firstTeeTime, setFirstTeeTime] = useState(
     event.first_tee_time || event.start_time || league.default_start_time
   );
@@ -48,11 +55,22 @@ export function PairingsEditor({
   );
   const published = initialPairings.some((p) => p.status === "published");
 
-  function run(action: () => Promise<{ ok: boolean; message?: string }>) {
+  function run(
+    action: () => Promise<{
+      ok: boolean;
+      message?: string;
+      enrollment?: LeagueEnrollmentIssue;
+    }>
+  ) {
     setMessage(null);
     startTransition(async () => {
       const result = await action();
       if (!result.ok) {
+        if (result.enrollment) {
+          setEnrollmentIssue(result.enrollment);
+          setEnrollmentContinue(() => () => run(action));
+          return;
+        }
         setMessage(result.message || "Something went wrong.");
         return;
       }
@@ -427,6 +445,22 @@ export function PairingsEditor({
         Permanent golfer accounts are not connected yet — join codes prepare
         mobile enrollment without granting manager access.
       </p>
+      {enrollmentIssue ? (
+        <EnrollmentResolutionDialog
+          leagueId={league.id}
+          issue={enrollmentIssue}
+          onCancel={() => {
+            setEnrollmentIssue(null);
+            setEnrollmentContinue(null);
+          }}
+          onEnrolled={() => {
+            const retry = enrollmentContinue;
+            setEnrollmentIssue(null);
+            setEnrollmentContinue(null);
+            retry?.();
+          }}
+        />
+      ) : null}
     </div>
   );
 }

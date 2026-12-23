@@ -11,7 +11,10 @@ import {
   type ScheduleMatchupInput,
 } from "@/lib/schedule/duplicate-prevention";
 import { generateSeasonMatchups } from "@/lib/schedule/round-robin";
-import { leagueScheduleEnrollmentError } from "@/lib/schedule/enrollment";
+import {
+  leagueScheduleEnrollmentIssue,
+  type LeagueEnrollmentIssue,
+} from "@/lib/schedule/enrollment";
 import { formatGolferInitialLastName } from "@/lib/schedule/display-names";
 import { shiftWeekDatesPreservingSpacing } from "@/lib/schedule/tee-time-adjust";
 import type {
@@ -477,7 +480,12 @@ export async function previewSeasonGeneration(
       conflicts: string[];
       teams: LeagueTeamNumber[];
     }
-  | { ok: false; message: string; conflicts?: string[] }
+  | {
+      ok: false;
+      message: string;
+      conflicts?: string[];
+      enrollment?: LeagueEnrollmentIssue;
+    }
 > {
   const league = await getLeagueForManager(session, leagueId);
   if (!league) return { ok: false, message: "League not found." };
@@ -502,9 +510,13 @@ export async function previewSeasonGeneration(
     return { ok: false, message: conflicts[0], conflicts };
   }
 
-  const enrollmentError = await leagueScheduleEnrollmentError(leagueId, teams);
-  if (enrollmentError) {
-    return { ok: false, message: enrollmentError };
+  const enrollmentIssue = await leagueScheduleEnrollmentIssue(leagueId, teams);
+  if (enrollmentIssue) {
+    return {
+      ok: false,
+      message: enrollmentIssue.message,
+      enrollment: enrollmentIssue,
+    };
   }
 
   const events = [...league.events].sort(
@@ -560,6 +572,7 @@ export async function generateAndSaveSeasonSchedule(
       ok: false;
       message: string;
       teeLockConflicts?: import("@/lib/schedule/tee-time-locks").TeeLockConflict[];
+      enrollment?: LeagueEnrollmentIssue;
     }
 > {
   const clubhouse = await requireClubhouse(session);
@@ -573,7 +586,13 @@ export async function generateAndSaveSeasonSchedule(
     divisionId: options?.divisionId,
     regenerateFutureOnly: options?.regenerateFutureOnly,
   });
-  if (!preview.ok) return { ok: false, message: preview.message };
+  if (!preview.ok) {
+    return {
+      ok: false,
+      message: preview.message,
+      enrollment: preview.enrollment,
+    };
+  }
 
   const supabase = requireSupabase();
   const events = [...league.events].sort(

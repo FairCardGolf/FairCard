@@ -408,6 +408,12 @@ export async function assignPartnershipToDivision(
     .map((r) => (r.golfer_id ? String(r.golfer_id) : ""))
     .filter(Boolean);
   if (memberIds.length > 0) {
+    const { assertPartnershipsEnrolled, loadPartnershipMembers, partnershipEnrollmentIssue, LeagueEnrollmentError } =
+      await import("@/lib/schedule/enrollment");
+    const members = await loadPartnershipMembers(partnershipId);
+    const enrollmentIssue = await partnershipEnrollmentIssue(leagueId, members);
+    if (enrollmentIssue) throw new LeagueEnrollmentError(enrollmentIssue);
+    await assertPartnershipsEnrolled(leagueId, [partnershipId]);
     const { data: memberships } = await supabase
       .from("league_memberships")
       .select("golfer_id, division_id")

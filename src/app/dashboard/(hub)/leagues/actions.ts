@@ -41,7 +41,12 @@ export type LeaguePointsConfigInput = {
 
 export type ActionResult =
   | { ok: true; id?: string; joinCode?: string }
-  | { ok: false; message: string; fieldErrors?: Record<string, string> };
+  | {
+      ok: false;
+      message: string;
+      fieldErrors?: Record<string, string>;
+      enrollment?: import("@/lib/schedule/enrollment-types").LeagueEnrollmentIssue;
+    };
 
 async function requireLeagueManager() {
   await assertSameOriginMutation();
@@ -392,12 +397,18 @@ export async function assignPairingPlayerAction(
     );
     return { ok: true };
   } catch (error) {
+    const { enrollmentIssueFromUnknown } = await import(
+      "@/lib/schedule/enrollment"
+    );
+    const enrollment = enrollmentIssueFromUnknown(error);
     return {
       ok: false,
       message:
-        error instanceof Error
+        enrollment?.message ||
+        (error instanceof Error
           ? error.message
-          : "Could not assign the golfer.",
+          : "Could not assign the golfer."),
+      enrollment: enrollment ?? undefined,
     };
   }
 }
@@ -439,12 +450,18 @@ export async function publishPairingsAction(
     revalidatePath(`/dashboard/leagues/${leagueId}`);
     return { ok: true };
   } catch (error) {
+    const { enrollmentIssueFromUnknown } = await import(
+      "@/lib/schedule/enrollment"
+    );
+    const enrollment = enrollmentIssueFromUnknown(error);
     return {
       ok: false,
       message:
-        error instanceof Error
+        enrollment?.message ||
+        (error instanceof Error
           ? error.message
-          : "Could not update pairing publish state.",
+          : "Could not update pairing publish state."),
+      enrollment: enrollment ?? undefined,
     };
   }
 }
@@ -462,12 +479,18 @@ export async function setLeaguePartnershipsAction(
     revalidatePath(`/dashboard/leagues/${leagueId}`);
     return { ok: true };
   } catch (error) {
+    const { enrollmentIssueFromUnknown } = await import(
+      "@/lib/schedule/enrollment"
+    );
+    const enrollment = enrollmentIssueFromUnknown(error);
     return {
       ok: false,
       message:
-        error instanceof Error
+        enrollment?.message ||
+        (error instanceof Error
           ? error.message
-          : "Could not save partnership selections.",
+          : "Could not save partnership selections."),
+      enrollment: enrollment ?? undefined,
     };
   }
 }

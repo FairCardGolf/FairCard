@@ -484,24 +484,28 @@ export async function setLeaguePartnershipSelections(
     if ((partnerships ?? []).some((p) => p.status !== "active")) {
       throw new Error("Only active partnerships can be selected for a league.");
     }
+    const { assertPartnershipsEnrolled } = await import(
+      "@/lib/schedule/enrollment"
+    );
+    await assertPartnershipsEnrolled(leagueId, unique);
   }
 
-  await supabase
-    .from("league_partnership_selections")
-    .delete()
-    .eq("league_id", leagueId);
-  if (!unique.length) return;
-  const { error: insError } = await supabase
-    .from("league_partnership_selections")
-    .insert(
-      unique.map((id) => ({
-        league_id: leagueId,
-        partnership_id: id,
-        created_by_manager_id: session.id,
-      }))
-    );
-  if (insError) {
-    console.error("setLeaguePartnershipSelections:", insError);
+  const { error: replaceError } = await supabase.rpc(
+    "faircard_replace_league_partnership_selections",
+    {
+      p_manager_id: session.id,
+      p_league_id: leagueId,
+      p_partnership_ids: unique,
+    }
+  );
+  if (replaceError) {
+    console.error("setLeaguePartnershipSelections:", replaceError);
+    if (String(replaceError.message ?? "").includes("faircard_enrollment")) {
+      const { LeagueEnrollmentError, partnershipIdsEnrollmentIssue } =
+        await import("@/lib/schedule/enrollment");
+      const issue = await partnershipIdsEnrollmentIssue(leagueId, unique);
+      if (issue) throw new LeagueEnrollmentError(issue);
+    }
     throw new Error("Could not save league partnership selections.");
   }
 }

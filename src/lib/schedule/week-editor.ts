@@ -20,10 +20,15 @@ import type {
 export { computeUnassignedGolferIds } from "@/lib/schedule/unassigned";
 import { applyWeekScheduleRevision } from "@/lib/schedule/atomic-week";
 import {
-  golferIsActivelyEnrolled,
-  leagueScheduleEnrollmentError,
-  loadActiveLeagueGolferIds,
+  golferEnrollmentIssue,
+  leagueScheduleEnrollmentIssue,
+  partnershipEnrollmentIssue,
+  type LeagueEnrollmentIssue,
 } from "@/lib/schedule/enrollment";
+
+type ScheduleMutationResult =
+  | { ok: true }
+  | { ok: false; message: string; enrollment?: LeagueEnrollmentIssue };
 
 function requireSupabase() {
   if (!isSupabaseConfigured()) {
@@ -37,8 +42,13 @@ function requireSupabase() {
 function mapAtomicFailure(result: {
   ok: false;
   message: string;
-}): { ok: false; message: string } {
-  return { ok: false, message: result.message };
+  enrollment?: LeagueEnrollmentIssue;
+}): { ok: false; message: string; enrollment?: LeagueEnrollmentIssue } {
+  return {
+    ok: false,
+    message: result.message,
+    enrollment: result.enrollment,
+  };
 }
 
 async function eventHasScores(
@@ -297,7 +307,7 @@ export async function assignPartnershipToMatchupSide(options: {
   side: "a" | "b";
   partnershipId: string | null;
   confirmPublishedResync?: boolean;
-}): Promise<{ ok: true } | { ok: false; message: string }> {
+}): Promise<ScheduleMutationResult> {
   const league = await getLeagueForManager(options.session, options.leagueId);
   if (!league) return { ok: false, message: "League not found." };
   const teams = await ensureLeagueTeamNumbers(
@@ -340,11 +350,13 @@ export async function assignPartnershipToMatchupSide(options: {
       (candidate) => candidate.partnership_id === options.partnershipId
     );
     if (assignedTeam) {
-      const enrollmentError = await leagueScheduleEnrollmentError(
+      const enrollment = await partnershipEnrollmentIssue(
         options.leagueId,
-        [assignedTeam]
+        assignedTeam.members
       );
-      if (enrollmentError) return { ok: false, message: enrollmentError };
+      if (enrollment) {
+        return { ok: false, message: enrollment.message, enrollment };
+      }
     }
   }
 
@@ -494,6 +506,7 @@ export async function generateAndSaveWeekSchedule(options: {
       ok: false;
       message: string;
       teeLockConflicts?: import("@/lib/schedule/tee-time-locks").TeeLockConflict[];
+      enrollment?: LeagueEnrollmentIssue;
     }
 > {
   const league = await getLeagueForManager(options.session, options.leagueId);
@@ -527,11 +540,13 @@ export async function generateAndSaveWeekSchedule(options: {
     };
   }
 
-  const enrollmentError = await leagueScheduleEnrollmentError(
+  const enrollment = await leagueScheduleEnrollmentIssue(
     options.leagueId,
     teams
   );
-  if (enrollmentError) return { ok: false, message: enrollmentError };
+  if (enrollment) {
+    return { ok: false, message: enrollment.message, enrollment };
+  }
 
   const { matchups } = generateSeasonMatchups({
     partnershipIds: teams.map((t) => t.partnership_id),
@@ -701,7 +716,7 @@ export async function assignIndividualGolferToMatchupSide(options: {
   firstName: string;
   lastName: string;
   confirmPublishedResync?: boolean;
-}): Promise<{ ok: true } | { ok: false; message: string }> {
+}): Promise<ScheduleMutationResult> {
   const league = await getLeagueForManager(options.session, options.leagueId);
   if (!league) return { ok: false, message: "League not found." };
 
@@ -723,12 +738,12 @@ export async function assignIndividualGolferToMatchupSide(options: {
     };
   }
 
-  const enrolled = await loadActiveLeagueGolferIds(options.leagueId);
-  if (!golferIsActivelyEnrolled(options.golferId, enrolled)) {
-    return {
-      ok: false,
-      message: "That golfer is not enrolled in this league.",
-    };
+  const enrollment = await golferEnrollmentIssue(
+    options.leagueId,
+    options.golferId
+  );
+  if (enrollment) {
+    return { ok: false, message: enrollment.message, enrollment };
   }
 
   const already = week.matchups.some((m) =>

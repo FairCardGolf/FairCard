@@ -6,6 +6,7 @@
 import type { ManagerSession } from "@/lib/session";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase";
 import type { ScheduleMatchup } from "@/lib/schedule/types";
+import type { LeagueEnrollmentIssue } from "@/lib/schedule/enrollment-types";
 
 export type AtomicApplyResult =
   | {
@@ -23,6 +24,7 @@ export type AtomicApplyResult =
       protected?: boolean;
       expectedRevision?: number;
       actualRevision?: number;
+      enrollment?: LeagueEnrollmentIssue;
     };
 
 export type WeekMatchupPayload = {
@@ -139,6 +141,14 @@ function mapRpcError(message: string, hint?: string | null): AtomicApplyResult {
   if (text.includes("faircard_auth:")) {
     return { ok: false, message: "Not authorized for this league." };
   }
+  if (text.includes("faircard_enrollment")) {
+    return {
+      ok: false,
+      message:
+        hint?.trim() ||
+        "This schedule includes golfers who are not enrolled in this league.",
+    };
+  }
   return {
     ok: false,
     message: hint?.trim() || message || "Could not save the week schedule.",
@@ -190,7 +200,23 @@ export async function applyWeekScheduleRevision(options: {
 
   if (error) {
     console.error("applyWeekScheduleRevision:", error);
-    return mapRpcError(error.message, error.hint);
+    const mapped = mapRpcError(error.message, error.hint);
+    if (
+      !mapped.ok &&
+      `${error.message} ${error.hint ?? ""}`.includes("faircard_enrollment")
+    ) {
+      const { eventScheduleEnrollmentIssue } = await import(
+        "@/lib/schedule/enrollment"
+      );
+      const enrollment = await eventScheduleEnrollmentIssue(
+        options.leagueId,
+        options.eventId
+      );
+      if (enrollment) {
+        return { ...mapped, message: enrollment.message, enrollment };
+      }
+    }
+    return mapped;
   }
 
   const row = data as Record<string, unknown> | null;
@@ -271,7 +297,23 @@ export async function publishLeaguePairingsAtomic(options: {
 
   if (error) {
     console.error("publishLeaguePairingsAtomic:", error);
-    return mapRpcError(error.message, error.hint);
+    const mapped = mapRpcError(error.message, error.hint);
+    if (
+      !mapped.ok &&
+      `${error.message} ${error.hint ?? ""}`.includes("faircard_enrollment")
+    ) {
+      const { eventScheduleEnrollmentIssue } = await import(
+        "@/lib/schedule/enrollment"
+      );
+      const enrollment = await eventScheduleEnrollmentIssue(
+        options.leagueId,
+        options.eventId
+      );
+      if (enrollment) {
+        return { ...mapped, message: enrollment.message, enrollment };
+      }
+    }
+    return mapped;
   }
 
   const row = data as Record<string, unknown> | null;

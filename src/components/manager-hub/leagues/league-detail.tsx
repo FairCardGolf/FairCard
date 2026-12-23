@@ -21,6 +21,8 @@ import { LeaguePayoutsPanel } from "@/components/manager-hub/leagues/league-payo
 import { LeaguePlayersPanel } from "@/components/manager-hub/leagues/league-players-panel";
 import { LeaguePointsPanel } from "@/components/manager-hub/leagues/league-points-panel";
 import { LeagueSchedulePanel } from "@/components/manager-hub/leagues/league-schedule-panel";
+import { EnrollmentResolutionDialog } from "@/components/manager-hub/leagues/enrollment-resolution-dialog";
+import type { LeagueEnrollmentIssue } from "@/lib/schedule/enrollment-types";
 import { StatusBadge } from "@/components/manager-hub/status-badge";
 import {
   currentWeekFromEvents,
@@ -119,6 +121,8 @@ export function LeagueDetail({
     tabs.some((t) => t.id === initialTab) ? initialTab : "overview"
   );
   const [message, setMessage] = useState<string | null>(null);
+  const [enrollmentIssue, setEnrollmentIssue] =
+    useState<LeagueEnrollmentIssue | null>(null);
   const [scoringPreview, setScoringPreview] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const joinCode = league.join_code;
@@ -464,6 +468,10 @@ export function LeagueDetail({
                       scoringEvent.id
                     );
                     if (!result.ok) {
+                      if ("enrollment" in result && result.enrollment) {
+                        setEnrollmentIssue(result.enrollment);
+                        return;
+                      }
                       setMessage(result.message);
                       return;
                     }
@@ -632,6 +640,32 @@ export function LeagueDetail({
             Edit league settings
           </Link>
         </section>
+      ) : null}
+      {enrollmentIssue && scoringEvent ? (
+        <EnrollmentResolutionDialog
+          leagueId={league.id}
+          issue={enrollmentIssue}
+          onCancel={() => setEnrollmentIssue(null)}
+          onEnrolled={() => {
+            setEnrollmentIssue(null);
+            startTransition(async () => {
+              const result = await startLeagueWeekAction(
+                league.id,
+                scoringEvent.id
+              );
+              if (!result.ok) {
+                setMessage(result.message);
+                return;
+              }
+              setMessage(
+                result.alreadyStarted
+                  ? "Week already started — handicaps locked."
+                  : `Week started. Locked ${result.lockedCount} handicap snapshot(s).`
+              );
+              router.refresh();
+            });
+          }}
+        />
       ) : null}
     </div>
   );

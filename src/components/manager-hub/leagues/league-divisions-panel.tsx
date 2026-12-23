@@ -17,6 +17,8 @@ import type { LeagueDivision } from "@/lib/leagues/divisions";
 import type { LeaguePlayerRow } from "@/lib/leagues/players";
 import type { League } from "@/lib/leagues/types";
 import type { LeagueTeamNumber } from "@/lib/schedule/types";
+import { EnrollmentResolutionDialog } from "@/components/manager-hub/leagues/enrollment-resolution-dialog";
+import type { LeagueEnrollmentIssue } from "@/lib/schedule/enrollment-types";
 
 function golferMatchesQuery(player: LeaguePlayerRow, query: string): boolean {
   const q = query.trim().toLowerCase();
@@ -59,6 +61,12 @@ export function LeagueDivisionsPanel({
   );
   const [editInterval, setEditInterval] = useState(league.tee_interval_minutes);
   const [pending, startTransition] = useTransition();
+  const [enrollmentIssue, setEnrollmentIssue] =
+    useState<LeagueEnrollmentIssue | null>(null);
+  const [pendingDivisionAssign, setPendingDivisionAssign] = useState<{
+    partnershipId: string;
+    divisionId: string | null;
+  } | null>(null);
 
   const selected = useMemo(
     () => divisions.find((d) => d.id === selectedId) ?? null,
@@ -452,6 +460,14 @@ export function LeagueDivisionsPanel({
                                 value
                               );
                             if (!result.ok) {
+                              if (result.enrollment) {
+                                setEnrollmentIssue(result.enrollment);
+                                setPendingDivisionAssign({
+                                  partnershipId: t.partnership_id,
+                                  divisionId: value,
+                                });
+                                return;
+                              }
                               setMessage(result.message);
                               return;
                             }
@@ -602,6 +618,35 @@ export function LeagueDivisionsPanel({
             </div>
           </div>
         </div>
+      ) : null}
+      {enrollmentIssue ? (
+        <EnrollmentResolutionDialog
+          leagueId={league.id}
+          issue={enrollmentIssue}
+          onCancel={() => {
+            setEnrollmentIssue(null);
+            setPendingDivisionAssign(null);
+          }}
+          onEnrolled={async () => {
+            const pendingAssign = pendingDivisionAssign;
+            setEnrollmentIssue(null);
+            setPendingDivisionAssign(null);
+            if (!pendingAssign) {
+              refresh();
+              return;
+            }
+            const result = await assignPartnershipToDivisionAction(
+              league.id,
+              pendingAssign.partnershipId,
+              pendingAssign.divisionId
+            );
+            if (!result.ok) {
+              setMessage(result.message);
+              return;
+            }
+            refresh();
+          }}
+        />
       ) : null}
     </div>
   );

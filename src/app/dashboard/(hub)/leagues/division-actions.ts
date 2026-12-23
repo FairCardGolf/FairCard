@@ -216,10 +216,16 @@ export async function assignPartnershipToDivisionAction(
     revalidateLeague(leagueId);
     return { ok: true as const, team };
   } catch (err) {
+    const { enrollmentIssueFromUnknown } = await import(
+      "@/lib/schedule/enrollment"
+    );
+    const enrollment = enrollmentIssueFromUnknown(err);
     return {
       ok: false as const,
       message:
-        err instanceof Error ? err.message : "Could not assign partnership.",
+        enrollment?.message ||
+        (err instanceof Error ? err.message : "Could not assign partnership."),
+      enrollment: enrollment ?? undefined,
     };
   }
 }

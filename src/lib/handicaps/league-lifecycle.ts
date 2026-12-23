@@ -85,6 +85,11 @@ export async function startLeagueWeek(options: {
     };
   }
 
+  const { assertEventGolfersEnrolled } = await import(
+    "@/lib/schedule/enrollment"
+  );
+  await assertEventGolfersEnrolled(options.leagueId, options.eventId);
+
   const layout = await getPrimaryCourseLayout(options.session);
   const {
     findClubhouseTee,
@@ -338,6 +343,15 @@ export async function startLeagueWeek(options: {
       throw new Error(
         "Publish Pairings from the schedule-synced groups before starting the week."
       );
+    }
+    if (
+      error.message?.includes("faircard_enrollment") ||
+      error.hint?.includes("not enrolled")
+    ) {
+      const { assertEventGolfersEnrolled } = await import(
+        "@/lib/schedule/enrollment"
+      );
+      await assertEventGolfersEnrolled(options.leagueId, options.eventId);
     }
     throw new Error(error.hint || error.message || "Could not start the league week.");
   }

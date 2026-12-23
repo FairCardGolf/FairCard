@@ -447,6 +447,32 @@ export async function deleteTeeTimeLockAction(input: {
   }
 }
 
+export async function listLeagueEnrollmentIssuesAction(leagueId: string) {
+  try {
+    const session = await requireManager();
+    const league = await (
+      await import("@/lib/leagues/store")
+    ).getLeagueForManager(session, leagueId);
+    if (!league) {
+      return { ok: false as const, message: "League not found.", issue: null };
+    }
+    const { leagueExistingEnrollmentIssue } = await import(
+      "@/lib/schedule/enrollment"
+    );
+    const issue = await leagueExistingEnrollmentIssue(leagueId);
+    return { ok: true as const, issue };
+  } catch (err) {
+    return {
+      ok: false as const,
+      message:
+        err instanceof Error
+          ? err.message
+          : "Could not check league enrollment.",
+      issue: null,
+    };
+  }
+}
+
 export async function skipTeeTimeLockForWeekAction(input: {
   leagueId: string;
   lockId: string;
