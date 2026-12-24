@@ -14,6 +14,8 @@ import {
 } from "@/lib/scoring/handicaps";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase";
 import { processEligibleLeagueHandicaps } from "@/lib/handicaps/league-processing";
+import { leagueWeekCourseSide } from "@/lib/live-scoring/league-hole-setup";
+import type { League, LeagueEvent } from "@/lib/leagues/types";
 
 function requireSupabase() {
   if (!isSupabaseConfigured()) throw new Error("Database is not configured.");
@@ -376,6 +378,42 @@ export async function ensureLeagueWeekStarted(options: {
   await startLeagueWeek(options);
 }
 
+/**
+ * Nine-hole weeks are ready only when the locked side ratings, or the current
+ * side-specific layout ratings before Start Week, include both rating and slope.
+ * Eighteen-hole tee ratings are never treated as a nine-hole substitute.
+ */
+export async function leagueWeekRatingsReady(options: {
+  session: ManagerSession;
+  league: League;
+  event: LeagueEvent;
+  started: boolean;
+}): Promise<boolean> {
+  const supabase = requireSupabase();
+  if (options.started) {
+    const { data: snaps } = await supabase
+      .from("league_event_handicap_snapshots")
+      .select("course_rating, slope_rating")
+      .eq("league_event_id", options.event.id);
+    if (!snaps?.length) return false;
+    return snaps.every(
+      (snap) => snap.course_rating != null && snap.slope_rating != null
+    );
+  }
+
+  const layout = await getPrimaryCourseLayout(options.session);
+  const { resolveRatingsFromLayout } = await import(
+    "@/lib/tournaments/clubhouse-course"
+  );
+  const side = leagueWeekCourseSide(options.event, options.league.course_side);
+  const resolved = resolveRatingsFromLayout(
+    layout,
+    options.league.tee_selection,
+    side
+  );
+  return resolved.course_rating != null && resolved.slope_rating != null;
+}
+
 export type FinalizePreview = {
   expectedParticipants: number;
   expectedScorecards: number;
@@ -459,10 +497,12 @@ export async function previewLeagueWeekFinalization(options: {
     outstanding.push("Some scorecards still need review before finalize.");
   }
 
-  const layout = await getPrimaryCourseLayout(options.session);
-  const tee = layout?.tees?.[0];
-  const ratingsReady =
-    tee?.course_rating != null && tee?.slope_rating != null;
+  const ratingsReady = await leagueWeekRatingsReady({
+    session: options.session,
+    league,
+    event,
+    started: Boolean(phase?.started_at),
+  });
 
   const completeCards = cardsList.filter((c) =>
     ["approved", "locked", "reviewed"].includes(String(c.status))

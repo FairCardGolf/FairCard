@@ -3,7 +3,6 @@ import { getSupabaseAdmin } from "@/lib/supabase";
 import { getTournamentForManager } from "@/lib/tournaments/store";
 import { getFinalizationPreview } from "@/lib/tournaments/lifecycle";
 import { getLeagueForManager } from "@/lib/leagues/store";
-import { getPrimaryCourseLayout } from "@/lib/settings/store";
 
 export type FinalizationReadiness = {
   ready: boolean;
@@ -114,11 +113,20 @@ export async function getLeagueEventFinalizationReadiness(
   }
 
   if (league.scoring_basis === "net") {
-    const layout = await getPrimaryCourseLayout(session);
-    const tee = layout?.tees[0];
-    if (!tee?.course_rating || !tee?.slope_rating) {
+    const { leagueWeekRatingsReady } = await import(
+      "@/lib/handicaps/league-lifecycle"
+    );
+    const ratingsReady = await leagueWeekRatingsReady({
+      session,
+      league,
+      event,
+      started: Boolean(event.started_at),
+    });
+    if (!ratingsReady) {
       blockers.push(
-        "Course rating and slope are required before net league results can be finalized."
+        event.holes === 9
+          ? "The locked nine-hole course rating and slope are required before net league results can be finalized."
+          : "Course rating and slope are required before net league results can be finalized."
       );
     }
   }
@@ -127,9 +135,10 @@ export async function getLeagueEventFinalizationReadiness(
     "League night finalization will use the shared Results workflow when that page ships. Use league management to complete pairings and scoring today."
   );
 
+  const finalized = Boolean(event.finalized_at);
   return {
-    ready: blockers.length === 0,
-    finalized: false,
+    ready: !finalized && blockers.length === 0,
+    finalized,
     manageHref: `/dashboard/leagues/${leagueId}`,
     blockers,
     warnings,

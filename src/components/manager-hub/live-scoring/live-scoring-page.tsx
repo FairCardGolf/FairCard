@@ -697,7 +697,7 @@ export function LiveScoringPage({
                     </button>
                     <button
                       type="button"
-                      disabled={pending || scorecard.id === "new"}
+                      disabled={pending || scorecard.id === "new" || scorecard.finalized}
                       onClick={() => review("approved")}
                       className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium hover:bg-muted disabled:opacity-50"
                     >
@@ -705,7 +705,7 @@ export function LiveScoringPage({
                     </button>
                     <button
                       type="button"
-                      disabled={pending || scorecard.id === "new"}
+                      disabled={pending || scorecard.id === "new" || scorecard.finalized}
                       onClick={() => review("returned")}
                       className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium hover:bg-muted disabled:opacity-50"
                     >

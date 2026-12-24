@@ -58,13 +58,29 @@ export default async function ScoringPage({
   let leaderboard: LeaderboardRow[] = [];
   let readiness: FinalizationReadiness | null = null;
 
-  const selected = eventId
+  const selectedCard = eventId
     ? events.find((e) => e.id === eventId) ??
       (await listLiveEvents(session)).find((e) => e.id === eventId) ??
       null
     : null;
 
-  const activeRound = roundId ?? selected?.roundOrEventId ?? null;
+  const activeRound = roundId ?? selectedCard?.roundOrEventId ?? null;
+  let selected = selectedCard;
+  if (selected?.kind === "league" && activeRound) {
+    const league = await getLeagueForManager(session, selected.id).catch(() => null);
+    const week = league?.events?.find((event) => event.id === activeRound);
+    if (week) {
+      selected = {
+        ...selected,
+        periodLabel: `Week ${week.week_number}`,
+        eventDate: week.event_date,
+        startTime: week.first_tee_time ?? week.start_time,
+        holes: week.holes,
+        roundOrEventId: week.id,
+        finalized: Boolean(week.finalized_at),
+      };
+    }
+  }
 
   if (selected && activeRound) {
     if (selected.kind === "tournament") {
@@ -163,17 +179,25 @@ export default async function ScoringPage({
                 conceded: false,
               };
             }),
-            finalized: false,
+            finalized: Boolean(
+              league?.events?.find((event) => event.id === activeRound)
+                ?.finalized_at
+            ),
           };
         }
       }
     }
   }
 
+  const displayEvents =
+    selected && selected.kind === "league"
+      ? events.map((event) => (event.id === selected.id ? selected : event))
+      : events;
+
   return (
     <LiveScoringPage
       summary={summary}
-      events={events}
+      events={displayEvents}
       issues={issues}
       initialKind={kindParam}
       initialEventId={eventId}
